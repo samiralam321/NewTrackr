@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallPWA } from "@/components/pwa/InstallPWA";
+import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -110,6 +111,7 @@ export default function RootLayout({
           {children}
           <ServiceWorkerRegister />
           <InstallPWA />
+          <Analytics />
         </ThemeProvider>
       </body>
     </html>
