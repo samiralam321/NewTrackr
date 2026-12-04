@@ -29,6 +29,32 @@ function getSafeRedirectUrl(next: string | null, fallback = '/dashboard'): strin
   return fallback
 }
 
+function getAllowedForwardedOrigin(forwardedHost: string | null, fallbackOrigin: string): string {
+  if (!forwardedHost) return fallbackOrigin
+  const candidateHost = forwardedHost.split(',')[0].trim().toLowerCase()
+  const allowedHosts = new Set<string>()
+
+  try {
+    allowedHosts.add(new URL(fallbackOrigin).host.toLowerCase())
+  } catch {}
+
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    try {
+      allowedHosts.add(new URL(process.env.NEXT_PUBLIC_APP_URL).host.toLowerCase())
+    } catch {}
+  }
+
+  if (process.env.VERCEL_URL) {
+    allowedHosts.add(process.env.VERCEL_URL.toLowerCase())
+  }
+
+  if (allowedHosts.has(candidateHost) || /^[a-z0-9-]+\.vercel\.app$/.test(candidateHost)) {
+    return `https://${candidateHost}`
+  }
+
+  return fallbackOrigin
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
@@ -46,11 +72,10 @@ export async function GET(request: Request) {
 
         if (isLocalEnv) {
           return NextResponse.redirect(new URL(safeNext, origin))
-        } else if (forwardedHost) {
-          return NextResponse.redirect(`https://${forwardedHost}${safeNext}`)
-        } else {
-          return NextResponse.redirect(new URL(safeNext, origin))
         }
+
+        const targetOrigin = getAllowedForwardedOrigin(forwardedHost, origin)
+        return NextResponse.redirect(new URL(safeNext, targetOrigin))
       }
 
       console.error('Auth callback session exchange error:', error)

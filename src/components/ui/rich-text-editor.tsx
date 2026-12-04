@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useRef, useEffect, useState } from "react"
+import { sanitizeEditorHtml } from "@/lib/security/api-security"
 
 type RichTextEditorProps = {
   value: string
@@ -24,11 +25,12 @@ export function RichTextEditor({
   const editorRef = useRef<HTMLDivElement>(null)
   const [isEmpty, setIsEmpty] = useState(true)
 
-  // Synchronize internal HTML with value prop when it changes externally
+  // Synchronize internal HTML with sanitized value prop when it changes externally
   useEffect(() => {
     const editor = editorRef.current
-    if (editor && editor.innerHTML !== value) {
-      editor.innerHTML = value
+    const safeHtml = sanitizeEditorHtml(value)
+    if (editor && editor.innerHTML !== safeHtml) {
+      editor.innerHTML = safeHtml
       checkIsEmpty()
     }
   }, [value])

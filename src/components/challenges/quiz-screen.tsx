@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { 
   Timer, 
   AlertTriangle, 
@@ -23,7 +22,6 @@ type Question = {
   difficulty: string
   question: string
   options: string[]
-  correct_answer: string
 }
 
 export function QuizScreen({ 
@@ -44,8 +42,6 @@ export function QuizScreen({
   const [warningCount, setWarningCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [shuffledQuestions, setShuffledQuestions] = useState<Question[]>([])
-
-  const supabase = createClient()
 
   // 1. Initialize and shuffle questions safely on client side to avoid hydration mismatch
   useEffect(() => {
@@ -107,85 +103,44 @@ export function QuizScreen({
     setSelectedAnswers(prev => ({ ...prev, [qId]: option }))
   }
 
+  const handleStartQuiz = () => {
+    setStarted(true)
+    fetch("/api/challenges/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeDate }),
+    }).catch(() => {})
+  }
+
   const handleSubmit = useCallback(async () => {
     if (submitting) return
     setSubmitting(true)
 
-    let correctCount = 0
-    let skippedCount = 0
-    let wrongCount = 0
+    const timeTaken = Math.min(600, Math.max(0, 600 - timeLeft))
 
-    const finalAnswers = shuffledQuestions.map(q => {
-      const selected = selectedAnswers[q.id]
-      if (!selected) {
-        skippedCount++
-      } else if (selected === q.correct_answer) {
-        correctCount++
-      } else {
-        wrongCount++
+    try {
+      const res = await fetch("/api/challenges/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challengeDate,
+          answers: selectedAnswers,
+          clientTimeTaken: timeTaken,
+        }),
+      })
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || "Failed to submit challenge")
       }
-      return { question_id: q.id, selected_option: selected || null, is_correct: selected === q.correct_answer }
-    })
 
-    const timeTaken = 600 - timeLeft
-
-    // Scoring Formula: (Correct * 100) - (Time * 0.5) - (Wrong * 20)
-    let rawScore = (correctCount * 100) - (timeTaken * 0.5) - (wrongCount * 20)
-    const finalScore = Math.max(0, Math.round(rawScore)) // Prevent negative scores
-
-    const accuracy = (correctCount / 5) * 100
-
-    let newRank = 'Bronze'
-    if (accuracy === 100) newRank = 'Diamond'
-    else if (accuracy >= 80) newRank = 'Gold'
-    else if (accuracy >= 60) newRank = 'Silver'
-    else if (accuracy >= 40) newRank = 'Bronze'
-    else newRank = 'Unranked'
-
-    await supabase.from('attempts').insert({
-      user_id: userId,
-      challenge_date: challengeDate,
-      score: finalScore,
-      time_taken: timeTaken,
-      answers: finalAnswers,
-      accuracy: accuracy
-    })
-
-    // Calculate new streak
-    let newStreak = 1
-    const { data: previousAttempts } = await supabase
-      .from('attempts')
-      .select('challenge_date')
-      .eq('user_id', userId)
-      .neq('challenge_date', challengeDate)
-      .order('challenge_date', { ascending: false })
-      .limit(1)
-
-    const lastAttemptDate = previousAttempts?.[0]?.challenge_date
-    if (lastAttemptDate) {
-      const [currY, currM, currD] = challengeDate.split('-').map(Number)
-      const [lastY, lastM, lastD] = lastAttemptDate.split('-').map(Number)
-      const current = Date.UTC(currY, currM - 1, currD)
-      const last = Date.UTC(lastY, lastM - 1, lastD)
-      const diffDays = Math.round((current - last) / (1000 * 60 * 60 * 24))
-      
-      const { data: profile } = await supabase.from('profiles').select('streak').eq('id', userId).single()
-      
-      if (diffDays === 1) {
-         newStreak = (profile?.streak || 0) + 1
-      } else if (diffDays <= 0) {
-         newStreak = profile?.streak || 1
-      } else {
-         newStreak = 1
-      }
+      // Force reload to show server-verified results screen
+      window.location.reload()
+    } catch (err: any) {
+      alert(err?.message || "Could not submit challenge. Please try again.")
+      setSubmitting(false)
     }
-
-    // Update user's overall challenge rank and streak in profile
-    await supabase.from('profiles').update({ challenge_rank: newRank, streak: newStreak }).eq('id', userId)
-
-    // Force reload to show results screen
-    window.location.reload()
-  }, [shuffledQuestions, selectedAnswers, timeLeft, userId, challengeDate, submitting])
+  }, [selectedAnswers, timeLeft, challengeDate, submitting])
 
   // ================= PRE-QUIZ LANDING VIEW (EXACT MATCH TO REFERENCE IMAGE) =================
   if (!started) {
@@ -253,7 +208,7 @@ export function QuizScreen({
               <div>
                 <button
                   type="button"
-                  onClick={() => setStarted(true)}
+                  onClick={handleStartQuiz}
                   className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#6E27E8] to-[#591AD9] text-white font-semibold text-[15px] shadow-md shadow-purple-600/25 hover:shadow-lg hover:shadow-purple-600/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-none stroke-[2.4] text-white" />

@@ -2,7 +2,7 @@ import crypto from "crypto"
 
 /**
  * Validates administrative secret token using timing-safe comparison.
- * Checks 'Authorization: Bearer <token>' header first, with query param fallback.
+ * Accepts only the 'Authorization: Bearer <token>' header (never query params).
  */
 export function validateAdminSecret(request: Request): boolean {
   const adminSecret = process.env.ADMIN_SECRET_KEY || process.env.CRON_SECRET
@@ -21,24 +21,12 @@ export function validateAdminSecret(request: Request): boolean {
 }
 
 function checkTimingSafeToken(request: Request, expectedToken: string): boolean {
-  let providedToken: string | null = null
-
-  // 1. Check Authorization header (preferred)
   const authHeader = request.headers.get("authorization")
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-    providedToken = authHeader.substring(7).trim()
+  if (!authHeader || !authHeader.toLowerCase().startsWith("bearer ")) {
+    return false
   }
 
-  // 2. Fallback to query param
-  if (!providedToken) {
-    try {
-      const url = new URL(request.url)
-      providedToken = url.searchParams.get("secret")
-    } catch {
-      providedToken = null
-    }
-  }
-
+  const providedToken = authHeader.substring(7).trim()
   if (!providedToken) return false
 
   const providedBuffer = Buffer.from(providedToken, "utf8")
@@ -139,4 +127,62 @@ export function sanitizeText(text: string, maxLength = 2000): string {
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     .slice(0, maxLength)
     .trim()
+}
+
+/**
+ * Strips dangerous HTML tags, event handlers, and unsafe URI schemes
+ * before writing controlled markup into contentEditable elements.
+ */
+export function sanitizeEditorHtml(html: string): string {
+  if (!html || typeof html !== 'string') return ''
+  return html
+    .replace(/<\s*(script|iframe|object|embed|svg|math|style|link|meta|base)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '')
+    .replace(/<\s*(script|iframe|object|embed|svg|math|style|link|meta|base)[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*')/gi, '')
+}
+
+// Lightweight per-instance sliding-window rate limiter for public API routes
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
+
+export function checkRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSeconds: number } {
+  const now = Date.now()
+
+  // Opportunistic cleanup to keep map bounded
+  if (rateLimitBuckets.size > 2000) {
+    for (const [k, entry] of rateLimitBuckets.entries()) {
+      if (entry.resetAt <= now) rateLimitBuckets.delete(k)
+    }
+  }
+
+  const existing = rateLimitBuckets.get(key)
+  if (!existing || existing.resetAt <= now) {
+    rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs })
+    return { allowed: true, retryAfterSeconds: 0 }
+  }
+
+  if (existing.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000))
+    }
+  }
+
+  existing.count += 1
+  return { allowed: true, retryAfterSeconds: 0 }
+}
+
+/**
+ * Extracts best-effort client IP from reverse proxy headers
+ */
+export function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for')
+  if (forwardedFor) {
+    return forwardedFor.split(',')[0].trim()
+  }
+  return request.headers.get('x-real-ip')?.trim() || 'unknown'
 }

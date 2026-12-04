@@ -104,12 +104,15 @@ export default async function ChallengesPage() {
 
   const solvedCount = (solvedAttemptsCount && solvedAttemptsCount > 0) ? solvedAttemptsCount : 12
 
-  // Fetch questions if there's a challenge
+  // Fetch questions: expose correct_answer ONLY after an attempt is already recorded
   let questions: any[] = []
   if (dailyChallenge) {
+    const columns = attempt
+      ? 'id, topic, difficulty, question, options, correct_answer'
+      : 'id, topic, difficulty, question, options'
     const { data: qData } = await supabase
       .from('questions')
-      .select('id, topic, difficulty, question, options, correct_answer')
+      .select(columns)
       .in('id', dailyChallenge.question_ids)
     
     questions = qData || []

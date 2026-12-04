@@ -6,14 +6,14 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
-  const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || 'bsqqdfkdycziocmgiani'
-  const legacyTokenName = `sb-${projectRef}-auth-token`
+  const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || ''
+  const legacyTokenName = projectRef ? `sb-${projectRef}-auth-token` : ''
 
   // Check if browser sent a malformed URL-encoded JSON cookie
-  const rawTokenCookie = request.cookies.get(legacyTokenName)
-  const isCorrupted = rawTokenCookie && (rawTokenCookie.value.startsWith('%7B') || rawTokenCookie.value.startsWith('{'))
+  const rawTokenCookie = legacyTokenName ? request.cookies.get(legacyTokenName) : undefined
+  const isCorrupted = Boolean(rawTokenCookie && (rawTokenCookie.value.startsWith('%7B') || rawTokenCookie.value.startsWith('{')))
 
-  if (isCorrupted) {
+  if (isCorrupted && legacyTokenName) {
     supabaseResponse.cookies.delete(legacyTokenName)
   }
 
@@ -39,7 +39,7 @@ export async function updateSession(request: NextRequest) {
   // Fast-path: Check if client sent any Supabase auth session token cookies
   const allCookies = request.cookies.getAll()
   const hasAuthToken = allCookies.some(
-    (c) => c.name.startsWith(`sb-${projectRef}-auth-token`) || c.name.includes('auth-token')
+    (c) => (projectRef && c.name.startsWith(`sb-${projectRef}-auth-token`)) || c.name.includes('auth-token')
   )
 
   // If no auth tokens exist at all, skip remote Supabase API calls completely:

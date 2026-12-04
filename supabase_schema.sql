@@ -121,39 +121,39 @@ create policy "Avatar images are publicly accessible."
   on storage.objects for select
   using ( bucket_id = 'avatars' );
 
-create policy "Anyone can upload an avatar."
+create policy "Authenticated users can upload an avatar."
   on storage.objects for insert
-  with check ( bucket_id = 'avatars' );
+  with check ( bucket_id = 'avatars' and auth.role() = 'authenticated' );
 
-create policy "Anyone can update their avatar."
+create policy "Users can update their own avatar."
   on storage.objects for update
-  using ( bucket_id = 'avatars' );
+  using ( bucket_id = 'avatars' and auth.uid() = owner );
 
 -- Storage policies for post images
 create policy "Post images are publicly accessible."
   on storage.objects for select
   using ( bucket_id = 'post_images' );
 
-create policy "Anyone can upload post images."
+create policy "Authenticated users can upload post images."
   on storage.objects for insert
-  with check ( bucket_id = 'post_images' );
+  with check ( bucket_id = 'post_images' and auth.role() = 'authenticated' );
 
 -- Storage policies for resumes
 create policy "Resumes are publicly accessible."
   on storage.objects for select
   using ( bucket_id = 'resumes' );
 
-create policy "Anyone can upload a resume."
+create policy "Authenticated users can upload a resume."
   on storage.objects for insert
-  with check ( bucket_id = 'resumes' );
+  with check ( bucket_id = 'resumes' and auth.role() = 'authenticated' );
 
-create policy "Anyone can update their resume."
+create policy "Users can update their own resume."
   on storage.objects for update
-  using ( bucket_id = 'resumes' );
+  using ( bucket_id = 'resumes' and auth.uid() = owner );
 
-create policy "Anyone can delete their resume."
+create policy "Users can delete their own resume."
   on storage.objects for delete
-  using ( bucket_id = 'resumes' );
+  using ( bucket_id = 'resumes' and auth.uid() = owner );
 
 -- Function to handle new user signup
 create or replace function public.handle_new_user()
@@ -196,9 +196,9 @@ create policy "Users can update their own notifications"
   on notifications for update
   using ( auth.uid() = user_id );
 
-create policy "System can insert notifications"
+create policy "Users can insert notifications as actor"
   on notifications for insert
-  with check ( true );
+  with check ( auth.uid() = actor_id );
 
 -- Notification Trigger for Likes
 create or replace function public.handle_new_like()

@@ -11,9 +11,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Use Service Role Key to bypass RLS for administrative task
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    // Use Service Role Key to bypass RLS for administrative task; fail closed if unconfigured
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!supabaseUrl || !supabaseServiceKey) {
+      console.error("[SECURITY ERROR] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.")
+      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 })
+    }
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     // 1. Fetch all available questions

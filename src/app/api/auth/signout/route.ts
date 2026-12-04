@@ -8,15 +8,17 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient()
     await supabase.auth.signOut()
 
-    const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || 'bsqqdfkdycziocmgiani'
-    const legacyTokenName = `sb-${projectRef}-auth-token`
+    const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || ''
+    const legacyTokenName = projectRef ? `sb-${projectRef}-auth-token` : ''
 
     const response = NextResponse.json({ success: true, message: "Logged out successfully" })
 
     // Proactively clear cookie variations
-    response.cookies.delete(legacyTokenName)
-    response.cookies.delete(`${legacyTokenName}.0`)
-    response.cookies.delete(`${legacyTokenName}.1`)
+    if (legacyTokenName) {
+      response.cookies.delete(legacyTokenName)
+      response.cookies.delete(`${legacyTokenName}.0`)
+      response.cookies.delete(`${legacyTokenName}.1`)
+    }
 
     return response
   } catch (err: any) {
@@ -30,13 +32,15 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient()
     await supabase.auth.signOut()
 
-    const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || 'bsqqdfkdycziocmgiani'
-    const legacyTokenName = `sb-${projectRef}-auth-token`
+    const projectRef = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace('https://', '').split('.')[0] || ''
+    const legacyTokenName = projectRef ? `sb-${projectRef}-auth-token` : ''
 
     const response = NextResponse.redirect(new URL('/auth', request.url))
-    response.cookies.delete(legacyTokenName)
-    response.cookies.delete(`${legacyTokenName}.0`)
-    response.cookies.delete(`${legacyTokenName}.1`)
+    if (legacyTokenName) {
+      response.cookies.delete(legacyTokenName)
+      response.cookies.delete(`${legacyTokenName}.0`)
+      response.cookies.delete(`${legacyTokenName}.1`)
+    }
 
     return response
   } catch {
