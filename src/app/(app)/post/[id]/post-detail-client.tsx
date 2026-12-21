@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakBadge } from "@/components/ui/streak-flame"
 import React, { useState, useRef } from 'react'
 import { Post, Comment } from '@/lib/supabase/types'
 import { ArrowLeft, MessageCircle, Bookmark, Share2, Send, Loader2, Pin } from 'lucide-react'
@@ -281,9 +282,7 @@ export function PostDetailClient({
           </div>
 
           {(post.profiles?.consistency_score || 0) > 0 && (
-            <span className="text-xs font-bold text-orange-500 flex items-center gap-0.5">
-              🔥 {post.profiles?.consistency_score}
-            </span>
+            <StreakBadge days={post.profiles?.consistency_score || 0} className="text-[13px]" iconClassName="h-4 w-4" />
           )}
         </div>
 

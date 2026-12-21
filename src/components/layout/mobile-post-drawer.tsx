@@ -1,11 +1,12 @@
 'use client'
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import { pageZoom } from "@/lib/layout-width"
 import { useBackToClose } from "@/lib/overlay-history"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
-import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold, Flame } from "lucide-react"
+import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold } from "lucide-react"
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
@@ -500,7 +501,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             />
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="flex items-center gap-1 text-[13px] text-[#536471] dark:text-[#71767b] pt-1">
-                <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-orange-500' : ''}`} />
+                <StreakFlame days={streak} className="w-3.5 h-3.5" />
                 <span>{streakLine}</span>
               </div>
 

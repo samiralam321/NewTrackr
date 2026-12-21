@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
 import { Bookmark, Heart, MessageCircle, Repeat2, Send, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, AlertTriangle, Share2, Copy, Check, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -1325,9 +1326,7 @@ export function Feed({
                   {/* Header Right: Streak & More Options */}
                   <div className="flex items-center gap-0.5 sm:gap-1 text-gray-400 dark:text-gray-500 shrink-0 ml-auto pl-1">
                     {(post.profiles?.consistency_score || 0) > 0 && (
-                      <span className="text-[11px] font-bold text-orange-500 flex items-center gap-0.5 mr-0.5 shrink-0">
-                        🔥{post.profiles?.consistency_score}
-                      </span>
+                      <StreakBadge days={post.profiles?.consistency_score || 0} className="mr-1 text-[12px]" />
                     )}
                     
                     {(post as any).is_pinned && (

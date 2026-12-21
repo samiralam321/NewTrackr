@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakBadge } from "@/components/ui/streak-flame"
 import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import { notifyMentions } from "@/lib/utils/mentions"
@@ -521,7 +522,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       setIsFocused(false)
       setShowEmojiPicker(false)
       setMentionQuery(null)
-      setStatusMessage({ text: "Progress posted! Streak updated 🔥", type: 'success' })
+      setStatusMessage({ text: "Progress posted! Streak updated", type: 'success' })
       setTimeout(() => setStatusMessage(null), 3500)
     } catch (err: any) {
       console.error("Posting error:", err)
@@ -611,9 +612,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                         </p>
                       </div>
                       {(u.consistency_score || 0) > 0 && (
-                        <span className="text-[10px] font-bold text-orange-500 bg-orange-50 dark:bg-orange-950/30 px-1.5 py-0.5 rounded-full shrink-0">
-                          🔥{u.consistency_score}
-                        </span>
+                        <StreakBadge days={u.consistency_score || 0} className="shrink-0 text-[11.5px]" iconClassName="h-3 w-3" />
                       )}
                     </button>
                   )

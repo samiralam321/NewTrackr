@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakBadge } from "@/components/ui/streak-flame"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -273,9 +274,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
                       {handle}
                     </p>
                     {streak > 0 && (
-                      <span className="text-[12px] font-bold text-orange-500 dark:text-orange-400 flex items-center gap-0.5 shrink-0">
-                        🔥{streak}
-                      </span>
+                      <StreakBadge days={streak} className="shrink-0 text-[12px]" />
                     )}
                   </div>
                 </div>

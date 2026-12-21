@@ -289,7 +289,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
               <CodeDemo />
             </FeatureCard>
             <FeatureCard i={1} icon={<Flame className="w-5 h-5 fill-current" />} tint="bg-orange-100 text-orange-500"
-              title="Authentic Streak Engine" footColor="text-orange-600" foot="Never break the chain 🔥"
+              title="Authentic Streak Engine" footColor="text-orange-600" foot="Never break the chain"
               body="Show up every day to build your streak score. Track consistency on your profile with Twitter-style streak badges.">
               <StreakDemo />
             </FeatureCard>

@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
@@ -125,7 +126,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                   </h2>
                   <p id="logout-desc" className="mt-2 text-[15px] leading-5 text-[#536471] dark:text-[#71767b]">
                     {streak > 0
-                      ? <>Your <span className="font-semibold text-[#0f1419] dark:text-[#e7e9ea]">🔥 {streak}-day streak</span> is saved. Log back in and post before midnight to keep it going.</>
+                      ? <>Your <span className="inline-flex items-center gap-1 align-[-2px] font-semibold text-[#0f1419] dark:text-[#e7e9ea]"><StreakFlame days={streak} className="h-4 w-4" />{streak}-day streak</span> is saved. Log back in and post before midnight to keep it going.</>
                       : "You can log back in any time. Your posts and progress stay saved."}
                   </p>
                   <div className="mt-7 flex flex-col gap-3">

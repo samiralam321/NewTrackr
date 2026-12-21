@@ -1,7 +1,8 @@
 "use client"
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import React, { useState } from "react"
-import { Search, Flame, Shield, Calendar } from "lucide-react"
+import { Search, Shield, Calendar } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
@@ -61,7 +62,7 @@ export function ArenaTopBar({
       <div className="flex items-center gap-2 sm:gap-3 justify-start md:justify-end w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar">
         {/* Streak Pill */}
         <div className="bg-white border border-[#EBE6F7] rounded-2xl px-3.5 py-2 flex items-center gap-2 shadow-xs shadow-purple-900/5 select-none hover:border-purple-200 transition-colors">
-          <Flame className="w-4 h-4 text-orange-500 fill-orange-500 shrink-0" />
+          <StreakFlame days={streak} className="w-4 h-4" />
           <span className="text-[13px] font-bold text-[#17152F]">
             {streak} {streak === 1 ? 'Day' : 'Days'}
           </span>

@@ -1,5 +1,6 @@
 "use client"
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useEffect } from "react"
 import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
@@ -371,8 +372,8 @@ export function ProfileDashboard({
         {/* Streak + verification, one compact strip */}
         <div className="mt-4 rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] p-3.5">
           <div className="flex items-center gap-3">
-            <div className="grid place-items-center w-10 h-10 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 shrink-0">
-              <Flame className="w-5 h-5" />
+            <div className="grid place-items-center w-10 h-10 rounded-full bg-[#f7f9f9] dark:bg-[#16181c] shrink-0">
+              <StreakFlame days={displayStreak} className="w-6 h-6" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">

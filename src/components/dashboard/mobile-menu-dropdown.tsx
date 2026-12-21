@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useRef, useCallback } from "react"
 import { SideDrawer } from "@/components/ui/smooth-sheet"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
@@ -82,7 +83,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                     return (
                       <p className="mt-2.5 text-[14px] text-[#536471] dark:text-[#71767b]">
                         {streak > 0
-                          ? <><span className="font-bold text-[#0f1419] dark:text-[#e7e9ea]">🔥 {streak}</span> day streak</>
+                          ? <><span className="inline-flex items-center gap-1 align-[-2px] font-bold text-[#0f1419] dark:text-[#e7e9ea]"><StreakFlame days={streak} className="h-[15px] w-[15px]" />{streak}</span> day streak</>
                           : <>No streak yet</>}
                         {profile?.college && <span> · {profile.college}</span>}
                       </p>

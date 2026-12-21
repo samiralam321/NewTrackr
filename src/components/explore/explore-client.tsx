@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakFlame } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -254,8 +255,8 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                     <VerifiedBadge level={getBadgeLevel(p.consistency_score, p)} nameOrHandle={p} size="xs" />
                   </div>
                   <span className="text-[12px] text-[#536471] dark:text-[#71767b] truncate max-w-full">{getUserHandle(p)}</span>
-                  <span className="mt-1.5 text-[12px] text-[#536471] dark:text-[#71767b] truncate max-w-full">
-                    {streak > 0 ? `🔥 ${streak}-day streak` : (p.college || 'Trackr member')}
+                  <span className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-[#536471] dark:text-[#71767b] truncate max-w-full">
+                    {streak > 0 ? <><StreakFlame days={streak} className="h-3.5 w-3.5" />{streak}-day streak</> : (p.college || 'Trackr member')}
                   </span>
                 </Link>
               )

@@ -1,5 +1,6 @@
 'use client'
 
+import { StreakBadge } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { layoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useRef, Suspense } from "react"
@@ -1579,9 +1580,7 @@ function MessagesContent() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         {student.consistency_score ? (
-                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full">
-                            🔥 {student.consistency_score}
-                          </span>
+                          <StreakBadge days={student.consistency_score} className="text-[12px]" />
                         ) : null}
                         <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 px-2.5 py-1 rounded-xl">
                           Message
