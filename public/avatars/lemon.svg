@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Lemon Trackr avatar">
+<title>Lemon</title>
+<style>
+  .bob{animation:bob 3.6s ease-in-out 2.2199999999999998s infinite;transform-origin:128px 200px}
+  .leaf,.crown{animation:sway 3.6s ease-in-out 2.2199999999999998s infinite;transform-box:fill-box;transform-origin:50% 100%}
+  .eyes{animation:blink 5.2s 2.8859999999999997s infinite;transform-box:fill-box;transform-origin:50% 50%}
+  .spark{animation:twinkle 2.4s ease-in-out 2.2199999999999998s infinite;transform-box:fill-box;transform-origin:50% 50%}
+  .tassel{animation:sway 2.8s ease-in-out 2.2199999999999998s infinite;transform-box:fill-box;transform-origin:0% 0%}
+  .tw{animation:tw 3s ease-in-out infinite}.d2{animation-delay:1s}.d3{animation-delay:2s}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(0.1)}}
+  @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(0.7) rotate(20deg);opacity:0.7}}
+  @keyframes tw{0%,100%{opacity:0.25}50%{opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+<defs>
+  <radialGradient id="bg" cx="30%" cy="22%" r="95%">
+    <stop offset="0" stop-color="#FEFCE8"/><stop offset="1" stop-color="#FDE047"/>
+  </radialGradient>
+  <radialGradient id="body" cx="38%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#FEF08A"/><stop offset="0.55" stop-color="#FACC15"/><stop offset="1" stop-color="#CA8A04"/>
+  </radialGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8EE07A"/><stop offset="1" stop-color="#4CB944"/>
+  </linearGradient>
+</defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<g fill="#fff" opacity="0.55">
+         <circle cx="36" cy="58" r="3"/><circle cx="220" cy="78" r="2.2"/><circle cx="48" cy="204" r="2"/>
+       </g>
+<ellipse cx="128" cy="242" rx="58" ry="7" fill="#000" opacity="0.12"/>
+<g class="bob"><g transform="translate(17 24) scale(1.85)">
+  
+  
+  <ellipse cx="60" cy="74" rx="44" ry="40" fill="url(#body)" stroke="#854D0E" stroke-width="3.2"/>
+  <ellipse cx="40" cy="52" rx="12" ry="7" fill="#fff" opacity="0.35" transform="rotate(-25 40 52)"/>
+  <circle cx="84" cy="56" r="2.6" fill="#fff" opacity="0.4"/>
+  
+  <ellipse cx="33" cy="86" rx="7" ry="4.2" fill="#FF8FB8" opacity="0.5"/>
+  <ellipse cx="87" cy="86" rx="7" ry="4.2" fill="#FF8FB8" opacity="0.5"/>
+  
+  <g class="eyes">
+    <ellipse cx="44" cy="75" rx="7.5" ry="8.5" fill="#2A1B4D"/>
+    <ellipse cx="76" cy="75" rx="7.5" ry="8.5" fill="#2A1B4D"/>
+    <circle cx="46.5" cy="71.5" r="2.6" fill="#fff"/>
+    <circle cx="78.5" cy="71.5" r="2.6" fill="#fff"/>
+    <circle cx="42" cy="78.5" r="1.1" fill="#fff" opacity="0.7"/>
+    <circle cx="74" cy="78.5" r="1.1" fill="#fff" opacity="0.7"/>
+  </g>
+  <path d="M51 90 Q60 99 69 90" stroke="#2A1B4D" stroke-width="3" stroke-linecap="round" fill="none"/>
+  
+    <path d="M36 40 Q60 30 84 40 L84 48 Q60 40 36 48 Z" fill="#1B1433"/>
+    <path d="M60 14 L101 28 L60 42 L19 28 Z" fill="#241B45" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+    <g class="tassel"><path d="M60 28 L92 36 L92 50" stroke="#FACC15" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <circle cx="92" cy="53" r="3.6" fill="#FACC15"/></g>
+</g></g>
+</svg>

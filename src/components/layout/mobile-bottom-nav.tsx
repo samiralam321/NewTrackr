@@ -16,11 +16,15 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   const supabase = createClient()
 
   // Eagerly prefetch routes for instant mobile navigation
+  // ...but only once the page you opened has finished loading, so it never competes with it
   useEffect(() => {
-    const routes = ['/dashboard', '/explore', '/notifications', '/messages', '/profile']
-    routes.forEach(r => {
-      try { router.prefetch(r) } catch {}
-    })
+    const run = () => {
+      const routes = ['/dashboard', '/explore', '/notifications', '/messages', '/profile']
+      routes.forEach(r => { try { router.prefetch(r) } catch {} })
+    }
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 3000 }) : run()), 1200)
+    return () => clearTimeout(t)
   }, [router])
 
   useEffect(() => {

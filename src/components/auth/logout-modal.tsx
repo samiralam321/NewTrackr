@@ -4,7 +4,8 @@ import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
-import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
@@ -77,53 +78,19 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
     }
   }
 
-  const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.y > 90 || info.velocity.y > 500) close()
-  }
 
   const firstName = profile?.full_name?.split(" ")[0]
   const streak = profile ? getCurrentStreak(profile.consistency_score ?? null, profile.last_post_date ?? null) : 0
 
   if (!mounted) return null
 
-  const sheet = isPhone && !reduceMotion
   const cardMotion = reduceMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : sheet
-      ? { initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%" } }
-      : { initial: { opacity: 0, scale: 0.94, y: 10 }, animate: { opacity: 1, scale: 1, y: 0 }, exit: { opacity: 0, scale: 0.96, y: 6 } }
+    : { initial: { opacity: 0, scale: 0.94, y: 10 }, animate: { opacity: 1, scale: 1, y: 0 }, exit: { opacity: 0, scale: 0.96, y: 6 } }
 
-  return createPortal(
-    <AnimatePresence onExitComplete={() => setPhase("ask")}>
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-4"
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="logout-title"
-          aria-describedby="logout-desc"
-        >
-          <motion.div
-            className="absolute inset-0 bg-[#0f1419]/45 dark:bg-[#5b7083]/35"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={close}
-          />
-
-          <motion.div
-            {...cardMotion}
-            transition={sheet ? { type: "spring", stiffness: 420, damping: 40 } : { type: "spring", stiffness: 520, damping: 34 }}
-            drag={sheet && !leaving ? "y" : false}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.7 }}
-            onDragEnd={onDragEnd}
-            className="relative w-full sm:w-[340px] bg-white dark:bg-black sm:dark:bg-[#16181c] rounded-t-[24px] sm:rounded-[20px] px-6 sm:px-8 pt-3 sm:pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:pb-8 shadow-[0_-8px_40px_rgba(0,0,0,0.12)] sm:shadow-[0_20px_60px_rgba(15,20,25,0.25)] text-center"
-          >
-            {/* Grab handle on the phone sheet */}
-            <div className="sm:hidden mx-auto mb-5 h-1 w-10 rounded-full bg-[#cfd9de] dark:bg-[#333639]" aria-hidden="true" />
-
+  // The inside of the card, shared by the phone sheet and the desktop card
+  const body = (
+    <>
             {/* Mascot: waves goodbye, then hops off when you confirm */}
             <motion.div
               className="mx-auto w-[72px] h-[108px] -mt-2 origin-bottom"
@@ -181,6 +148,50 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                 </motion.div>
               )}
             </AnimatePresence>
+    </>
+  )
+
+  if (isPhone) {
+    // Phone: GPU-smooth bottom sheet (see components/ui/smooth-sheet.tsx)
+    return (
+      <BottomSheet open={isOpen} onClose={close} label="Log out" zIndex={9999}>
+        <div
+          role="alertdialog"
+          aria-labelledby="logout-title"
+          aria-describedby="logout-desc"
+          className="px-6 pt-3 pb-6 text-center"
+        >
+          {body}
+        </div>
+      </BottomSheet>
+    )
+  }
+
+  return createPortal(
+    <AnimatePresence onExitComplete={() => setPhase("ask")}>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="logout-title"
+          aria-describedby="logout-desc"
+        >
+          <motion.div
+            className="absolute inset-0 bg-[#0f1419]/45 dark:bg-[#5b7083]/35"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={close}
+          />
+
+          <motion.div
+            {...cardMotion}
+            transition={{ type: "spring", stiffness: 520, damping: 34 }}
+            className="relative w-[340px] bg-white dark:bg-[#16181c] rounded-[20px] px-8 pt-8 pb-8 shadow-[0_20px_60px_rgba(15,20,25,0.25)] text-center"
+          >
+            {body}
           </motion.div>
         </div>
       )}

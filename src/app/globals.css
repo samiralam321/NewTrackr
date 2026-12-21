@@ -450,3 +450,40 @@ body:has([data-arena-live]) [data-compose-fab] {
 @media (prefers-reduced-motion: reduce) {
   .mobile-chrome { transition: none; }
 }
+
+/* Smooth sheets and drawers (components/ui/smooth-sheet.tsx): GPU-only transitions */
+.smooth-layer { visibility: visible; }
+.smooth-layer[data-state="closed"] {
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.32s;
+}
+.smooth-backdrop { opacity: 0; transition: opacity 0.24s ease; }
+.smooth-layer[data-state="open"] .smooth-backdrop { opacity: 1; }
+.smooth-sheet, .smooth-drawer {
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  backface-visibility: hidden;
+  contain: layout paint;
+  overscroll-behavior: contain;
+}
+.smooth-sheet { transform: translate3d(0, 100%, 0); }
+.smooth-drawer { transform: translate3d(-100%, 0, 0); }
+.smooth-layer[data-state="open"] .smooth-sheet,
+.smooth-layer[data-state="open"] .smooth-drawer { transform: translate3d(0, 0, 0); }
+@media (prefers-reduced-motion: reduce) {
+  .smooth-backdrop, .smooth-sheet, .smooth-drawer { transition-duration: 0.01ms; }
+}
+
+/*
+ * Phones: no live background blur anywhere. Frosted headers and bars are redrawn on every scroll frame,
+ * which is the main source of scroll jank and flicker on mid-range Android. Sticky bars become near-solid.
+ */
+@media (max-width: 767px) {
+  [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .sticky[class*="bg-white/"] { background-color: rgb(255 255 255 / 0.97) !important; }
+  .dark .sticky[class*="dark:bg-black/"] { background-color: rgb(0 0 0 / 0.97) !important; }
+}
+html.phone-desktop-mode [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.phone-desktop-mode .sticky[class*="bg-white/"] { background-color: rgb(255 255 255 / 0.97) !important; }
+html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color: rgb(0 0 0 / 0.97) !important; }

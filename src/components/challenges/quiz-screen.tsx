@@ -315,17 +315,17 @@ export function QuizScreen({
     <section
       aria-label="Daily Arena quiz"
       data-arena-live=""
-      className="arena-stage relative mx-auto w-full max-w-5xl overflow-hidden rounded-[28px]"
+      className="arena-stage relative mx-auto w-full max-w-5xl overflow-hidden rounded-[28px] max-md:fixed max-md:inset-0 max-md:z-[60] max-md:max-w-none max-md:rounded-none max-md:flex max-md:flex-col max-md:pt-[env(safe-area-inset-top,0px)]"
       onCopy={e => e.preventDefault()}
       style={{ userSelect: "none" }}
     >
       <StageBackdrop />
 
       {/* Header: progress rail + timer */}
-      <div className="relative px-5 pt-5 sm:px-8 sm:pt-7">
-        <div className="flex items-center gap-4">
+      <div className="relative shrink-0 px-5 pt-5 sm:px-8 sm:pt-7 max-md:px-4 max-md:pt-3">
+        <div className="flex items-center gap-4 max-md:gap-3">
           <div className="flex items-center gap-3 lg:hidden">
-            <ArenaMascot mood={mood} pulseKey={pulse} size={44} />
+            <ArenaMascot mood={mood} pulseKey={pulse} size={36} />
           </div>
           <p className="text-[15px] font-semibold text-white">
             Question <span className="tabular-nums">{currentIndex + 1}</span>
@@ -355,7 +355,7 @@ export function QuizScreen({
         </div>
 
         {/* time remaining */}
-        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+        <div className="mt-4 max-md:mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
           <div
             className={`h-full rounded-full transition-[width,background-color] duration-1000 ease-linear ${
               timeTone === "danger" ? "bg-[#F87171]" : timeTone === "warn" ? "bg-[#FBBF24]" : "bg-[#A78BFA]"
@@ -365,7 +365,7 @@ export function QuizScreen({
         </div>
 
         {/* question rail */}
-        <nav aria-label="Questions" className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
+        <nav aria-label="Questions" className="mt-4 max-md:mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
           {shuffledQuestions.map((q, i) => {
             const done = !!selectedAnswers[q.id]
             const active = i === currentIndex
@@ -376,7 +376,7 @@ export function QuizScreen({
                 onClick={() => goTo(i)}
                 aria-current={active ? "step" : undefined}
                 aria-label={`Question ${i + 1}${done ? ", answered" : ""}`}
-                className="group relative h-9 rounded-xl text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer"
+                className="group relative h-9 max-md:h-7 rounded-xl text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer"
               >
                 <span
                   className={`absolute inset-x-0 bottom-0 h-1.5 rounded-full transition-colors ${
@@ -418,8 +418,8 @@ export function QuizScreen({
       </AnimatePresence>
 
       {/* Body */}
-      <div className="relative grid gap-6 px-5 pb-6 pt-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_190px] lg:gap-10">
-        <div className="min-h-[420px]">
+      <div className="relative grid gap-6 px-5 pb-6 pt-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_190px] lg:gap-10 max-md:flex-1 max-md:min-h-0 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pt-4 max-md:pb-4">
+        <div className="md:min-h-[420px]">
           <AnimatePresence mode="wait" custom={direction} initial={false}>
             {currentQ && (
               <motion.div
@@ -441,11 +441,11 @@ export function QuizScreen({
                   </span>
                 </div>
 
-                <h2 className="mt-4 max-w-[34ch] text-[22px] sm:text-[27px] font-bold leading-[1.3] tracking-[-0.015em] text-white text-pretty">
+                <h2 className="mt-4 max-md:mt-3 max-w-[34ch] text-[20px] sm:text-[27px] font-bold leading-[1.3] tracking-[-0.015em] text-white text-pretty">
                   {currentQ.question}
                 </h2>
 
-                <div role="radiogroup" aria-label="Answer options" className="mt-7 grid gap-3">
+                <div role="radiogroup" aria-label="Answer options" className="mt-7 max-md:mt-5 grid gap-3 max-md:gap-2.5">
                   {currentQ.options.map((option, idx) => {
                     const isSelected = picked === option
                     return (
@@ -459,20 +459,20 @@ export function QuizScreen({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: reduce ? 0 : 0.06 * idx + 0.1, duration: 0.32, ease: EASE_OUT }}
                         whileTap={reduce ? undefined : { scale: 0.985 }}
-                        className={`group flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left transition-[background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer ${
+                        className={`group flex w-full items-center gap-4 max-md:gap-3 rounded-2xl border px-4 py-3.5 max-md:px-3 max-md:py-2.5 text-left transition-[background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer ${
                           isSelected
                             ? "border-[#A78BFA] bg-[#7C3AED]/25"
                             : "border-white/10 bg-white/[0.035] hover:border-white/25 hover:bg-white/[0.07] hover:translate-x-1"
                         }`}
                       >
                         <span
-                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[14px] font-bold transition-colors ${
+                          className={`grid h-9 w-9 max-md:h-8 max-md:w-8 shrink-0 place-items-center rounded-xl text-[14px] font-bold transition-colors ${
                             isSelected ? "bg-[#A78BFA] text-[#1E1640]" : "bg-white/[0.08] text-[#CFC6EA] group-hover:bg-white/15"
                           }`}
                         >
                           {isSelected ? <Check className="h-4.5 w-4.5" strokeWidth={3} /> : LETTERS[idx]}
                         </span>
-                        <span className={`text-[16px] leading-snug ${isSelected ? "font-semibold text-white" : "text-[#E6DEFF]"}`}>{option}</span>
+                        <span className={`text-[16px] max-md:text-[15px] leading-snug ${isSelected ? "font-semibold text-white" : "text-[#E6DEFF]"}`}>{option}</span>
                       </motion.button>
                     )
                   })}
@@ -495,7 +495,7 @@ export function QuizScreen({
       </div>
 
       {/* Footer */}
-      <div className="relative border-t border-white/10 px-5 py-4 sm:px-8">
+      <div className="relative shrink-0 border-t border-white/10 px-5 py-4 sm:px-8 max-md:px-4 max-md:py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
         <AnimatePresence>
           {confirmOpen && (
             <motion.div
@@ -591,8 +591,10 @@ export function QuizScreen({
 export function StageBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute -top-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#7C3AED]/30 blur-[110px]" />
-      <div className="absolute -bottom-40 right-0 h-[380px] w-[480px] rounded-full bg-[#4F46E5]/20 blur-[120px]" />
+      {/* Big blurs are costly to paint on phones; phones get the same glow as plain gradients */}
+      <div className="hidden md:block absolute -top-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#7C3AED]/30 blur-[110px]" />
+      <div className="hidden md:block absolute -bottom-40 right-0 h-[380px] w-[480px] rounded-full bg-[#4F46E5]/20 blur-[120px]" />
+      <div className="md:hidden absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(124,58,237,0.32),transparent_55%),radial-gradient(circle_at_100%_100%,rgba(79,70,229,0.2),transparent_55%)]" />
       <div
         className="absolute inset-0 opacity-[0.35]"
         style={{

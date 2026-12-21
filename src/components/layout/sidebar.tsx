@@ -107,11 +107,11 @@ export function Sidebar({ profile }: { profile?: any }) {
       '/messages',
       '/notifications'
     ]
-    primaryRoutes.forEach(route => {
-      try {
-        router.prefetch(route)
-      } catch {}
-    })
+    // After the current page has loaded, so prefetching never slows down what you opened
+    const run = () => primaryRoutes.forEach(route => { try { router.prefetch(route) } catch {} })
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 3000 }) : run()), 1200)
+    return () => clearTimeout(t)
   }, [router])
 
   const confirmLogout = async () => {

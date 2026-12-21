@@ -1,5 +1,6 @@
 'use client'
 
+import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -44,6 +45,8 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
   const [bio, setBio] = useState(profile.bio || "")
   const [college, setCollege] = useState(profile.college || "")
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  // A Trackr avatar picked from the set (public/avatars), used instead of an upload
+  const [chosenAvatar, setChosenAvatar] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(profile.avatar_url)
   const [resumeFile, setResumeFile] = useState<File | null>(null)
   const [resumeUrl, setResumeUrl] = useState<string | null>(profile.resume_url || null)
@@ -68,6 +71,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
       setResumeUrl(profile.resume_url || null)
       setResumeName(profile.resume_name || null)
       setAvatarFile(null)
+      setChosenAvatar(null)
       setResumeFile(null)
       setIsDeletingResume(false)
       setUsernameStatus({ checking: false, available: null })
@@ -128,6 +132,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
         return
       }
       setAvatarFile(file)
+      setChosenAvatar(null)
       setPreviewUrl(URL.createObjectURL(file))
     }
   }
@@ -156,6 +161,8 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
           .getPublicUrl(safeFileName)
         
         avatarUrl = publicUrl.publicUrl
+      } else if (chosenAvatar) {
+        avatarUrl = chosenAvatar
       }
 
       let finalResumeUrl = resumeUrl
@@ -389,6 +396,43 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                   <Camera className="w-3.5 h-3.5 mr-1.5 text-violet-500" />
                   Upload new photo
                 </Button>
+              </div>
+
+              {/* Trackr avatar set: the berry mascot in 12 looks, animated */}
+              <div className="pt-4">
+                <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Or pick a Trackr avatar</p>
+                <div role="radiogroup" aria-label="Trackr avatars" className="grid grid-cols-6 gap-2.5 max-w-[320px] mx-auto sm:mx-0">
+                  {TRACKR_AVATARS.map(a => {
+                    const selected = previewUrl === a.src
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={`${a.name} avatar`}
+                        title={a.name}
+                        onClick={() => {
+                          setChosenAvatar(a.src)
+                          setAvatarFile(null)
+                          setPreviewUrl(a.src)
+                          if (fileInputRef.current) fileInputRef.current.value = ''
+                        }}
+                        className={`relative aspect-square rounded-full transition-transform duration-150 active:scale-90 cursor-pointer ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#0d0c14] ${
+                          selected ? 'ring-[#7C3AED] scale-105' : 'ring-transparent hover:ring-violet-200 dark:hover:ring-violet-900'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- animated SVG */}
+                        <img src={a.src} alt="" loading="lazy" className="w-full h-full rounded-full" />
+                        {selected && (
+                          <span className="absolute -bottom-0.5 -right-0.5 grid place-items-center w-4 h-4 rounded-full bg-[#7C3AED] text-white ring-2 ring-white dark:ring-[#0d0c14]">
+                            <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </div>
 

@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, useRef, useEffect } from "react"
-import { createPortal } from "react-dom"
-import { AnimatePresence, motion } from "framer-motion"
+import { useState, useRef, useEffect, useCallback } from "react"
+import { SideDrawer } from "@/components/ui/smooth-sheet"
 import { Trophy, Medal, Bookmark, Bell, MessageSquare, Sun, Moon, User, LogOut, X } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "@/components/theme-provider"
@@ -34,18 +33,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
     }
   }, [profile])
 
-  // Drawer: close on Escape, and stop the page behind it from scrolling
-  useEffect(() => {
-    if (!isOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsOpen(false) }
-    document.addEventListener("keydown", onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = "hidden"
-    return () => {
-      document.removeEventListener("keydown", onKey)
-      document.body.style.overflow = prev
-    }
-  }, [isOpen])
+  // Escape and swipe-to-close are handled by SideDrawer; the page behind never scrolls (the feed has its own scroller)
+  const closeMenu = useCallback(() => setIsOpen(false), [])
 
   const [isLogoutOpen, setIsLogoutOpen] = useState(false)
   const confirmLogout = async () => {
@@ -114,29 +103,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
       </button>
       
       {/* X-style side drawer, rendered on <body> so no header blur or transform can hide it */}
-      {typeof document !== "undefined" && createPortal(
-        <AnimatePresence>
-          {isOpen && (
-            <div className="md:hidden fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label="Menu">
-              <motion.div
-                className="absolute inset-0 bg-black/40 dark:bg-[#5b7083]/30"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={() => setIsOpen(false)}
-              />
-              <motion.nav
-                className="absolute inset-y-0 left-0 w-[82%] max-w-[300px] bg-white dark:bg-black flex flex-col shadow-2xl pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
-                initial={{ x: "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ type: "spring", stiffness: 420, damping: 40 }}
-                drag="x"
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={{ left: 0.6, right: 0 }}
-                onDragEnd={(_, info) => { if (info.offset.x < -70 || info.velocity.x < -400) setIsOpen(false) }}
-              >
+      <SideDrawer open={isOpen} onClose={closeMenu} label="Menu">
+              <nav className="flex flex-col h-full min-h-0" aria-label="Menu">
                 {/* Account */}
                 <div className="px-5 pt-5 pb-4">
                   <div className="flex items-start justify-between">
@@ -215,12 +183,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                     Log out
                   </button>
                 </div>
-              </motion.nav>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
+              </nav>
+      </SideDrawer>
 
       <LogoutModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} onConfirm={confirmLogout} profile={profile} />
 

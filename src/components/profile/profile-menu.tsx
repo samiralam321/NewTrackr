@@ -2,8 +2,7 @@
 
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { createPortal } from "react-dom"
-import { AnimatePresence, motion } from "framer-motion"
+import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
@@ -36,10 +35,8 @@ export function ProfileMenu() {
     if (!isSheetOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsSheetOpen(false) }
     window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    if (isPhone) document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [isSheetOpen, isPhone])
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isSheetOpen])
   const supabase = createClient()
 
   const handleLogout = async () => {
@@ -159,40 +156,19 @@ export function ProfileMenu() {
           ) : null
         }
 
-        // Phone: action sheet on <body>, above the tab bar, swipe down to close
-        return createPortal(
-          <AnimatePresence>
-            {isSheetOpen && (
-              <div className="fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label="Profile options">
-                <motion.div
-                  className="absolute inset-0 bg-[#0f1419]/40 dark:bg-[#5b7083]/30"
-                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-                  onClick={() => setIsSheetOpen(false)}
-                />
-                <motion.div
-                  className="absolute inset-x-0 bottom-0 bg-white dark:bg-black rounded-t-[20px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] pb-[env(safe-area-inset-bottom,0px)]"
-                  initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 42 }}
-                  drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.7 }}
-                  onDragEnd={(_, info) => { if (info.offset.y > 70 || info.velocity.y > 450) setIsSheetOpen(false) }}
-                >
-                  <div className="flex justify-center pt-2.5 pb-1.5" aria-hidden="true">
-                    <div className="w-10 h-1 rounded-full bg-[#cfd9de] dark:bg-[#333639]" />
-                  </div>
-                  {items}
-                  <div className="px-4 pt-1 pb-3">
-                    <button
-                      onClick={() => setIsSheetOpen(false)}
-                      className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>,
-          document.body
+        // Phone: action sheet above the tab bar; GPU-smooth slide, swipe down or Cancel to close
+        return (
+          <BottomSheet open={isSheetOpen} onClose={() => setIsSheetOpen(false)} label="Profile options">
+            {items}
+            <div className="px-4 pt-1 pb-3">
+              <button
+                onClick={() => setIsSheetOpen(false)}
+                className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+              >
+                Cancel
+              </button>
+            </div>
+          </BottomSheet>
         )
       })()}
 
