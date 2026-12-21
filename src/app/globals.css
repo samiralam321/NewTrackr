@@ -414,10 +414,10 @@ body:has([data-arena-live]) [data-compose-fab] {
     /* A live blur under moving bars repaints every frame on phones and shows as stripes */
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background-color: rgb(255 255 255 / 0.97) !important;
+    background-color: #fff !important;
   }
   .dark .mobile-chrome {
-    background-color: rgb(0 0 0 / 0.97) !important;
+    background-color: #000 !important;
   }
   html[data-chrome-hidden] .mobile-chrome {
     transform: translate3d(0, -106px, 0);
@@ -435,10 +435,10 @@ body:has([data-arena-live]) [data-compose-fab] {
     /* A live blur under moving bars repaints every frame on phones and shows as stripes */
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background-color: rgb(255 255 255 / 0.97) !important;
+    background-color: #fff !important;
   }
   html.phone-desktop-mode.dark .mobile-chrome {
-    background-color: rgb(0 0 0 / 0.97) !important;
+    background-color: #000 !important;
   }
   html.phone-desktop-mode[data-chrome-hidden] .mobile-chrome {
     transform: translate3d(0, -106px, 0);
@@ -481,12 +481,12 @@ body:has([data-arena-live]) [data-compose-fab] {
  */
 @media (max-width: 767px) {
   [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  .sticky[class*="bg-white/"] { background-color: rgb(255 255 255 / 0.97) !important; }
-  .dark .sticky[class*="dark:bg-black/"] { background-color: rgb(0 0 0 / 0.97) !important; }
+  .sticky[class*="bg-white/"] { background-color: #fff !important; }
+  .dark .sticky[class*="dark:bg-black/"] { background-color: #000 !important; }
 }
 html.phone-desktop-mode [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-html.phone-desktop-mode .sticky[class*="bg-white/"] { background-color: rgb(255 255 255 / 0.97) !important; }
-html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color: rgb(0 0 0 / 0.97) !important; }
+html.phone-desktop-mode .sticky[class*="bg-white/"] { background-color: #fff !important; }
+html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color: #000 !important; }
 
 /* ───────────── Landing motion (components/landing) ───────────── */
 /* Scroll reveal: only hides content once JS is running, so nothing is lost without it */

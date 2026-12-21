@@ -126,7 +126,7 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
         ref={tabsContainerRef}
         role="tablist"
         aria-label="Feeds"
-        className="mobile-chrome sticky top-[52px] md:top-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] flex overflow-x-auto overflow-y-hidden no-scrollbar w-full touch-pan-x"
+        className="mobile-chrome sticky top-[52px] md:top-0 z-20 shrink-0 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] flex overflow-x-auto overflow-y-hidden no-scrollbar w-full touch-pan-x"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id

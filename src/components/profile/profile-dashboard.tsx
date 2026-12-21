@@ -267,7 +267,7 @@ export function ProfileDashboard({
   return (
     <TimelineLayout currentUserId={currentUserId}>
       {/* Sticky X-style header */}
-      <header className="sticky top-0 z-30 flex items-center gap-6 h-[53px] px-2 bg-white/85 dark:bg-black/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 flex shrink-0 items-center gap-6 h-[53px] px-2 bg-white/85 dark:bg-black/80 backdrop-blur-xl">
         <button
           type="button"
           onClick={handleBack}
