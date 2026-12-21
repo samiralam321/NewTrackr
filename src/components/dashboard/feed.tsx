@@ -60,6 +60,7 @@ export function Feed({
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(currentUserProfileProp || null)
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({})
+  useEffect(() => { expandedCommentsRef.current = expandedComments }, [expandedComments])
   const [repostedPosts, setRepostedPosts] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
@@ -92,6 +93,11 @@ export function Feed({
   })
   const liveChannelRef = useRef<any>(null)
   const realtimeDebounceTimerRef = useRef<NodeJS.Timeout | null>(null)
+  // X-style "new posts" pill: other people's posts are counted, not pushed into the list while
+  // you read, and nobody's feed reloads because someone else posted (that would be 1,000 reloads
+  // per post with 1,000 people online).
+  const [newPostsCount, setNewPostsCount] = useState(0)
+  const expandedCommentsRef = useRef<Record<string, boolean>>({})
   const likingPendingRef = useRef<Set<string>>(new Set())
   
   const supabase = createClient()
@@ -156,16 +162,6 @@ export function Feed({
 
     window.addEventListener('post-created', handlePostCreated)
 
-    // Debounced realtime refresh to prevent hammering the database on rapid events
-    const debouncedRealtimeRefresh = () => {
-      if (realtimeDebounceTimerRef.current) {
-        clearTimeout(realtimeDebounceTimerRef.current)
-      }
-      realtimeDebounceTimerRef.current = setTimeout(() => {
-        fetchPosts(false)
-      }, 1200)
-    }
-    
     const uniqueChannelName = `trackr-feed-${Math.random().toString(36).substring(7)}`
     
     const channel = supabase
@@ -217,11 +213,37 @@ export function Feed({
           return p
         }))
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, debouncedRealtimeRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
+        const me = currentUserIdProp || currentUserId
+        const row = (payload.new || {}) as any
+        const old = (payload.old || {}) as any
+        if (payload.eventType === 'INSERT') {
+          if (!row.id || row.user_id === me) return // own posts arrive via 'post-created'
+          if (userIdFilter && row.user_id !== userIdFilter) return
+          if (savedOnlyFilter || likedByFilter || commentedByFilter) return
+          setNewPostsCount(n => n + 1)
+        } else if (payload.eventType === 'DELETE') {
+          if (old.id) setPosts(prev => prev.filter(p => p.id !== old.id))
+        } else if (payload.eventType === 'UPDATE' && row.id) {
+          // Patch the edited fields in place; counts and author stay as they are
+          setPosts(prev => prev.map(p => p.id === row.id
+            ? { ...p, content: row.content ?? p.content, image_url: row.image_url ?? (p as any).image_url, tags: row.tags ?? (p as any).tags } as Post
+            : p))
+        }
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, (payload) => {
-        const pid = (payload.new as any)?.post_id || (payload.old as any)?.post_id
-        if (pid) fetchComments(pid)
-        debouncedRealtimeRefresh()
+        const me = currentUserIdProp || currentUserId
+        const row = (payload.new || {}) as any
+        const old = (payload.old || {}) as any
+        const pid = row.post_id || old.post_id
+        if (!pid) return
+        // Only a thread you have open is reloaded; everyone else just sees the count move
+        if (expandedCommentsRef.current[pid]) fetchComments(pid)
+        if (payload.eventType === 'INSERT' && row.user_id !== me) {
+          setPosts(prev => prev.map(p => p.id === pid ? { ...p, comments_count: ((p as any).comments_count || 0) + 1 } as Post : p))
+        } else if (payload.eventType === 'DELETE') {
+          setPosts(prev => prev.map(p => p.id === pid ? { ...p, comments_count: Math.max(0, ((p as any).comments_count || 0) - 1) } as Post : p))
+        }
       })
       .subscribe()
 
@@ -1161,7 +1183,26 @@ export function Feed({
     setHiddenUserIds(prev => Array.from(new Set([...prev, userId])))
   }
 
+  const showNewPosts = () => {
+    setNewPostsCount(0)
+    document.getElementById('main-feed-container')?.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    fetchPosts(false)
+  }
+
   return (
+    <>
+    {newPostsCount > 0 && (
+      <div className="sticky top-[116px] md:top-[62px] z-20 h-0 flex justify-center pointer-events-none">
+        <button
+          onClick={showNewPosts}
+          className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 h-9 pl-3 pr-4 rounded-full bg-[#7C3AED] text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(124,58,237,0.35)] active:scale-95 transition-transform animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          {newPostsCount === 1 ? '1 new post' : `${newPostsCount > 20 ? '20+' : newPostsCount} new posts`}
+        </button>
+      </div>
+    )}
     <div className={`divide-y divide-[#eff3f4] dark:divide-[#2f3336] bg-white dark:bg-[#000000] pb-28 md:pb-8 ${isJourneyMode ? 'pl-2' : ''}`}>
       {isLoading ? (
         <FeedListSkeleton count={4} />
@@ -1772,6 +1813,7 @@ export function Feed({
         </div>
       )}
     </div>
+    </>
   )
 }
 

@@ -1,15 +1,33 @@
 'use client'
 
 import { extractHashtags } from "@/lib/explore/trending"
-import { useState, useRef, useEffect } from "react"
-import { Button } from "@/components/ui/button"
+import { useState, useRef, useEffect, useMemo } from "react"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
-import { X, Image as ImageIcon, Loader2, PenLine, Smile, Check, AtSign, Code2 } from "lucide-react"
+import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold, Flame } from "lucide-react"
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
 import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
+
+async function shrinkImage(file: File): Promise<Blob> {
+  if (file.type === 'image/gif' || file.size < 400 * 1024) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/webp', 0.85))
+    return blob && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
+const PROMPTS = ["Today I learned ", "Solved ", "Built ", "Shipped ", "Stuck on "]
 
 export function MobilePostDrawer({ profile }: { profile?: any }) {
   const pathname = usePathname()
@@ -38,19 +56,96 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       setVisibleBox(null)
     }
   }, [isOpen])
-  const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠"]
+  const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠", "📚", "⚡", "🏆", "😅", "🤝", "💪", "🎯", "📈", "☕", "❤️"]
+  const [error, setError] = useState<string | null>(null)
+  const DRAFT_KEY = "trackr_compose_draft"
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const supabase = createClient()
   const router = useRouter()
 
+  const getEditor = () => document.querySelector('.mobile-rich-editor') as HTMLElement | null
+
   const toggleBold = () => {
+    const editor = getEditor()
+    editor?.focus()
     document.execCommand('bold', false)
-    const editor = document.querySelector('.mobile-rich-editor') as HTMLElement
-    if (editor) {
-      setContent(editor.innerHTML)
+    if (editor) setContent(editor.innerHTML)
+  }
+
+  // Emoji, @ and prompt chips go where the cursor is, not at the end of the post
+  const insertAtCaret = (text: string) => {
+    const editor = getEditor()
+    if (!editor) return setContent(prev => prev + text)
+    const sel = window.getSelection()
+    if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) {
       editor.focus()
+      const r = document.createRange()
+      r.selectNodeContents(editor)
+      r.collapse(false)
+      sel?.removeAllRanges()
+      sel?.addRange(r)
     }
+    document.execCommand('insertText', false, text)
+    setContent(editor.innerHTML)
+  }
+
+  // Plain text, for the character count (the editor value is HTML)
+  const plainText = useMemo(() => {
+    if (typeof window === 'undefined') return content.replace(/<[^>]*>/g, '')
+    const div = document.createElement('div')
+    div.innerHTML = content.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p)>/gi, '\n')
+    return (div.textContent || '').replace(/\n$/, '')
+  }, [content])
+
+  const previewUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : null), [imageFile])
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+
+  // Keep a draft, like X: closing the composer never loses what you typed
+  useEffect(() => {
+    if (!isOpen) return
+    const t = setTimeout(() => {
+      try {
+        if (plainText.trim()) localStorage.setItem(DRAFT_KEY, content)
+        else localStorage.removeItem(DRAFT_KEY)
+      } catch {}
+    }, 400)
+    return () => clearTimeout(t)
+  }, [content, plainText, isOpen])
+
+  // Keyboard up straight away, cursor in the box
+  useEffect(() => {
+    if (!isOpen) return
+    const id = requestAnimationFrame(() => {
+      const editor = getEditor()
+      if (!editor) return
+      editor.focus()
+      const r = document.createRange()
+      r.selectNodeContents(editor)
+      r.collapse(false)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(r)
+    })
+    return () => cancelAnimationFrame(id)
+  }, [isOpen])
+
+  const openComposer = () => {
+    resetForm()
+    try {
+      const draft = localStorage.getItem(DRAFT_KEY)
+      if (draft) setContent(draft)
+    } catch {}
+    setIsOpen(true)
+  }
+
+  const pickImage = (file: File | null | undefined) => {
+    if (!file) return
+    const ok = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/gif'].includes(file.type.toLowerCase())
+    if (!ok) { setError("That file type isn't supported. Use a JPG, PNG, WebP or GIF."); return }
+    if (file.size > 10 * 1024 * 1024) { setError("That image is over 10 MB. Pick a smaller one."); return }
+    setError(null)
+    setImageFile(file)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -65,19 +160,21 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setImageFile(null)
     setAttachedSnippet(null)
     setShowEmojis(false)
+    setError(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  // Closing keeps the text as a draft; only the attachments are dropped
   const handleClose = () => {
     if (isSubmitting) return
-    resetForm()
+    setShowEmojis(false)
     setIsOpen(false)
   }
 
   const handlePasteImage = (file: File) => {
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/gif']
     if (!validTypes.includes(file.type.toLowerCase())) return
-    if (file.size > 5 * 1024 * 1024) return
+    if (file.size > 10 * 1024 * 1024) { setError("That image is over 10 MB. Pick a smaller one."); return }
 
     const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'
     const fileName = file.name && file.name !== 'image.png' && file.name !== 'blob'
@@ -115,7 +212,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   }
 
   const handlePost = async () => {
-    if (!content.trim() && !imageFile && !attachedSnippet) return
+    if (!canPost) return
+    setError(null)
 
     setIsSubmitting(true)
     try {
@@ -125,11 +223,14 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       let imageUrl = null
 
       if (imageFile) {
-        const fileExt = imageFile.name.split('.').pop()
-        const fileName = `${userData.user.id}-${Math.random()}.${fileExt}`
+        // Phone photos are often 4-8 MB: shrink to 1600px WebP first, so posting is quick on
+        // mobile data and the feed loads light images for everyone
+        const upload = await shrinkImage(imageFile)
+        const fileExt = upload.type === 'image/webp' ? 'webp' : imageFile.name.split('.').pop()
+        const fileName = `${userData.user.id}-${Date.now()}.${fileExt}`
         const { error: uploadError } = await supabase.storage
           .from('post_images')
-          .upload(fileName, imageFile)
+          .upload(fileName, upload, { contentType: upload.type, cacheControl: '31536000' })
         
         if (uploadError) throw uploadError
 
@@ -143,9 +244,10 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       const finalSnippetBlock = attachedSnippet 
         ? `\`\`\`${attachedSnippet.language}:${attachedSnippet.theme}${attachedSnippet.title ? `:${attachedSnippet.title}` : ''}\n${attachedSnippet.code}\n\`\`\`` 
         : null
-      const finalPostContent = finalSnippetBlock 
-        ? (content.trim() ? `${content.trim()}\n\n${finalSnippetBlock}` : finalSnippetBlock) 
-        : content.trim()
+      const body = plainText.trim() ? content.trim() : ''
+      const finalPostContent = finalSnippetBlock
+        ? (body ? `${body}\n\n${finalSnippetBlock}` : finalSnippetBlock)
+        : body
 
       const streakBefore = await getStreakSnapshot(supabase, userData.user.id)
       const { data: insertedPost, error } = await supabase.from('posts').insert({
@@ -207,12 +309,15 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       }
 
       // Reset form
+      try { localStorage.removeItem(DRAFT_KEY) } catch {}
       resetForm()
       setIsOpen(false)
       router.refresh()
     } catch (error) {
       console.error("Error posting:", error)
-      alert("Failed to post progress.")
+      setError(navigator.onLine === false
+        ? "You're offline. Your post is saved here; try again when you're connected."
+        : "Couldn't post that. Your text is saved; tap Post to try again.")
     } finally {
       setIsSubmitting(false)
     }
@@ -223,246 +328,211 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     return null;
   }
 
-  const charLimit = 500
-  const charPercentage = Math.min(100, Math.round((content.length / charLimit) * 100))
+  const LIMIT = 500
+  const used = plainText.length
+  const remaining = LIMIT - used
+  const overLimit = remaining < 0
+  const canPost = !isSubmitting && !overLimit && (!!plainText.trim() || !!imageFile || !!attachedSnippet)
+  const ringPct = Math.min(100, (used / LIMIT) * 100)
+  const today = new Date().toISOString().split('T')[0]
+  const streak = Number(profile?.streak ?? profile?.consistency_score ?? 0)
+  const postedToday = profile?.last_post_date === today
+  const streakLine = streak > 0
+    ? (postedToday ? `You're on a ${streak}-day streak` : `Post today to keep your ${streak}-day streak`)
+    : 'Your first post starts your streak'
+  // Toolbar taps must not steal focus, or the keyboard drops on every tap
+  const keepFocus = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault()
+  const tool = (active: boolean) =>
+    `w-10 h-10 rounded-full flex items-center justify-center text-[#7C3AED] active:bg-[#7C3AED]/10 transition-colors ${active ? 'bg-[#7C3AED]/10' : ''}`
 
   return (
     <>
-      {/* Floating Action Button (FAB) - Circular Twitter/X Style */}
-      <button 
-        onClick={() => {
-          resetForm()
-          setIsOpen(true)
-        }}
+      {/* Floating compose button, like X */}
+      <button
+        onClick={openComposer}
         data-compose-fab=""
-        className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-violet-600 hover:bg-violet-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-violet-500/35 active:scale-95 transition-all duration-200 z-40"
+        className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-[#7C3AED] text-white rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(124,58,237,0.4)] active:scale-95 transition-transform z-40"
         aria-label="New post"
       >
         <PenLine className="w-6 h-6 stroke-[2.2]" />
       </button>
 
-      {/* Full Screen Twitter/X Style Native Android Composer */}
       {isOpen && (
-        <div 
+        <div
           onPaste={handleGlobalPaste}
+          role="dialog"
+          aria-modal="true"
+          aria-label="New post"
           style={visibleBox ? { top: `${visibleBox.top}px`, height: `${visibleBox.height}px` } : undefined}
-          className="md:hidden fixed inset-x-0 top-0 h-[100dvh] z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom duration-200"
+          className="md:hidden fixed inset-x-0 top-0 h-[100dvh] z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom-6 fade-in duration-200"
         >
-          
-          {/* Top Bar: Close on left, Character counter + Post pill on right */}
-          <div className="flex items-center justify-between px-3 h-14 border-b border-gray-100 dark:border-neutral-900 bg-white dark:bg-black shrink-0">
-            <button 
-              onClick={handleClose} 
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 active:scale-90 transition-all"
-              aria-label="Close"
+          {/* Top bar: close, then Post */}
+          <div className="flex items-center justify-between pl-2 pr-3 h-[52px] shrink-0">
+            <button
+              onClick={handleClose}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10"
+              aria-label="Close (your text is kept as a draft)"
             >
-              <X className="w-5 h-5 stroke-[2.2]" />
+              <X className="w-[22px] h-[22px]" strokeWidth={2} />
             </button>
-
-            <div className="flex items-center gap-3">
-              {content.length > 0 && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-gray-400 dark:text-gray-500">
-                    {content.length}
-                  </span>
-                  <svg className="w-4 h-4 -rotate-90" viewBox="0 0 36 36">
-                    <path
-                      className="text-gray-200 dark:text-neutral-800 stroke-current"
-                      strokeWidth="3.5"
-                      fill="none"
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <path
-                      className={`${charPercentage >= 90 ? 'text-amber-500' : 'text-violet-600'} stroke-current transition-all duration-150`}
-                      strokeDasharray={`${charPercentage}, 100`}
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      fill="none"
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                  </svg>
-                </div>
-              )}
-              
-              <Button 
-                onClick={handlePost}
-                disabled={isSubmitting || !content.trim()}
-                className={`h-8 px-4 rounded-full text-[13px] font-bold transition-all shadow-none ${
-                  content.trim() 
-                    ? 'bg-violet-600 hover:bg-violet-700 text-white active:scale-95' 
-                    : 'bg-violet-600/40 text-white/60 cursor-not-allowed'
-                }`}
-              >
-                {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Post'}
-              </Button>
-            </div>
+            <button
+              onClick={handlePost}
+              disabled={!canPost}
+              className={`h-9 min-w-[68px] px-4 rounded-full text-[15px] font-bold text-white transition-colors flex items-center justify-center ${
+                canPost ? 'bg-[#7C3AED] active:bg-[#6D28D9]' : 'bg-[#7C3AED]/45'
+              }`}
+            >
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Post'}
+            </button>
           </div>
 
-          {/* Main Writing Canvas (Avatar on Left, Content on Right) */}
-          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 flex gap-3">
-            {/* User Avatar */}
-            <img 
-              src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${profile?.full_name || 'User'}&background=7C3AED&color=fff`} 
-              alt="Profile" 
-              className="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-black/5 dark:ring-white/10 mt-0.5" 
+          {/* Writing area */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 flex gap-3">
+            <img
+              src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff`}
+              alt=""
+              className="w-10 h-10 rounded-full object-cover shrink-0 mt-1"
             />
-
-            {/* Composer Content Area */}
             <div className="flex-1 min-w-0 flex flex-col">
-              {/* Seamless Rich Text Editor */}
-              <RichTextEditor 
+              <div className="flex items-center gap-1 text-[13px] text-[#536471] dark:text-[#71767b] pt-1">
+                <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-orange-500' : ''}`} />
+                <span>{streakLine}</span>
+              </div>
+
+              <RichTextEditor
                 value={content}
                 onChange={setContent}
                 onKeyDown={handleKeyDown}
                 onPasteImage={handlePasteImage}
                 placeholder="What did you work on today?"
-                className="w-full text-[16px] leading-relaxed bg-transparent mobile-rich-editor text-gray-900 dark:text-white border-none p-1 focus-visible:ring-0 min-h-[140px]"
+                className="w-full text-[19px] leading-[1.4] bg-transparent mobile-rich-editor text-[#0f1419] dark:text-[#e7e9ea] border-none px-0 py-2 focus-visible:ring-0 min-h-[120px]"
+                placeholderClassName="text-[19px] text-[#536471] dark:text-[#71767b] px-0 py-2"
               />
 
-              {/* Attached Code Snippet Card */}
-              {attachedSnippet && (
-                <div className="mt-3 rounded-2xl border border-violet-200/80 dark:border-violet-900/60 bg-gradient-to-r from-violet-50/80 via-purple-50/40 to-indigo-50/60 dark:from-violet-950/30 dark:via-purple-950/20 dark:to-indigo-950/20 p-2.5 flex items-center justify-between gap-2 shadow-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
-                      <Code2 className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-xs text-gray-900 dark:text-gray-100 truncate">
-                          {attachedSnippet.title || `${LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language.toUpperCase()} Snippet`}
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 uppercase">
-                          {LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                        {attachedSnippet.code.split('\n').length} lines
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
+              {/* Starters when the box is empty */}
+              {!plainText.trim() && !imageFile && !attachedSnippet && (
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {PROMPTS.map(p => (
                     <button
+                      key={p}
                       type="button"
-                      onClick={() => setIsCodeModalOpen(true)}
-                      className="px-2 py-0.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-950/60 rounded-md transition-colors"
+                      onPointerDown={keepFocus}
+                      onClick={() => insertAtCaret(p)}
+                      className="h-8 px-3 rounded-full border border-[#cfd9de] dark:border-[#333639] text-[14px] font-medium text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10"
                     >
-                      Edit
+                      {p.trim()}…
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setAttachedSnippet(null)}
-                      className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  ))}
                 </div>
               )}
 
-              {/* Attached Image Preview Card */}
-              {imageFile && (
-                <div className="relative mt-3 rounded-2xl overflow-hidden border border-gray-100 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900 max-h-60">
-                  <img 
-                    src={URL.createObjectURL(imageFile)} 
-                    alt="Attachment preview" 
-                    className="max-h-60 w-auto max-w-full mx-auto object-contain block" 
-                  />
-                  <button 
-                    onClick={() => {
-                      setImageFile(null)
-                      if (fileInputRef.current) fileInputRef.current.value = ''
-                    }} 
-                    className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center transition-all active:scale-90 shadow-md backdrop-blur-xs"
+              {attachedSnippet && (
+                <div className="mt-3 rounded-2xl border border-[#cfd9de] dark:border-[#333639] px-3 py-2.5 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#0f1419] dark:bg-[#16181c] text-white flex items-center justify-center shrink-0">
+                    <Code2 className="w-[18px] h-[18px]" />
+                  </div>
+                  <button type="button" onClick={() => setIsCodeModalOpen(true)} className="min-w-0 flex-1 text-left">
+                    <div className="text-[15px] font-semibold text-[#0f1419] dark:text-[#e7e9ea] truncate">
+                      {attachedSnippet.title || `${LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language} snippet`}
+                    </div>
+                    <div className="text-[13px] text-[#536471] dark:text-[#71767b]">
+                      {LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language} · {attachedSnippet.code.split('\n').length} lines · tap to edit
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedSnippet(null)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#536471] active:bg-black/5 dark:active:bg-white/10"
+                    aria-label="Remove code snippet"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {previewUrl && (
+                <div className="relative mt-3 self-start max-w-full rounded-2xl overflow-hidden border border-[#cfd9de] dark:border-[#333639]">
+                  <img src={previewUrl} alt="Attachment preview" className="block max-h-[300px] w-auto max-w-full object-contain" />
+                  <button
+                    onClick={() => { setImageFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-[#0f1419]/75 text-white flex items-center justify-center active:scale-90"
                     aria-label="Remove image"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               )}
+
+              {error && (
+                <p role="alert" className="mt-3 text-[14px] text-[#f4212e]">{error}</p>
+              )}
             </div>
           </div>
 
-          {/* Bottom toolbar, like X: sits just above the keyboard because the sheet follows the visible viewport */}
-          <div className="relative flex items-center justify-start px-2 py-1.5 border-t border-gray-100 dark:border-neutral-900 bg-white dark:bg-black shrink-0 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))]">
-            {/* Gallery, Emoji, Code, and Bold Actions */}
-            <div className="flex items-center gap-1">
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)} 
-                accept="image/jpeg,image/png,image/webp,image/jpg" 
-                className="hidden" 
+          {/* Emoji tray, above the toolbar */}
+          {showEmojis && (
+            <div className="shrink-0 border-t border-[#eff3f4] dark:border-[#2f3336] px-2 py-2 grid grid-cols-10 gap-0.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              {quickEmojis.map(emoji => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onPointerDown={keepFocus}
+                  onClick={() => insertAtCaret(emoji)}
+                  className="h-10 text-[22px] rounded-lg active:bg-black/5 dark:active:bg-white/10 flex items-center justify-center"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Toolbar: sits on the keyboard because the sheet follows the visible viewport */}
+          <div className="flex items-center justify-between pl-2 pr-4 h-[50px] border-t border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0 pb-[env(safe-area-inset-bottom,0px)] box-content">
+            <div className="flex items-center">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => pickImage(e.target.files?.[0])}
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
               />
-              <button 
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Add Photo"
-                aria-label="Add photo"
-              >
-                <ImageIcon className="w-4.5 h-4.5 stroke-[2.2]" />
+              <button type="button" onPointerDown={keepFocus} onClick={() => fileInputRef.current?.click()} className={tool(!!imageFile)} aria-label="Add photo">
+                <ImageIcon className="w-5 h-5" strokeWidth={2} />
               </button>
-              
-                            <button 
-                type="button"
-                onClick={() => setContent(prev => prev + '@')}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all"
-                title="Tag Person"
-                aria-label="Tag person"
-              >
-                <AtSign className="w-4.5 h-4.5 stroke-[2.2]" />
+              <button type="button" onPointerDown={keepFocus} onClick={() => setIsCodeModalOpen(true)} className={tool(!!attachedSnippet)} aria-label="Add code snippet">
+                <Code2 className="w-5 h-5" strokeWidth={2} />
               </button>
-
-<button 
-                type="button"
-                onClick={() => setShowEmojis(!showEmojis)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${showEmojis ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Insert Emoji"
-                aria-label="Insert emoji"
-              >
-                <Smile className="w-4.5 h-4.5 stroke-[2.2]" />
+              <button type="button" onPointerDown={keepFocus} onClick={() => setShowEmojis(v => !v)} className={tool(showEmojis)} aria-label="Emoji" aria-expanded={showEmojis}>
+                <Smile className="w-5 h-5" strokeWidth={2} />
               </button>
-
-              <button 
-                type="button"
-                onClick={() => setIsCodeModalOpen(true)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${attachedSnippet ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Code Snippet"
-                aria-label="Code snippet"
-              >
-                <Code2 className="w-4.5 h-4.5 stroke-[2.2]" />
+              <button type="button" onPointerDown={keepFocus} onClick={() => insertAtCaret('@')} className={tool(false)} aria-label="Mention someone">
+                <AtSign className="w-5 h-5" strokeWidth={2} />
               </button>
-
-              <button 
-                type="button"
-                onClick={toggleBold}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 font-black text-sm active:scale-90 transition-all"
-                title="Bold Text"
-                aria-label="Bold text"
-              >
-                B
+              <button type="button" onPointerDown={keepFocus} onClick={toggleBold} className={tool(false)} aria-label="Bold">
+                <Bold className="w-5 h-5" strokeWidth={2.4} />
               </button>
             </div>
 
-            {/* Emoji Picker Overlay */}
-            {showEmojis && (
-              <div className="absolute bottom-full mb-2 left-2 bg-white dark:bg-[#1A1A24] p-2.5 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] shadow-2xl grid grid-cols-5 gap-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                {quickEmojis.map(emoji => (
-                  <button 
-                    key={emoji} 
-                    onClick={() => { setContent(prev => prev + emoji); setShowEmojis(false); }}
-                    className="w-10 h-10 text-xl hover:bg-gray-100 dark:hover:bg-[#2D2B3B] rounded-xl transition-transform active:scale-90 flex items-center justify-center"
-                  >
-                    {emoji}
-                  </button>
-                ))}
+            {/* Character ring, like X: the number only shows near the limit */}
+            {used > 0 && (
+              <div className="flex items-center gap-2" aria-live="polite">
+                {remaining <= 40 && (
+                  <span className={`text-[13px] tabular-nums ${overLimit ? 'text-[#f4212e]' : 'text-[#536471]'}`}>{remaining}</span>
+                )}
+                <svg className="w-[22px] h-[22px] -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3" className="stroke-[#eff3f4] dark:stroke-[#2f3336]" />
+                  <circle
+                    cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3" strokeLinecap="round"
+                    strokeDasharray={`${ringPct} 100`}
+                    className={`transition-[stroke-dasharray] duration-150 ${overLimit ? 'stroke-[#f4212e]' : remaining <= 40 ? 'stroke-[#ffd400]' : 'stroke-[#7C3AED]'}`}
+                  />
+                </svg>
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Code Snippet Modal */}
       <CodeSnippetModal
         open={isCodeModalOpen}
         onOpenChange={setIsCodeModalOpen}
