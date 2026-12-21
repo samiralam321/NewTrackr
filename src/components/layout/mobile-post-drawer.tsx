@@ -1,7 +1,7 @@
 'use client'
 
 import { extractHashtags } from "@/lib/explore/trending"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { X, Image as ImageIcon, Loader2, PenLine, Smile, Check, AtSign, Code2 } from "lucide-react"
@@ -20,6 +20,21 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const [showEmojis, setShowEmojis] = useState(false)
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false)
   const [attachedSnippet, setAttachedSnippet] = useState<CodeSnippetData | null>(null)
+  // Height of the part of the screen not covered by the keyboard
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null)
+
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!isOpen || !vv) return
+    const update = () => setViewportHeight(Math.round(vv.height))
+    const first = requestAnimationFrame(update)
+    vv.addEventListener("resize", update)
+    return () => {
+      cancelAnimationFrame(first)
+      vv.removeEventListener("resize", update)
+      setViewportHeight(null)
+    }
+  }, [isOpen])
   const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠"]
   
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -227,7 +242,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       {isOpen && (
         <div 
           onPaste={handleGlobalPaste}
-          className="md:hidden fixed inset-0 z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom duration-200"
+          style={{ height: viewportHeight ? `${viewportHeight}px` : undefined }}
+          className="md:hidden fixed inset-x-0 top-0 h-[100dvh] z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom duration-200"
         >
           
           {/* Top Bar: Close on left, Character counter + Post pill on right */}
@@ -279,84 +295,6 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             </div>
           </div>
 
-          {/* Top Quick Toolbar: Gallery / Emoji / Code / Bold (Always on TOP, never hidden by keyboard) */}
-          <div className="relative flex items-center justify-end px-3 py-2 border-b border-gray-100 dark:border-neutral-900 bg-gray-50/50 dark:bg-[#12111A] shrink-0">
-            {/* Gallery, Emoji, Code, and Bold Actions */}
-            <div className="flex items-center gap-1">
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)} 
-                accept="image/jpeg,image/png,image/webp,image/jpg" 
-                className="hidden" 
-              />
-              <button 
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Add Photo"
-                aria-label="Add photo"
-              >
-                <ImageIcon className="w-4.5 h-4.5 stroke-[2.2]" />
-              </button>
-              
-                            <button 
-                type="button"
-                onClick={() => setContent(prev => prev + '@')}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all"
-                title="Tag Person"
-                aria-label="Tag person"
-              >
-                <AtSign className="w-4.5 h-4.5 stroke-[2.2]" />
-              </button>
-
-<button 
-                type="button"
-                onClick={() => setShowEmojis(!showEmojis)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${showEmojis ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Insert Emoji"
-                aria-label="Insert emoji"
-              >
-                <Smile className="w-4.5 h-4.5 stroke-[2.2]" />
-              </button>
-
-              <button 
-                type="button"
-                onClick={() => setIsCodeModalOpen(true)}
-                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${attachedSnippet ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
-                title="Code Snippet"
-                aria-label="Code snippet"
-              >
-                <Code2 className="w-4.5 h-4.5 stroke-[2.2]" />
-              </button>
-
-              <button 
-                type="button"
-                onClick={toggleBold}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 font-black text-sm active:scale-90 transition-all"
-                title="Bold Text"
-                aria-label="Bold text"
-              >
-                B
-              </button>
-            </div>
-
-            {/* Emoji Picker Overlay */}
-            {showEmojis && (
-              <div className="absolute top-11 right-2 bg-white dark:bg-[#1A1A24] p-2.5 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] shadow-2xl grid grid-cols-5 gap-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                {quickEmojis.map(emoji => (
-                  <button 
-                    key={emoji} 
-                    onClick={() => { setContent(prev => prev + emoji); setShowEmojis(false); }}
-                    className="w-10 h-10 text-xl hover:bg-gray-100 dark:hover:bg-[#2D2B3B] rounded-xl transition-transform active:scale-90 flex items-center justify-center"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Main Writing Canvas (Avatar on Left, Content on Right) */}
           <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 flex gap-3">
             {/* User Avatar */}
@@ -374,7 +312,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
                 onChange={setContent}
                 onKeyDown={handleKeyDown}
                 onPasteImage={handlePasteImage}
-                placeholder="What did you work on today? Share a breakthrough, win, or challenge..."
+                placeholder="What did you work on today?"
                 className="w-full text-[16px] leading-relaxed bg-transparent mobile-rich-editor text-gray-900 dark:text-white border-none p-1 focus-visible:ring-0 min-h-[140px]"
               />
 
@@ -439,6 +377,84 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Bottom toolbar, like X: sits just above the keyboard because the sheet follows the visible viewport */}
+          <div className="relative flex items-center justify-start px-2 py-1.5 border-t border-gray-100 dark:border-neutral-900 bg-white dark:bg-black shrink-0 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))]">
+            {/* Gallery, Emoji, Code, and Bold Actions */}
+            <div className="flex items-center gap-1">
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={(e) => setImageFile(e.target.files?.[0] || null)} 
+                accept="image/jpeg,image/png,image/webp,image/jpg" 
+                className="hidden" 
+              />
+              <button 
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
+                title="Add Photo"
+                aria-label="Add photo"
+              >
+                <ImageIcon className="w-4.5 h-4.5 stroke-[2.2]" />
+              </button>
+              
+                            <button 
+                type="button"
+                onClick={() => setContent(prev => prev + '@')}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all"
+                title="Tag Person"
+                aria-label="Tag person"
+              >
+                <AtSign className="w-4.5 h-4.5 stroke-[2.2]" />
+              </button>
+
+<button 
+                type="button"
+                onClick={() => setShowEmojis(!showEmojis)}
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${showEmojis ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
+                title="Insert Emoji"
+                aria-label="Insert emoji"
+              >
+                <Smile className="w-4.5 h-4.5 stroke-[2.2]" />
+              </button>
+
+              <button 
+                type="button"
+                onClick={() => setIsCodeModalOpen(true)}
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 active:scale-90 transition-all ${attachedSnippet ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-500' : ''}`}
+                title="Code Snippet"
+                aria-label="Code snippet"
+              >
+                <Code2 className="w-4.5 h-4.5 stroke-[2.2]" />
+              </button>
+
+              <button 
+                type="button"
+                onClick={toggleBold}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 hover:bg-violet-100/50 dark:hover:bg-violet-950/40 font-black text-sm active:scale-90 transition-all"
+                title="Bold Text"
+                aria-label="Bold text"
+              >
+                B
+              </button>
+            </div>
+
+            {/* Emoji Picker Overlay */}
+            {showEmojis && (
+              <div className="absolute bottom-full mb-2 left-2 bg-white dark:bg-[#1A1A24] p-2.5 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] shadow-2xl grid grid-cols-5 gap-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                {quickEmojis.map(emoji => (
+                  <button 
+                    key={emoji} 
+                    onClick={() => { setContent(prev => prev + emoji); setShowEmojis(false); }}
+                    className="w-10 h-10 text-xl hover:bg-gray-100 dark:hover:bg-[#2D2B3B] rounded-xl transition-transform active:scale-90 flex items-center justify-center"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

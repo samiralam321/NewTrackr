@@ -78,6 +78,33 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
     }
   }, [])
 
+  // Phone: slide the top bar and tabs away while reading down, bring them back on any scroll up (X behaviour)
+  useEffect(() => {
+    const scroller = document.getElementById("main-feed-container")
+    if (!scroller) return
+    const root = document.documentElement
+    let last = scroller.scrollTop
+    let ticking = false
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        const y = scroller.scrollTop
+        const delta = y - last
+        if (y < 110) root.removeAttribute("data-chrome-hidden")
+        else if (delta > 6) root.setAttribute("data-chrome-hidden", "")
+        else if (delta < -6) root.removeAttribute("data-chrome-hidden")
+        if (Math.abs(delta) > 6) last = y
+        ticking = false
+      })
+    }
+    scroller.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      scroller.removeEventListener("scroll", onScroll)
+      root.removeAttribute("data-chrome-hidden")
+    }
+  }, [])
+
   return (
     <div className="w-full">
       {/* X-style tab bar: equal-width tabs with a sliding underline, swipeable on phones */}
@@ -85,7 +112,7 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
         ref={tabsContainerRef}
         role="tablist"
         aria-label="Feeds"
-        className="sticky top-[52px] md:top-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] flex overflow-x-auto overflow-y-hidden no-scrollbar w-full touch-pan-x"
+        className="mobile-chrome sticky top-[52px] md:top-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] flex overflow-x-auto overflow-y-hidden no-scrollbar w-full touch-pan-x"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
@@ -119,7 +146,10 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
       ) : (
         <>
           {/* Post Composer for Social Tabs */}
-          <InlinePostComposer user={user} profile={profile} />
+          {/* Phones post from the floating button, like X; the inline box is for wide screens */}
+          <div className="hidden md:block">
+            <InlinePostComposer user={user} profile={profile} />
+          </div>
 
           {/* Feed Content with Tab Filter */}
           <Feed 

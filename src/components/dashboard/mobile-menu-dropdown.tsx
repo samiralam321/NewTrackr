@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from "react"
-import { Menu, Trophy, Medal, Bookmark, Bell, MessageSquare, Sun, Moon } from "lucide-react"
+import { Trophy, Medal, Bookmark, Bell, MessageSquare, Sun, Moon } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "@/components/theme-provider"
 
@@ -74,9 +74,18 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
     <div className="md:hidden relative" ref={menuRef}>
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="p-1 -ml-1 text-gray-900 dark:text-white rounded-full hover:bg-gray-100 dark:hover:bg-[#1A1A24] transition-colors focus:outline-none"
+        aria-label="Open menu"
+        aria-expanded={isOpen}
+        className="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
       >
-        <Menu className="w-7 h-7" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
+        <img
+          src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=64`}
+          alt=""
+          width={32}
+          height={32}
+          className="w-8 h-8 rounded-full object-cover"
+        />
       </button>
       
       {isOpen && (

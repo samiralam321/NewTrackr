@@ -1569,19 +1569,6 @@ export function Feed({
                     </ActionTooltip>
                   </button>
 
-                  {/* Delete */}
-                  {post.user_id === currentUserId && (
-                    <button 
-                      onClick={() => setPostToDelete(post.id)} 
-                      className="flex items-center gap-1 text-[13px] hover:text-red-500 group/btn transition-colors cursor-pointer"
-                    >
-                      <ActionTooltip label="Delete">
-                        <div className="p-2 rounded-full group-hover/btn:bg-red-50 dark:group-hover/btn:bg-red-950/40 transition-colors">
-                          <Trash2 className="w-[18px] h-[18px]" />
-                        </div>
-                      </ActionTooltip>
-                    </button>
-                  )}
                 </div>
 
           {/* Comments Section */}

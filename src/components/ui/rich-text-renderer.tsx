@@ -20,6 +20,11 @@ const URL_REGEX = new RegExp(`^(https?:\\/\\/|www\\.|${BARE_DOMAIN_PATTERN})`, '
 const MENTION_REGEX = /^@([a-zA-Z0-9_]+)$/
 const CODE_BLOCK_REGEX = /```([a-zA-Z0-9_#+-]+)?(?::([a-zA-Z0-9_-]+))?(?::([^\n\r]+))?[\r\n]+([\s\S]*?)```/g
 
+function shortenUrlForDisplay(url: string, max = 32): string {
+  const bare = url.replace(/^https?:\/\//i, '').replace(/^www\./i, '')
+  return bare.length > max ? `${bare.slice(0, max - 1)}…` : bare
+}
+
 function renderFormattedText(text: string, baseKey: string | number): React.ReactNode[] {
   if (!text) return []
 
@@ -41,8 +46,8 @@ function renderFormattedText(text: string, baseKey: string | number): React.Reac
         ? part 
         : `https://${part}`
 
-      // Strip https:// or http:// protocol from visible display text
-      const displayText = part.replace(/^https?:\/\//i, '')
+      // Shown like X: no protocol or www, long links shortened with an ellipsis (the full link stays in href)
+      const displayText = shortenUrlForDisplay(part)
 
       return (
         <a
@@ -50,7 +55,8 @@ function renderFormattedText(text: string, baseKey: string | number): React.Reac
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-violet-600 dark:text-violet-400 font-medium hover:underline decoration-[1px] underline-offset-2 hover:decoration-violet-400/80 dark:hover:decoration-violet-400/80 inline-flex items-center gap-0.5 break-all hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
+          title={href}
+          className="text-violet-600 dark:text-violet-400 hover:underline decoration-[1px] underline-offset-2 [overflow-wrap:anywhere] hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
           onClick={(e) => e.stopPropagation()}
         >
           {displayText}
@@ -66,7 +72,7 @@ function renderFormattedText(text: string, baseKey: string | number): React.Reac
         <Link
           key={key}
           href={`/profile/${handle}`}
-          className="text-violet-600 dark:text-violet-400 font-semibold hover:underline bg-violet-50 dark:bg-violet-950/40 px-1.5 py-0.5 rounded-md inline-flex items-center mx-0.5 transition-colors active:scale-95"
+          className="text-violet-600 dark:text-violet-400 hover:underline transition-colors"
           onClick={(e) => e.stopPropagation()}
         >
           @{handle}
@@ -182,14 +188,15 @@ export function RichTextRenderer({ content }: RichTextRendererProps) {
               const safeHref = href.startsWith("http://") || href.startsWith("https://")
                 ? href
                 : (href.startsWith("/") ? href : `https://${href}`)
-              const displayText = (el.textContent || href).replace(/^https?:\/\//i, "")
+              const displayText = shortenUrlForDisplay(el.textContent || href)
               return (
                 <a
                   key={currentKey}
                   href={safeHref}
                   target={isExternal ? "_blank" : undefined}
                   rel={isExternal ? "noopener noreferrer" : undefined}
-                  className="text-violet-600 dark:text-violet-400 font-medium hover:underline decoration-[1px] underline-offset-2 hover:decoration-violet-400/80 dark:hover:decoration-violet-400/80 inline-flex items-center gap-0.5 break-all transition-colors"
+                  title={safeHref}
+                  className="text-violet-600 dark:text-violet-400 hover:underline decoration-[1px] underline-offset-2 [overflow-wrap:anywhere] transition-colors"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {displayText}

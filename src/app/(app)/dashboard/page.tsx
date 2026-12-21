@@ -25,7 +25,7 @@ export default async function DashboardPage() {
       {/* Central Timeline Column — flush 3-column architecture matching Twitter */}
       <main id="main-feed-container" className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] flex flex-col bg-white dark:bg-[#000000] shrink-0">
         {/* Phone top bar: menu left, logo centred (X layout). Exactly 52px so the tab bar can stick under it. */}
-        <div className="md:hidden sticky top-0 z-30 h-[52px] grid grid-cols-[44px_1fr_44px] items-center px-2 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl">
+        <div className="mobile-chrome md:hidden sticky top-0 z-30 h-[52px] grid grid-cols-[44px_1fr_44px] items-center px-2 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl">
           <div className="flex items-center justify-center">
             <MobileMenuDropdown profile={profile} />
           </div>

@@ -122,7 +122,7 @@ export function HomeSkeleton() {
         <Bone className="h-3.5 w-32" />
       </div>
       <TabsSkeleton tabs={["For You", "Following", "College", "Opportunities", "Events"]} />
-      <div className="px-3 sm:px-4 py-2.5 sm:py-3.5 h-[125px] sm:h-[141px] border-b border-[#eff3f4] dark:border-[#2f3336] flex gap-3">
+      <div className="hidden md:flex px-4 py-3.5 h-[141px] border-b border-[#eff3f4] dark:border-[#2f3336] gap-3">
         <Bone className="w-10 h-10 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="pt-2 text-[17px] text-[#536471]/70 dark:text-[#71767b]/70">What&apos;s on your mind?</p>
