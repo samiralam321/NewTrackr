@@ -282,7 +282,9 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
           error.code === 'PGRST204' || 
           error.code === '42703' || 
           errorMsg.includes('schema cache') || 
-          errorMsg.includes('does not exist')
+          errorMsg.includes('does not exist') ||
+          // a banner the database doesn't allow yet (its update file hasn't been run)
+          (error.code === '23514' && errorMsg.includes('banner'))
 
         if (isColumnMissing) {
           let hasChanges = false

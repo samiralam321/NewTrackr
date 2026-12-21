@@ -678,7 +678,7 @@ html.arena-live .mobile-bottom-nav { display: none !important; }
 @media (prefers-reduced-motion:reduce){.tl-berry,.tl-shadow,.tl-sprout,.tl-eyes,.tl-orbit,.tl-dot,.tl-lines{animation:none}}
 
 /* Profile banners (profile-banners.tsx) */
-.bn-root :is(.bn-bob, .bn-shadow, .bn-blink, .bn-look, .bn-sway, .bn-pulse, .bn-rise, .bn-glide, .bn-drift, .bn-float, .bn-tilt, .bn-nod, .bn-rain, .bn-wave, .bn-wave-slow, .bn-wave-fast) { transform-box: fill-box; }
+.bn-root :is(.bn-bob, .bn-shadow, .bn-blink, .bn-look, .bn-sway, .bn-pulse, .bn-rise, .bn-glide, .bn-drift, .bn-float, .bn-tilt, .bn-nod, .bn-rain, .bn-wave, .bn-wave-slow, .bn-wave-fast, .bn-commit) { transform-box: fill-box; }
 .bn-bob { animation: bn-bob 4.2s ease-in-out infinite; transform-origin: center; }
 .bn-shadow { animation: bn-shadow 4.2s ease-in-out infinite; transform-origin: center; }
 .bn-blink { animation: bn-blink 5.5s ease-in-out infinite; transform-origin: center; }
@@ -712,6 +712,10 @@ html.arena-live .mobile-bottom-nav { display: none !important; }
 @keyframes bn-nod { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 @keyframes bn-rain { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-14px, 110px); opacity: 0; } }
 @keyframes bn-cursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bn-trace { 0% { stroke-dashoffset: 110; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes bn-commit { 0%, 8% { transform: scale(0); } 16%, 80% { transform: scale(1); } 92%, 100% { transform: scale(0); } }
+.bn-trace { animation: bn-trace 3.2s linear infinite; }
+.bn-commit { animation: bn-commit 5s ease-in-out infinite; transform-origin: center; }
 @keyframes bn-wave { 0% { transform: translateX(0); } 100% { transform: translateX(-200px); } }
 @media (prefers-reduced-motion: reduce) {
   .bn-root * { animation: none !important; }

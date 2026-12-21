@@ -278,6 +278,106 @@ function Terminal({ uid }: { uid: string }) {
   )
 }
 
+function Commit({ uid }: { uid: string }) {
+  // A git graph: a feature branch splits off main, gets two commits and merges back; the commits light up in order
+  const dots: [number, number, string][] = [[176, 92, "#A78BFA"], [232, 92, "#A78BFA"], [276, 52, "#F472B6"], [324, 52, "#F472B6"], [372, 92, "#A78BFA"]]
+  return (
+    <Scene label="Git commit banner">
+      <rect width="600" height="200" fill="#0F0D1A" />
+      <defs>
+        <radialGradient id={`${uid}-glow`} cx="0.8" cy="0.55" r="0.5">
+          <stop offset="0" stopColor="#7C3AED" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#7C3AED" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="200" fill={`url(#${uid}-glow)`} />
+      <g fill="none" strokeWidth="3" strokeLinecap="round">
+        <path d="M150 92 H420" stroke="#3B3363" />
+        <path d="M232 92 C252 92 252 52 276 52 H324 C348 52 348 92 372 92" stroke="#4A2D52" />
+      </g>
+      {dots.map(([x, y, c], i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <circle r="8" fill="#0F0D1A" stroke={c} strokeWidth="3" />
+          <circle r="4" fill={c} className="bn-commit" style={{ animationDelay: `${i * 0.55}s` }} />
+        </g>
+      ))}
+      <g fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace" fontSize="11" fontWeight="600">
+        <text x="150" y="118" fill="#6B6490">main</text>
+        <text x="270" y="34" fill="#9D5C8F">feat/streaks</text>
+      </g>
+      <g transform="translate(420 92)">
+        <g className="bn-pulse">
+          <circle r="11" fill="#22C55E" />
+          <path d="M-5 0 l3.5 3.5 l6.5 -7" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+      </g>
+      <Berry
+        uid={uid} x={500} y={118} s={0.78} body={["#DDD6FE", "#8B5CF6", "#4C1D95"]}
+        front={
+          <g>
+            <rect x="-36" y="22" width="72" height="34" rx="6" fill="#2A2540" stroke={INK} strokeWidth="3" />
+            <circle cx="0" cy="39" r="6" fill="#A78BFA" className="bn-twinkle" />
+          </g>
+        }
+      />
+    </Scene>
+  )
+}
+
+function Circuit({ uid }: { uid: string }) {
+  // A circuit board: signals run along the traces into a chip
+  const traces = [
+    "M0 40 H120 L150 70 H262",
+    "M0 140 H90 L120 110 H262",
+    "M286 34 V0",
+    "M338 34 V-10",
+    "M362 90 H420 L450 60 H600",
+    "M312 146 V210",
+  ]
+  return (
+    <Scene label="Circuit board banner">
+      <rect width="600" height="200" fill="#052620" />
+      <defs>
+        <pattern id={`${uid}-pcb`} width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="10" cy="10" r="1" fill="#0B3A31" />
+        </pattern>
+      </defs>
+      <rect width="600" height="200" fill={`url(#${uid}-pcb)`} />
+      <g fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        {traces.map((d, i) => <path key={i} d={d} stroke="#0F5446" />)}
+        {traces.map((d, i) => (
+          <path key={`p${i}`} d={d} pathLength={100} stroke="#5EEAD4" strokeDasharray="10 100" className="bn-trace" style={{ animationDelay: `${i * 0.6}s` }} />
+        ))}
+      </g>
+      {[[120, 40], [90, 140], [450, 60]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="4.5" fill="#052620" stroke="#2DD4BF" strokeWidth="2.5" />
+      ))}
+      {/* chip */}
+      <g transform="translate(262 34)">
+        {[0, 1, 2, 3].map(i => (
+          <g key={i} fill="#9CA3AF">
+            <rect x={-8} y={14 + i * 22} width="8" height="5" rx="1" />
+            <rect x={100} y={14 + i * 22} width="8" height="5" rx="1" />
+          </g>
+        ))}
+        <rect width="100" height="112" rx="10" fill="#111827" stroke="#2DD4BF" strokeOpacity="0.5" strokeWidth="2" />
+        <text x="50" y="62" textAnchor="middle" fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace" fontSize="13" fontWeight="700" fill="#5EEAD4" letterSpacing="2">TRK-01</text>
+        <circle cx="14" cy="14" r="3" fill="#5EEAD4" className="bn-twinkle" />
+      </g>
+      <Berry
+        uid={uid} x={508} y={128} s={0.78} body={["#FED7AA", "#F97316", "#9A3412"]}
+        front={
+          <g>
+            <path d="M-38 -20 C-38 -52 38 -52 38 -20 Z" fill="#FACC15" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+            <path d="M0 -47 V-22" stroke="#CA8A04" strokeWidth="5" strokeLinecap="round" />
+            <rect x="-47" y="-24" width="94" height="9" rx="4.5" fill="#FDE047" stroke={INK} strokeWidth="3" />
+          </g>
+        }
+      />
+    </Scene>
+  )
+}
+
 export const PROFILE_BANNERS = [
   { id: "dawn", name: "Sunrise", Scene: Dawn },
   { id: "midnight", name: "Night", Scene: Midnight },
@@ -287,6 +387,8 @@ export const PROFILE_BANNERS = [
   { id: "lofi", name: "Rainy study", Scene: Lofi },
   { id: "paper", name: "Paper", Scene: Paper },
   { id: "terminal", name: "Code", Scene: Terminal },
+  { id: "commit", name: "Commit", Scene: Commit },
+  { id: "circuit", name: "Circuit", Scene: Circuit },
 ] as const
 
 export type BannerId = (typeof PROFILE_BANNERS)[number]["id"]
