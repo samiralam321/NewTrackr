@@ -2,6 +2,7 @@ import Link from "next/link"
 import { InstallButton } from "@/components/pwa/InstallPWA"
 import { getCommunityStats, formatStat } from "@/lib/stats/community-stats"
 import { LandingSections } from "@/components/landing/landing-sections"
+import { PaperPlane } from "@/components/landing/paper-plane"
 import { Flame, Code2, Trophy, Users, UsersRound, BookOpen, Zap, TrendingUp, ArrowRight } from "lucide-react"
 
 // Real community numbers, refreshed at most once an hour
@@ -44,6 +45,7 @@ export default async function LandingPage() {
             decoding="sync"
             className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none select-none z-0"
           />
+          <PaperPlane />
           {/* Top Floating Pill Navigation Bar - Ribbon Style */}
           <div className="relative z-50 w-full flex justify-center px-4 pt-4 sm:pt-6">
             <header className="inline-flex items-center gap-4 sm:gap-7 lg:gap-8 px-3.5 sm:px-5 py-1.5 sm:py-2 bg-white rounded-full shadow-[0_4px_24px_rgba(0,0,0,0.08)] border border-gray-100/90">

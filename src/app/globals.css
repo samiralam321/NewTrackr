@@ -498,15 +498,20 @@ html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color
 }
 .lp-motion [data-reveal].is-in { opacity: 1; transform: none; }
 
+/* Section accents echo the hero: editorial italic serif in brand violet, with a lavender underline that draws in */
 .lp-gradient-text {
-  background: linear-gradient(100deg, #7C3AED 0%, #A855F7 35%, #EC4899 60%, #7C3AED 100%);
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: lp-gradient 7s ease-in-out infinite;
+  font-family: var(--font-playfair), "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #6B46C1;
+  padding: 0 0.04em;
+  background: linear-gradient(#DDD6FE, #DDD6FE) no-repeat 0 88% / 100% 0.14em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
-@keyframes lp-gradient { 0%, 100% { background-position: 0% 50% } 50% { background-position: 100% 50% } }
+.lp-motion [data-reveal] .lp-gradient-text { background-size: 0% 0.14em; transition: background-size 0.9s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--d, 0ms) + 350ms); }
+.lp-motion [data-reveal].is-in .lp-gradient-text { background-size: 100% 0.14em; }
 
 .lp-dot { width: 6px; height: 6px; border-radius: 9999px; background: #7C3AED; box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.5); animation: lp-ping 2.2s ease-out infinite; }
 @keyframes lp-ping { 0% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.45) } 80%, 100% { box-shadow: 0 0 0 7px rgba(124, 58, 237, 0) } }
@@ -597,7 +602,7 @@ html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color
 @keyframes lp-knob { 0%, 22% { transform: translateX(16px) } 28%, 90% { transform: translateX(0) } 96%, 100% { transform: translateX(16px) } }
 
 /* Why Trackr: the joining path draws in, icons breathe */
-.lp-path { background: linear-gradient(90deg, #34D399, #FB923C, #8B5CF6, #EC4899); border-radius: 2px; transform-origin: 0 50%; }
+.lp-path { background: linear-gradient(90deg, rgba(124,58,237,0.15), #7C3AED 50%, rgba(124,58,237,0.15)); border-radius: 2px; transform-origin: 0 50%; }
 .lp-motion .lp-path[data-reveal] { opacity: 1; transform: scaleX(0); transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.3s; }
 .lp-motion .lp-path[data-reveal].is-in { transform: scaleX(1); }
 .lp-step-icon { animation: lp-breathe 4s ease-in-out infinite; animation-delay: calc(var(--i) * 0.5s); }
@@ -637,3 +642,4 @@ html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color
 
 /* Daily Arena: the running quiz takes the whole phone screen */
 html.arena-live .mobile-bottom-nav { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .hero-plane { display: none !important; } }
