@@ -143,6 +143,19 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
     }
   }
 
+  // Start each picker row at the current choice, so it's visible without hunting for it
+  useEffect(() => {
+    if (!open) return
+    const id = setTimeout(() => {
+      document.querySelectorAll<HTMLElement>('[aria-label="Trackr avatars"], [aria-label="Profile banner"]').forEach(row => {
+        const picked = row.querySelector<HTMLElement>('[aria-checked="true"]')
+        if (!picked) return
+        row.scrollLeft += picked.getBoundingClientRect().left - row.getBoundingClientRect().left - 6
+      })
+    }, 120)
+    return () => clearTimeout(id)
+  }, [open])
+
   const handleSave = async () => {
     setIsLoading(true)
     try {
@@ -395,7 +408,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
               </div>
             </div>
 
-            <div className="space-y-1.5 text-center sm:text-left flex-1">
+            <div className="w-full min-w-0 space-y-1.5 text-center sm:text-left flex-1">
               <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">Profile Photo</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed max-w-md">
                 A profile picture helps other students and tech peers recognize you across Trackr. JPG, PNG or WEBP up to 5MB.
@@ -415,7 +428,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
               {/* Trackr avatar set: the berry mascot in 12 looks, animated */}
               <div className="pt-4">
                 <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Or pick a Trackr avatar</p>
-                <div role="radiogroup" aria-label="Trackr avatars" className="grid grid-cols-6 gap-2.5 max-w-[320px] mx-auto sm:mx-0">
+                <div role="radiogroup" aria-label="Trackr avatars" className="grid w-full grid-flow-col grid-rows-2 auto-cols-[calc((100%-3.125rem)/6)] gap-2.5 p-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-1.5 [scrollbar-width:thin] [scrollbar-color:#d4d4d8_transparent]">
                   {TRACKR_AVATARS.map(a => {
                     const selected = previewUrl === a.src
                     return (
@@ -432,7 +445,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                           setPreviewUrl(a.src)
                           if (fileInputRef.current) fileInputRef.current.value = ''
                         }}
-                        className={`relative aspect-square rounded-full transition-transform duration-150 active:scale-90 cursor-pointer ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#0d0c14] ${
+                        className={`relative aspect-square snap-start rounded-full transition-transform duration-150 active:scale-90 cursor-pointer ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#0d0c14] ${
                           selected ? 'ring-[#7C3AED] scale-105' : 'ring-transparent hover:ring-violet-200 dark:hover:ring-violet-900'
                         }`}
                       >
@@ -452,7 +465,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
             {/* Profile banner: animated scenes with a Trackr character */}
             <div className="pt-5">
               <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Profile banner</p>
-              <div role="radiogroup" aria-label="Profile banner" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div role="radiogroup" aria-label="Profile banner" className="grid w-full grid-flow-col grid-rows-2 auto-cols-[calc((100%-0.625rem)/2)] gap-x-2.5 gap-y-1 p-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-1.5 [scrollbar-width:thin] [scrollbar-color:#d4d4d8_transparent]">
                 {PROFILE_BANNERS.map(b => {
                   const selected = banner === b.id
                   return (
@@ -462,7 +475,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setBanner(b.id)}
-                      className="group text-left cursor-pointer"
+                      className="group min-w-0 snap-start text-left cursor-pointer"
                     >
                       <span className={`relative block aspect-[3/1] overflow-hidden rounded-xl ring-2 ring-offset-2 ring-offset-white transition-[box-shadow,transform] duration-150 group-active:scale-[0.97] dark:ring-offset-[#0d0c14] ${
                         selected ? 'ring-[#7C3AED]' : 'ring-transparent group-hover:ring-violet-200 dark:group-hover:ring-violet-900'
