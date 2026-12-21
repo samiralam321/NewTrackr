@@ -1,6 +1,6 @@
 // Trackr PWA Service Worker
-// Version: 2.5.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v2.5'
+// Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
+const CACHE_NAME = 'trackr-v2.6'
 const OFFLINE_URL = '/offline'
 
 // Precache essential offline fallback and critical hero assets
@@ -50,6 +50,13 @@ self.addEventListener('fetch', (event) => {
 
   // RULE 1: Never intercept non-GET requests (mutations, uploads, posts)
   if (request.method !== 'GET') {
+    return
+  }
+
+  // RULE 1b: Leave other origins to the browser. A worker fetch is bound by
+  // the page's connect-src, so proxying external images (organiser logos,
+  // avatars) through here makes them fail to load.
+  if (url.origin !== self.location.origin) {
     return
   }
 
