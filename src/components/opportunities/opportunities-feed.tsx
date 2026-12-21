@@ -43,12 +43,6 @@ function deadlineText(deadline: string, category: string): { text: string; urgen
   return { text: `${isContest ? 'Starts' : 'Apply by'} ${date}`, urgent: false }
 }
 
-function ago(ts?: number) {
-  if (!ts) return ''
-  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000))
-  return mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`
-}
-
 export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string }) {
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -163,7 +157,6 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   const data = result?.data
   const loading = !data || (result?.key !== query && !error)
   const list = data?.opportunities ?? []
-  const liveSources = (data?.sources || []).filter(s => s.ok && s.count > 0).map(s => s.name)
   const activeFilters = (mode !== 'All' ? 1 : 0) + (location !== 'All' ? 1 : 0) + (paidOnly ? 1 : 0)
 
   const resetAll = () => {
@@ -175,16 +168,6 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       {/* Header */}
       <div className="px-4 pt-4 pb-3">
         <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Opportunities</h2>
-        <p className="mt-0.5 text-[13.5px] text-[#536471] dark:text-[#71767b]">
-          {liveSources.length > 0 ? (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 align-middle mr-1.5" aria-hidden="true" />
-              Live from {liveSources.join(', ')} · updated {ago(data?.fetchedAt)}
-            </>
-          ) : (
-            'Hackathons, internships, contests and scholarships open right now.'
-          )}
-        </p>
 
         {/* Search */}
         <div className="mt-3 flex items-center gap-2">
