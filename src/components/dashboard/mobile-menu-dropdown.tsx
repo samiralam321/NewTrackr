@@ -4,7 +4,7 @@ import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useRef, useCallback } from "react"
 import { SideDrawer } from "@/components/ui/smooth-sheet"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
-import { Trophy, Medal, Bookmark, Bell, MessageSquare, Sun, Moon, User, LogOut, X } from "lucide-react"
+import { Compass, Medal, Bookmark, Bell, MessageSquare, Sun, Moon, User, LogOut, X } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
@@ -95,7 +95,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                 <div className="flex-1 overflow-y-auto">
                   {[
                     { href: profile?.id ? `/profile/${profile.id}` : '/profile', label: 'Profile', icon: User },
-                    { href: '/challenges', label: 'Daily Arena', icon: Trophy },
+                    { href: '/explore', label: 'Explore', icon: Compass },
                     { href: '/leaderboard', label: 'Leaderboard', icon: Medal },
                     { href: '/saved', label: 'Saved', icon: Bookmark },
                     { href: '/notifications', label: 'Notifications', icon: Bell },

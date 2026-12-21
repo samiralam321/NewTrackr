@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Home, Compass, Bell, Mail } from "lucide-react"
+import { Home, Trophy, Bell, Mail } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
@@ -19,7 +19,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   // ...but only once the page you opened has finished loading, so it never competes with it
   useEffect(() => {
     const run = () => {
-      const routes = ['/dashboard', '/explore', '/notifications', '/messages', '/profile']
+      const routes = ['/dashboard', '/challenges', '/notifications', '/messages', '/profile']
       routes.forEach(r => { try { router.prefetch(r) } catch {} })
     }
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
@@ -104,7 +104,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
 
   const navItems = [
     { name: 'Home', href: '/dashboard', icon: Home },
-    { name: 'Explore', href: '/explore', icon: Compass },
+    { name: 'Arena', href: '/challenges', icon: Trophy },
     { name: 'Notifications', href: '/notifications', icon: Bell, badge: unreadCount },
     { name: 'Messages', href: '/messages', icon: Mail },
   ]
