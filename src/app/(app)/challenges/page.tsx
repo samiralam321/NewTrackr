@@ -1,9 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
-import { Trophy, Clock } from "lucide-react"
 import { QuizScreen } from "@/components/challenges/quiz-screen"
 import { ResultScreen } from "@/components/challenges/result-screen"
-import { FeatureCards } from "@/components/challenges/feature-cards"
+import { ArenaMascot } from "@/components/challenges/arena-mascot"
 import { ArenaTopBar } from "@/components/challenges/arena-top-bar"
 import { redirect } from "next/navigation"
 
@@ -160,36 +159,15 @@ export default async function ChallengesPage() {
         
         {/* Dynamic State Rendering */}
         {!dailyChallenge ? (
-           <div className="flex flex-col items-center justify-center p-12 bg-white rounded-3xl border border-gray-100 shadow-sm my-auto">
-              <Clock className="w-16 h-16 text-gray-300 mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">No Challenge Yet</h2>
-              <p className="text-gray-500 text-center max-w-md">The arena is currently preparing today&apos;s challenge. Check back soon!</p>
+           <div className="flex flex-col items-center justify-center rounded-[28px] border border-[#ECE6FA] bg-white px-6 py-14 text-center my-auto">
+              <ArenaMascot mood="focus" size={110} />
+              <h2 className="mt-5 text-[24px] font-bold text-[#17152F]">Today&apos;s arena is being set up</h2>
+              <p className="mt-2 max-w-md text-[15px] text-[#6B6584]">Refresh in a moment. If this keeps showing, the question bank may need attention.</p>
            </div>
         ) : attempt ? (
            <div className="space-y-6">
              {topBarNode}
-
-             {/* Daily Arena Header */}
-             <div className="flex items-center gap-3.5 mb-7">
-               <div className="w-12 h-12 rounded-2xl bg-[#F3EEFF] border border-purple-100/70 flex items-center justify-center shrink-0 shadow-xs">
-                 <Trophy className="w-6 h-6 text-[#7628F5]" strokeWidth={2} />
-               </div>
-               <div>
-                 <h1 className="text-[26px] md:text-[28px] font-bold text-[#17152F] tracking-tight leading-tight">
-                   Daily Arena
-                 </h1>
-                 <p className="text-[14px] text-[#6B7280] mt-0.5 font-normal">
-                   Test your skills, build your streak, and climb the leaderboard.
-                 </p>
-               </div>
-             </div>
-
              <ResultScreen attempt={attempt} profile={profile} questions={questions} isFirstAttempt={isFirstAttempt} />
-             
-             {/* Feature Cards below results */}
-             <div className="pt-4">
-               <FeatureCards />
-             </div>
            </div>
         ) : (
            /* Show Pre-Quiz Daily Arena screen or active Quiz Screen */

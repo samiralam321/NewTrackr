@@ -305,3 +305,36 @@ body {
     animation: none !important;
   }
 }
+
+/* ---- Daily Arena stage ---- */
+.arena-stage {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 40%),
+    #130E26;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 30px 60px -30px rgba(30, 14, 70, 0.55),
+    0 2px 6px rgba(30, 14, 70, 0.15);
+  color: #fff;
+  color-scheme: dark;
+}
+.arena-stage ::selection {
+  background: rgba(167, 139, 250, 0.45);
+  color: #fff;
+}
+.arena-kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom-width: 2px;
+  background: rgba(255, 255, 255, 0.05);
+  font: 600 11px/1.5 var(--font-inter), Inter, system-ui, sans-serif;
+  color: #E6DEFF;
+  text-align: center;
+}
+/* The floating compose button would cover the quiz controls */
+body:has([data-arena-live]) [data-compose-fab] {
+  display: none;
+}

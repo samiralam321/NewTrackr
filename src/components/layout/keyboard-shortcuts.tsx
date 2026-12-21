@@ -37,6 +37,8 @@ export function KeyboardShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return
       if (document.querySelector('[role="dialog"]') && e.key !== "Escape") return
+      // A running Arena quiz owns the keyboard (A–D answers, Enter next)
+      if (document.querySelector("[data-arena-live]")) return
 
       if (pendingG.current !== null) {
         window.clearTimeout(pendingG.current)

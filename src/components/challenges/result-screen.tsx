@@ -1,240 +1,380 @@
-import { Trophy, Clock, Target, CheckCircle2, Award, Zap, ChevronDown, Check, X } from "lucide-react"
+"use client"
+
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion"
+import { Check, ChevronDown, Clock3, Share2, Trophy, X, Zap, Minus, Sparkles } from "lucide-react"
 import { Celebration } from "@/components/challenges/celebration"
+import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
+import { StageBackdrop } from "./quiz-screen"
 
-export function ResultScreen({ attempt, profile, questions = [], isFirstAttempt = false }: { attempt: any, profile: any, questions?: any[], isFirstAttempt?: boolean }) {
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60)
-    const s = seconds % 60
-    return `${m}m ${s}s`
-  }
+type AttemptAnswer = { question_id: string; selected_option: string | null; is_correct: boolean }
+type Attempt = { score: number; accuracy: number; time_taken: number; answers: AttemptAnswer[]; challenge_date?: string }
+type ReviewQuestion = { id: string; question: string; options: string[]; correct_answer?: string; topic?: string }
 
-  // Count correct answers from the attempt
-  const correctCount = attempt.answers.filter((a: any) => a.is_correct).length
-  const skippedCount = attempt.answers.filter((a: any) => a.selected_option === null).length
-  const wrongCount = 5 - correctCount - skippedCount
+const EASE_OUT = [0.16, 1, 0.3, 1] as const
 
+type Tier = { name: string; tone: { from: string; to: string; ring: string; text: string }; mood: MascotMood; headline: string }
+
+function tierFor(accuracy: number): Tier {
+  if (accuracy >= 100) return { name: "Diamond", tone: { from: "#A5F3FC", to: "#22D3EE", ring: "#0E7490", text: "#CFFAFE" }, mood: "cheer", headline: "Flawless run." }
+  if (accuracy >= 80) return { name: "Gold", tone: { from: "#FDE68A", to: "#F59E0B", ring: "#92400E", text: "#FEF3C7" }, mood: "cheer", headline: "Sharp work today." }
+  if (accuracy >= 60) return { name: "Silver", tone: { from: "#F1F5F9", to: "#94A3B8", ring: "#334155", text: "#F1F5F9" }, mood: "happy", headline: "Solid run." }
+  if (accuracy >= 40) return { name: "Bronze", tone: { from: "#FDBA74", to: "#C2410C", ring: "#7C2D12", text: "#FFEDD5" }, mood: "happy", headline: "You got through it." }
+  return { name: "No medal", tone: { from: "#C4B5FD", to: "#7C3AED", ring: "#4C1D95", text: "#EDE9FE" }, mood: "sad", headline: "Tough one today." }
+}
+
+function formatDuration(seconds: number) {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return m > 0 ? `${m}m ${s}s` : `${s}s`
+}
+
+function useCountdownToUtcMidnight() {
+  const [left, setLeft] = useState<string>("")
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date()
+      const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+      const diff = Math.max(0, Math.floor((next - now.getTime()) / 1000))
+      const h = Math.floor(diff / 3600)
+      const m = Math.floor((diff % 3600) / 60)
+      const s = diff % 60
+      setLeft(`${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`)
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [])
+  return left
+}
+
+function CountUp({ to }: { to: number }) {
+  const reduce = useReducedMotion()
+  const mv = useMotionValue(reduce ? to : 0)
+  const rounded = useTransform(mv, v => Math.round(v).toString())
+  useEffect(() => {
+    if (reduce) return
+    const controls = animate(mv, to, { duration: 1.4, ease: EASE_OUT, delay: 0.35 })
+    return () => controls.stop()
+  }, [mv, to, reduce])
+  return <motion.span>{rounded}</motion.span>
+}
+
+function Medal({ tier }: { tier: Tier }) {
+  const reduce = useReducedMotion()
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Celebration Animation Overlay */}
-      <Celebration accuracy={attempt.accuracy} />
-      
-      {/* First Attempt Banner */}
-      {isFirstAttempt && (
-        <div className="bg-gradient-to-r from-amber-200 to-yellow-400 dark:from-yellow-900/60 dark:to-amber-900/60 border border-yellow-400/50 rounded-2xl p-4 flex items-center justify-center gap-3 shadow-md mb-6">
-           <Trophy className="w-6 h-6 text-yellow-700 dark:text-yellow-400" />
-           <p className="font-bold text-yellow-900 dark:text-yellow-100 text-lg">Congratulations! You are the first one to attempt this quiz! 🚀</p>
-        </div>
-      )}
-      
-      {/* Hero Result Card */}
-      <div className="bg-gradient-to-br from-violet-600 to-indigo-700 rounded-3xl p-8 md:p-12 text-center text-white relative overflow-hidden shadow-xl shadow-violet-500/20">
-        
-        {/* Decorative background circles */}
-        <div className="absolute top-0 left-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
-        <div className="absolute bottom-0 right-0 w-64 h-64 bg-black/10 rounded-full blur-3xl translate-x-1/3 translate-y-1/3"></div>
-
-        <div className="relative z-10">
-          <div className="w-20 h-20 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center mx-auto mb-6 border border-white/20">
-            <Trophy className="w-10 h-10 text-yellow-400" />
-          </div>
-          
-          <h2 className="text-4xl font-black mb-2 tracking-tight">Challenge Completed!</h2>
-          <p className="text-violet-200 text-lg mb-8 font-medium">You survived today's arena. Here's how you performed.</p>
-
-          <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8">
-            <div className="bg-black/20 backdrop-blur-sm rounded-2xl p-6 border border-white/10 w-full md:w-auto">
-              <p className="text-violet-200 text-sm font-bold uppercase tracking-widest mb-1">Final Score</p>
-              <p className="text-5xl font-black text-white">{attempt.score}</p>
-            </div>
-            
-            <div className="bg-black/20 backdrop-blur-sm rounded-2xl p-6 border border-white/10 w-full md:w-auto flex gap-8">
-              <div className="text-left">
-                <p className="text-violet-200 text-sm font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
-                  <Target className="w-4 h-4" /> Accuracy
-                </p>
-                <p className="text-3xl font-bold">{attempt.accuracy}%</p>
-              </div>
-              <div className="w-px bg-white/20"></div>
-              <div className="text-left">
-                <p className="text-violet-200 text-sm font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
-                  <Clock className="w-4 h-4" /> Time
-                </p>
-                <p className="text-3xl font-bold">{formatTime(attempt.time_taken)}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Breakdown Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-[#0B0A10] p-6 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-900/20 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-500" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500 uppercase">Correct</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">{correctCount} <span className="text-sm text-gray-400 font-normal">/ 5</span></p>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#0B0A10] p-6 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center shrink-0">
-            <XCircle className="w-6 h-6 text-red-600 dark:text-red-500" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500 uppercase">Incorrect</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">{wrongCount}</p>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#0B0A10] p-6 rounded-2xl border border-gray-100 dark:border-[#2D2B3B] flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-[#1A1A24] flex items-center justify-center shrink-0">
-            <Clock className="w-6 h-6 text-gray-500 dark:text-gray-400" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-500 uppercase">Skipped</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-white">{skippedCount}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Badges / Rewards */}
-      <div className="bg-white dark:bg-[#0B0A10] p-8 rounded-3xl border border-gray-100 dark:border-[#2D2B3B]">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-          <Award className="w-5 h-5 text-violet-500" /> Unlocked Badges
-        </h3>
-        <div className="flex flex-wrap gap-4">
-          {attempt.accuracy === 100 && (
-             <div className="flex items-center gap-3 bg-gradient-to-r from-cyan-100 to-blue-50 dark:from-cyan-900/30 dark:to-blue-900/20 border border-cyan-200 dark:border-cyan-800/40 p-3 pr-5 rounded-full">
-               <div className="w-8 h-8 rounded-full bg-cyan-500 flex items-center justify-center shrink-0 shadow-sm shadow-cyan-500/50">
-                 <Trophy className="w-4 h-4 text-white" />
-               </div>
-               <div>
-                 <p className="text-sm font-bold text-cyan-900 dark:text-cyan-100 leading-none mb-1">Diamond Badge</p>
-                 <p className="text-[10px] uppercase font-bold text-cyan-600 dark:text-cyan-400 tracking-wider">Flawless Victory</p>
-               </div>
-             </div>
-          )}
-
-          {attempt.accuracy >= 80 && attempt.accuracy < 100 && (
-             <div className="flex items-center gap-3 bg-gradient-to-r from-yellow-100 to-amber-50 dark:from-yellow-900/30 dark:to-amber-900/20 border border-yellow-200 dark:border-yellow-800/40 p-3 pr-5 rounded-full">
-               <div className="w-8 h-8 rounded-full bg-yellow-500 flex items-center justify-center shrink-0 shadow-sm shadow-yellow-500/50">
-                 <Award className="w-4 h-4 text-white" />
-               </div>
-               <div>
-                 <p className="text-sm font-bold text-yellow-900 dark:text-yellow-100 leading-none mb-1">Gold Badge</p>
-                 <p className="text-[10px] uppercase font-bold text-yellow-600 dark:text-yellow-400 tracking-wider">Excellent</p>
-               </div>
-             </div>
-          )}
-
-          {attempt.accuracy >= 60 && attempt.accuracy < 80 && (
-             <div className="flex items-center gap-3 bg-gradient-to-r from-slate-200 to-gray-100 dark:from-slate-800/50 dark:to-gray-800/30 border border-slate-300 dark:border-slate-700/50 p-3 pr-5 rounded-full">
-               <div className="w-8 h-8 rounded-full bg-slate-400 flex items-center justify-center shrink-0 shadow-sm shadow-slate-400/50">
-                 <Award className="w-4 h-4 text-white" />
-               </div>
-               <div>
-                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-none mb-1">Silver Badge</p>
-                 <p className="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Good Job</p>
-               </div>
-             </div>
-          )}
-
-          {attempt.accuracy >= 40 && attempt.accuracy < 60 && (
-             <div className="flex items-center gap-3 bg-gradient-to-r from-orange-200 to-amber-100 dark:from-orange-900/40 dark:to-amber-900/30 border border-orange-300 dark:border-orange-800/50 p-3 pr-5 rounded-full">
-               <div className="w-8 h-8 rounded-full bg-orange-600 flex items-center justify-center shrink-0 shadow-sm shadow-orange-600/50">
-                 <Award className="w-4 h-4 text-white" />
-               </div>
-               <div>
-                 <p className="text-sm font-bold text-orange-900 dark:text-orange-100 leading-none mb-1">Bronze Badge</p>
-                 <p className="text-[10px] uppercase font-bold text-orange-600 dark:text-orange-400 tracking-wider">Passed</p>
-               </div>
-             </div>
-          )}
-
-          {attempt.time_taken < 180 && attempt.accuracy >= 60 && (
-             <div className="flex items-center gap-3 bg-gradient-to-r from-red-100 to-rose-50 dark:from-red-900/30 dark:to-rose-900/20 border border-red-200 dark:border-red-800/40 p-3 pr-5 rounded-full">
-               <div className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center shrink-0 shadow-sm shadow-red-500/50">
-                 <Zap className="w-4 h-4 text-white" />
-               </div>
-               <div>
-                 <p className="text-sm font-bold text-red-900 dark:text-red-100 leading-none mb-1">Speed Demon</p>
-                 <p className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400 tracking-wider">Under 3 mins</p>
-               </div>
-             </div>
-          )}
-
-          {attempt.accuracy < 40 && (
-            <p className="text-gray-500 italic text-sm">No badges earned today. Keep pushing and studying!</p>
-          )}
-        </div>
-      </div>
-
-      {/* Answer Key / Review Section */}
-      {questions.length > 0 && (
-        <div className="bg-white dark:bg-[#0B0A10] p-8 rounded-3xl border border-gray-100 dark:border-[#2D2B3B]">
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-violet-500" /> Challenge Review
-          </h3>
-          <div className="space-y-6">
-            {questions.map((q, index) => {
-              const attemptAnswer = attempt.answers.find((a: any) => a.question_id === q.id)
-              const selectedOption = attemptAnswer?.selected_option
-              const isCorrect = attemptAnswer?.is_correct
-              const skipped = !selectedOption
-
-              return (
-                <div key={q.id} className="border border-gray-100 dark:border-[#2D2B3B] rounded-2xl p-6 bg-gray-50/50 dark:bg-[#1A1A24]/30">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 ${isCorrect ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' : skipped ? 'bg-gray-200 text-gray-600 dark:bg-[#2D2B3B] dark:text-gray-400' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'}`}>
-                      {isCorrect ? <Check className="w-4 h-4" /> : skipped ? <Clock className="w-4 h-4" /> : <X className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <h4 className="text-lg font-bold text-gray-900 dark:text-white leading-relaxed">{index + 1}. {q.question}</h4>
-                      {skipped && <span className="inline-block mt-2 px-2 py-1 bg-gray-200 dark:bg-[#2D2B3B] text-gray-700 dark:text-gray-300 text-xs font-bold uppercase rounded-md">Skipped</span>}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 ml-12">
-                    {q.options.map((option: string, optIdx: number) => {
-                      const isUserSelection = option === selectedOption
-                      const isActualCorrect = option === q.correct_answer
-
-                      let styling = "bg-white dark:bg-[#0B0A10] border-gray-100 dark:border-[#2D2B3B] text-gray-600 dark:text-gray-400"
-                      
-                      if (isActualCorrect) {
-                        styling = "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-900/10 dark:border-emerald-800/30 dark:text-emerald-300 font-semibold"
-                      } else if (isUserSelection && !isCorrect) {
-                        styling = "bg-red-50 border-red-200 text-red-800 dark:bg-red-900/10 dark:border-red-800/30 dark:text-red-300"
-                      }
-
-                      return (
-                        <div key={optIdx} className={`p-3 rounded-xl border flex items-center justify-between ${styling}`}>
-                          <span>{option}</span>
-                          {isActualCorrect && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                          {isUserSelection && !isCorrect && <XCircle className="w-4 h-4 text-red-500" />}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-    </div>
+    <motion.div
+      initial={reduce ? false : { scale: 0.4, rotate: -20, opacity: 0 }}
+      animate={{ scale: 1, rotate: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 220, damping: 14, delay: 0.9 }}
+      className="relative h-[76px] w-[76px] shrink-0"
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 80 80" className="h-full w-full">
+        <defs>
+          <linearGradient id={`medal-${tier.name}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={tier.tone.from} />
+            <stop offset="100%" stopColor={tier.tone.to} />
+          </linearGradient>
+          <clipPath id={`medal-clip-${tier.name}`}>
+            <circle cx="40" cy="40" r="34" />
+          </clipPath>
+        </defs>
+        <circle cx="40" cy="40" r="36" fill={tier.tone.ring} />
+        <circle cx="40" cy="40" r="34" fill={`url(#medal-${tier.name})`} />
+        <circle cx="40" cy="40" r="25" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="2 3" />
+        <g clipPath={`url(#medal-clip-${tier.name})`}>
+          <motion.rect
+            x="-40" y="-10" width="22" height="100" fill="#fff" opacity="0.45"
+            transform="rotate(25 40 40)"
+            initial={{ x: -40 }}
+            animate={reduce ? { x: -40 } : { x: [-40, 120] }}
+            transition={{ duration: 1.1, delay: 1.3, repeat: Infinity, repeatDelay: 3.5, ease: "easeInOut" }}
+          />
+        </g>
+      </svg>
+      <Trophy className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2" style={{ color: tier.tone.ring }} strokeWidth={2.4} />
+    </motion.div>
   )
 }
 
-// Need to define XCircle since I used it but forgot to import
-function XCircle(props: any) {
+export function ResultScreen({
+  attempt,
+  questions = [],
+  isFirstAttempt = false,
+}: {
+  attempt: Attempt
+  profile?: unknown
+  questions?: ReviewQuestion[]
+  isFirstAttempt?: boolean
+}) {
+  const reduce = useReducedMotion()
+  const countdown = useCountdownToUtcMidnight()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [shared, setShared] = useState<"idle" | "copied">("idle")
+
+  const answers = attempt.answers || []
+  const correctCount = answers.filter(a => a.is_correct).length
+  const skippedCount = answers.filter(a => !a.selected_option).length
+  const wrongCount = Math.max(0, answers.length - correctCount - skippedCount)
+  const total = answers.length || 5
+  const tier = tierFor(Number(attempt.accuracy))
+  const speedDemon = attempt.time_taken < 180 && attempt.accuracy >= 60
+
+  const timePenalty = attempt.time_taken * 0.5
+  const ordered = questions.length
+    ? questions.map(q => ({ q, a: answers.find(x => x.question_id === q.id) }))
+    : answers.map(a => ({ q: undefined as ReviewQuestion | undefined, a }))
+
+  const shareText = `I scored ${attempt.score} in today's Trackr Daily Arena: ${correctCount}/${total} correct in ${formatDuration(attempt.time_taken)}.`
+  const onShare = async () => {
+    const url = typeof window !== "undefined" ? `${window.location.origin}/challenges` : ""
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Trackr Daily Arena", text: shareText, url })
+        return
+      }
+      await navigator.clipboard.writeText(`${shareText} ${url}`)
+      setShared("copied")
+      setTimeout(() => setShared("idle"), 2200)
+    } catch {
+      /* user closed the share sheet */
+    }
+  }
+
+  const bubble =
+    tier.mood === "sad"
+      ? "Every miss is a topic to revisit."
+      : tier.name === "Diamond"
+        ? "Perfect. Not a single slip."
+        : speedDemon
+          ? "Fast and accurate!"
+          : "Nice. Same time tomorrow?"
+
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <circle cx="12" cy="12" r="10"/>
-      <path d="m15 9-6 6"/>
-      <path d="m9 9 6 6"/>
-    </svg>
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      {attempt.accuracy >= 60 && <Celebration accuracy={attempt.accuracy} />}
+
+      {/* ---------------- Hero ---------------- */}
+      <section aria-labelledby="result-title" className="arena-stage relative overflow-hidden rounded-[28px] px-6 py-8 sm:px-10 sm:py-10">
+        <StageBackdrop />
+
+        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-center">
+          <div>
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE_OUT }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: `${tier.tone.to}26`, color: tier.tone.text }}>
+                {tier.name}
+              </span>
+              {isFirstAttempt && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[12.5px] font-semibold text-[#E6DEFF]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#FCD34D]" /> First in the arena today
+                </span>
+              )}
+              {speedDemon && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F87171]/15 px-3 py-1 text-[12.5px] font-semibold text-[#FECACA]">
+                  <Zap className="h-3.5 w-3.5" /> Speed run
+                </span>
+              )}
+            </motion.div>
+
+            <motion.h1
+              id="result-title"
+              initial={reduce ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: EASE_OUT, delay: 0.08 }}
+              className="mt-4 text-[34px] sm:text-[44px] font-extrabold leading-[1.05] tracking-[-0.035em] text-white text-balance"
+            >
+              {tier.headline}
+            </motion.h1>
+            <p className="mt-2 text-[16px] text-[#CFC6EA]">
+              {correctCount} of {total} correct in {formatDuration(attempt.time_taken)}.
+            </p>
+
+            <div className="mt-7 flex items-center gap-5">
+              <Medal tier={tier} />
+              <div>
+                <p className="text-[13px] font-medium text-[#B9AEDB]">Score</p>
+                <p className="text-[64px] sm:text-[76px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-white">
+                  <CountUp to={attempt.score} />
+                </p>
+              </div>
+            </div>
+
+            {/* How the score was made */}
+            <motion.p
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.6, duration: 0.5 }}
+              className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] tabular-nums text-[#B9AEDB]"
+            >
+              <span className="text-[#6EE7B7]">+{correctCount * 100} correct</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#FCA5A5]">−{wrongCount * 20} wrong</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#FCD34D]">−{timePenalty % 1 === 0 ? timePenalty : timePenalty.toFixed(1)} time</span>
+            </motion.p>
+
+            {/* per-question pips */}
+            <ol className="mt-7 flex flex-wrap gap-2" aria-label="Your answers">
+              {ordered.map(({ q, a }, i) => {
+                const state = !a?.selected_option ? "skip" : a.is_correct ? "right" : "wrong"
+                return (
+                  <motion.li
+                    key={q?.id || a?.question_id || i}
+                    initial={reduce ? false : { opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.5 + i * 0.09, type: "spring", stiffness: 300, damping: 18 }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = q?.id || null
+                        setOpenId(id)
+                        if (id) document.getElementById(`review-${id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
+                      }}
+                      aria-label={`Question ${i + 1}: ${state === "right" ? "correct" : state === "wrong" ? "wrong" : "skipped"}`}
+                      className={`flex h-11 items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold transition-colors cursor-pointer ${
+                        state === "right"
+                          ? "border-[#34D399]/30 bg-[#34D399]/12 text-[#A7F3D0] hover:bg-[#34D399]/20"
+                          : state === "wrong"
+                            ? "border-[#F87171]/30 bg-[#F87171]/12 text-[#FECACA] hover:bg-[#F87171]/20"
+                            : "border-white/12 bg-white/[0.05] text-[#CFC6EA] hover:bg-white/10"
+                      }`}
+                    >
+                      {state === "right" ? <Check className="h-4 w-4" strokeWidth={3} /> : state === "wrong" ? <X className="h-4 w-4" strokeWidth={3} /> : <Minus className="h-4 w-4" />}
+                      Q{i + 1}
+                    </button>
+                  </motion.li>
+                )
+              })}
+            </ol>
+          </div>
+
+          <div className="flex flex-col items-center">
+            <div className="mb-3">
+              <MascotBubble>{bubble}</MascotBubble>
+            </div>
+            <ArenaMascot mood={tier.mood} size={170} className="max-lg:!h-auto max-lg:!w-[118px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
+          </div>
+        </div>
+
+        <div className="relative mt-9 flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/leaderboard"
+              className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-bold text-[#1E1640] transition-colors hover:bg-[#EDE7FF]"
+            >
+              <Trophy className="h-4 w-4" /> See the leaderboard
+            </Link>
+            <button
+              type="button"
+              onClick={onShare}
+              className="inline-flex h-12 items-center gap-2 rounded-2xl border border-white/15 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] cursor-pointer"
+            >
+              <Share2 className="h-4 w-4" /> {shared === "copied" ? "Copied" : "Share result"}
+            </button>
+          </div>
+          <p className="flex items-center gap-2 text-[14px] text-[#B9AEDB] sm:ml-auto">
+            <Clock3 className="h-4 w-4" /> Next arena in <span className="font-semibold tabular-nums text-white">{countdown}</span>
+          </p>
+        </div>
+      </section>
+
+      {/* ---------------- Review ---------------- */}
+      {questions.length > 0 && (
+        <section aria-labelledby="review-title" className="rounded-[24px] border border-[#ECE6FA] bg-white p-3 sm:p-4 dark:border-[#2D2B3B] dark:bg-[#0B0A10]">
+          <div className="flex items-baseline justify-between px-3 pb-3 pt-2">
+            <h2 id="review-title" className="text-[18px] font-bold text-[#17152F] dark:text-white">Review your answers</h2>
+            <p className="text-[13px] text-[#6B6584] dark:text-gray-400 tabular-nums">
+              {correctCount} right · {wrongCount} wrong · {skippedCount} skipped
+            </p>
+          </div>
+
+          <ul className="space-y-2">
+            {ordered.map(({ q, a }, i) => {
+              if (!q) return null
+              const selected = a?.selected_option || null
+              const state = !selected ? "skip" : a?.is_correct ? "right" : "wrong"
+              const open = openId === q.id
+              return (
+                <li key={q.id} id={`review-${q.id}`} className="overflow-hidden rounded-2xl border border-[#F0ECFA] dark:border-[#2D2B3B]">
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(open ? null : q.id)}
+                    aria-expanded={open}
+                    className="flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-[#FAF8FF] dark:hover:bg-[#15131F] cursor-pointer"
+                  >
+                    <span
+                      className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
+                        state === "right"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                          : state === "wrong"
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            : "bg-gray-100 text-gray-600 dark:bg-[#2D2B3B] dark:text-gray-300"
+                      }`}
+                    >
+                      {state === "right" ? <Check className="h-4 w-4" strokeWidth={3} /> : state === "wrong" ? <X className="h-4 w-4" strokeWidth={3} /> : <Minus className="h-4 w-4" />}
+                    </span>
+                    <span className="flex-1">
+                      <span className="block text-[15.5px] font-semibold leading-snug text-[#17152F] dark:text-white">
+                        <span className="tabular-nums text-[#8B84A8]">{i + 1}.</span> {q.question}
+                      </span>
+                      {!open && (
+                        <span className="mt-1 block text-[13px] text-[#6B6584] dark:text-gray-400">
+                          {state === "skip" ? "Skipped" : state === "right" ? `You answered ${selected}` : `You answered ${selected}`}
+                          {state !== "right" && q.correct_answer ? ` · Correct: ${q.correct_answer}` : ""}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-[#8B84A8] transition-transform ${open ? "rotate-180" : ""}`} />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.28, ease: EASE_OUT }}
+                      >
+                        <div className="grid gap-2 px-4 pb-4 sm:pl-14">
+                          {q.options.map(option => {
+                            const isCorrect = option === q.correct_answer
+                            const isMine = option === selected
+                            return (
+                              <div
+                                key={option}
+                                className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-[14.5px] ${
+                                  isCorrect
+                                    ? "border-emerald-200 bg-emerald-50 font-semibold text-emerald-900 dark:border-emerald-800/40 dark:bg-emerald-900/15 dark:text-emerald-300"
+                                    : isMine
+                                      ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800/40 dark:bg-red-900/15 dark:text-red-300"
+                                      : "border-[#F0ECFA] text-[#4B4563] dark:border-[#2D2B3B] dark:text-gray-400"
+                                }`}
+                              >
+                                <span>{option}</span>
+                                <span className="shrink-0 text-[12px] font-semibold">
+                                  {isCorrect && isMine ? "Your answer · correct" : isCorrect ? "Correct" : isMine ? "Your answer" : ""}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }

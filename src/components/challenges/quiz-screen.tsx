@@ -1,20 +1,21 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
-import { 
-  Timer, 
-  AlertTriangle, 
-  ChevronRight, 
-  Trophy, 
-  Calendar, 
-  Code2, 
-  Clock, 
-  RotateCcw, 
-  Play, 
-  Check 
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock3,
+  Eye,
+  Layers,
+  Loader2,
+  Play,
+  Repeat2,
+  ShieldAlert,
+  Timer,
 } from "lucide-react"
-import { CodingIllustration } from "./coding-illustration"
-import { FeatureCards } from "./feature-cards"
+import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
 
 type Question = {
   id: string
@@ -24,87 +25,94 @@ type Question = {
   options: string[]
 }
 
-export function QuizScreen({ 
-  questions, 
-  challengeDate, 
-  userId,
-  topBarNode
-}: { 
+const TOTAL_SECONDS = 600
+const LETTERS = ["A", "B", "C", "D", "E", "F"]
+const EASE_OUT = [0.16, 1, 0.3, 1] as const
+
+function shuffle<T>(items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+function formatClock(seconds: number) {
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${s.toString().padStart(2, "0")}`
+}
+
+export function QuizScreen({
+  questions,
+  challengeDate,
+  topBarNode,
+}: {
   questions: Question[]
   challengeDate: string
   userId: string
-  topBarNode?: React.ReactNode 
+  topBarNode?: React.ReactNode
 }) {
+  const reduce = useReducedMotion()
   const [started, setStarted] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [direction, setDirection] = useState(1)
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({})
-  const [timeLeft, setTimeLeft] = useState(600) // 10 minutes
-  const [warningCount, setWarningCount] = useState(0)
+  const [timeLeft, setTimeLeft] = useState(TOTAL_SECONDS)
+  const [warning, setWarning] = useState<null | "first" | "final">(null)
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [pulse, setPulse] = useState(0)
+  const [recentlyPicked, setRecentlyPicked] = useState(false)
   const [shuffledQuestions, setShuffledQuestions] = useState<Question[]>([])
 
-  // 1. Initialize and shuffle questions safely on client side to avoid hydration mismatch
+  // Shuffle on the client only, so server and client markup match
   useEffect(() => {
-    if (questions.length > 0) {
-      const shuffled = [...questions].sort(() => Math.random() - 0.5).map(q => ({
-        ...q,
-        options: [...q.options].sort(() => Math.random() - 0.5)
-      }))
-      setShuffledQuestions(shuffled)
-    }
+    if (questions.length === 0) return
+    const next = shuffle(questions).map(q => ({ ...q, options: shuffle(q.options) }))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time client-only shuffle
+    setShuffledQuestions(next)
   }, [questions])
 
-  // 2. Anti-Cheat: Detect Tab Switching
-  // Uses a ref to the latest submit handler so an auto-submit always sends the
-  // answers selected so far (not the empty set captured when the quiz started).
+  const total = shuffledQuestions.length || questions.length || 5
+  const currentQ = shuffledQuestions[currentIndex]
+  const answeredCount = Object.keys(selectedAnswers).length
+  const unanswered = total - answeredCount
+  const topics = useMemo(() => Array.from(new Set(questions.map(q => q.topic))), [questions])
+
+  // ---- Anti-cheat: leaving the tab. The ref always holds the latest submit.
   const submitRef = useRef<() => void>(() => {})
   const warningRef = useRef(0)
   useEffect(() => {
     if (!started || submitting) return
-
-    const handleVisibilityChange = () => {
+    const onVisibility = () => {
       if (!document.hidden) return
       warningRef.current += 1
-      setWarningCount(warningRef.current)
       if (warningRef.current >= 2) {
-        alert("Anti-Cheat Triggered: You left the tab multiple times. Your quiz is being auto-submitted.")
+        setWarning("final")
         submitRef.current()
       } else {
-        alert("Warning: Please do not leave this tab. If you leave again, your quiz will be auto-submitted!")
+        setWarning("first")
       }
     }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange)
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => document.removeEventListener("visibilitychange", onVisibility)
   }, [started, submitting])
 
-  // 3. Timer Logic
+  // ---- Timer
   useEffect(() => {
-    if (!started || submitting || timeLeft <= 0) {
-      if (timeLeft === 0 && started && !submitting) {
-        submitRef.current() // Auto submit on timeout
-      }
+    if (!started || submitting) return
+    if (timeLeft <= 0) {
+      submitRef.current()
       return
     }
-
-    const timer = setInterval(() => {
-      setTimeLeft(prev => prev - 1)
-    }, 1000)
-
-    return () => clearInterval(timer)
+    const t = setTimeout(() => setTimeLeft(prev => prev - 1), 1000)
+    return () => clearTimeout(t)
   }, [started, timeLeft, submitting])
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60)
-    const s = seconds % 60
-    return `${m}:${s.toString().padStart(2, '0')}`
-  }
-
-  const handleSelectOption = (qId: string, option: string) => {
-    setSelectedAnswers(prev => ({ ...prev, [qId]: option }))
-  }
-
-  const handleStartQuiz = () => {
+  const handleStart = () => {
     setStarted(true)
     fetch("/api/challenges/start", {
       method: "POST",
@@ -113,32 +121,46 @@ export function QuizScreen({
     }).catch(() => {})
   }
 
+  const goTo = useCallback((index: number) => {
+    setConfirmOpen(false)
+    setCurrentIndex(prev => {
+      const next = Math.max(0, Math.min(total - 1, index))
+      setDirection(next >= prev ? 1 : -1)
+      return next
+    })
+  }, [total])
+
+  const select = useCallback((qId: string, option: string) => {
+    setSelectedAnswers(prev => ({ ...prev, [qId]: option }))
+    setPulse(p => p + 1)
+    setRecentlyPicked(true)
+  }, [])
+
+  useEffect(() => {
+    if (!recentlyPicked) return
+    const t = setTimeout(() => setRecentlyPicked(false), 1100)
+    return () => clearTimeout(t)
+  }, [recentlyPicked, pulse])
+
   const handleSubmit = useCallback(async () => {
     if (submitting) return
     setSubmitting(true)
-
-    const timeTaken = Math.min(600, Math.max(0, 600 - timeLeft))
-
+    setSubmitError(null)
+    const timeTaken = Math.min(TOTAL_SECONDS, Math.max(0, TOTAL_SECONDS - timeLeft))
     try {
       const res = await fetch("/api/challenges/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          challengeDate,
-          answers: selectedAnswers,
-          clientTimeTaken: timeTaken,
-        }),
+        body: JSON.stringify({ challengeDate, answers: selectedAnswers, clientTimeTaken: timeTaken }),
       })
-
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        throw new Error(data.error || "Failed to submit challenge")
+        throw new Error(data.error || "We couldn't submit your answers.")
       }
-
-      // Force reload to show server-verified results screen
+      // Reload to show the server-graded result
       window.location.reload()
-    } catch (err: any) {
-      alert(err?.message || "Could not submit challenge. Please try again.")
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "We couldn't submit your answers.")
       setSubmitting(false)
     }
   }, [selectedAnswers, timeLeft, challengeDate, submitting])
@@ -147,230 +169,439 @@ export function QuizScreen({
     submitRef.current = handleSubmit
   }, [handleSubmit])
 
-  // ================= PRE-QUIZ LANDING VIEW (EXACT MATCH TO REFERENCE IMAGE) =================
+  const isLast = currentIndex === total - 1
+  const requestFinish = useCallback(() => {
+    if (unanswered > 0) setConfirmOpen(true)
+    else handleSubmit()
+  }, [unanswered, handleSubmit])
+
+  // ---- Keyboard: A–D / 1–4 to answer, arrows and Enter to move
+  useEffect(() => {
+    if (!started || submitting || !currentQ) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const key = e.key.toLowerCase()
+      const letterIdx = "abcdef".indexOf(key)
+      const numIdx = "123456".indexOf(key)
+      const idx = letterIdx >= 0 ? letterIdx : numIdx
+      if (idx >= 0 && idx < currentQ.options.length) {
+        e.preventDefault()
+        select(currentQ.id, currentQ.options[idx])
+      } else if (key === "arrowright" || key === "enter") {
+        e.preventDefault()
+        if (isLast) requestFinish()
+        else goTo(currentIndex + 1)
+      } else if (key === "arrowleft") {
+        e.preventDefault()
+        goTo(currentIndex - 1)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [started, submitting, currentQ, currentIndex, isLast, goTo, select, requestFinish])
+
+  // ---- Mascot
+  const mood: MascotMood = submitting
+    ? "focus"
+    : timeLeft <= 60
+      ? "worried"
+      : recentlyPicked
+        ? "happy"
+        : "focus"
+
+  const picked = currentQ ? selectedAnswers[currentQ.id] : undefined
+  const pickedLetter = currentQ && picked ? LETTERS[currentQ.options.indexOf(picked)] : null
+  const bubble = submitting
+    ? "Scoring your run…"
+    : timeLeft <= 60
+      ? "Under a minute left!"
+      : recentlyPicked && pickedLetter
+        ? `Locked in ${pickedLetter}.`
+        : isLast && unanswered > 0
+          ? `${unanswered} still open. Go back or finish.`
+          : isLast
+            ? "Last one. Make it count."
+            : currentIndex === 0 && answeredCount === 0
+              ? "Press A–D to answer."
+              : "Read it twice, answer once."
+
+  const timeFraction = timeLeft / TOTAL_SECONDS
+  const timeTone = timeLeft <= 60 ? "danger" : timeLeft <= 120 ? "warn" : "ok"
+
+  // ======================= INTRO =======================
   if (!started) {
     return (
       <div className="flex flex-col w-full">
-        {/* Top Bar with Search & Quick Stats if provided */}
         {topBarNode}
 
-        {/* A. Daily Arena Header */}
-        <div className="flex items-center gap-3.5 mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-[#F3EEFF] border border-purple-100/70 flex items-center justify-center shrink-0 shadow-xs">
-            <Trophy className="w-6 h-6 text-[#7628F5]" strokeWidth={2} />
-          </div>
-          <div>
-            <h1 className="text-[26px] md:text-[28px] font-bold text-[#17152F] tracking-tight leading-tight">
-              Daily Arena
-            </h1>
-            <p className="text-[14px] text-[#6B7280] mt-0.5 font-normal">
-              Test your skills, build your streak, and climb the leaderboard.
-            </p>
-          </div>
-        </div>
-
-        {/* B. Main Challenge Card */}
-        <div className="bg-white rounded-[24px] border border-[#EBE6F7] shadow-[0_4px_25px_rgba(118,40,245,0.03)] p-6 md:p-8 lg:p-9 mb-5 relative overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            
-            {/* Left Section — Challenge Information */}
-            <div className="lg:col-span-5 flex flex-col justify-center">
-              {/* Today's Challenge Pill */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3EEFF] text-[#7628F5] text-xs font-semibold w-fit mb-3.5">
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Today's Challenge</span>
-              </div>
-
-              {/* Main Heading */}
-              <h2 className="text-2xl md:text-[30px] font-extrabold text-[#17152F] tracking-tight leading-tight mb-2">
-                Arena Challenge
-              </h2>
-
-              {/* Description */}
-              <p className="text-[14px] text-[#52525B] leading-relaxed mb-5 max-w-md">
-                A short and focused challenge to keep your problem-solving skills sharp.
+        <section
+          aria-labelledby="arena-title"
+          className="arena-stage relative overflow-hidden rounded-[28px] px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12"
+        >
+          <StageBackdrop />
+          <div className="relative grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
+            <div>
+              <p className="text-[13px] font-medium text-[#B9AEDB]">
+                {new Date(`${challengeDate}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
+              </p>
+              <h1 id="arena-title" className="mt-2 text-[40px] sm:text-[52px] font-extrabold leading-[1.02] tracking-[-0.035em] text-white text-balance">
+                Daily Arena
+              </h1>
+              <p className="mt-3 max-w-[46ch] text-[16px] leading-relaxed text-[#CFC6EA]">
+                Five questions, ten minutes, one shot. A fresh set every day, scored on the server the moment you finish.
               </p>
 
-              {/* Metadata Row */}
-              <div className="flex items-center flex-wrap gap-3 md:gap-3.5 text-[13px] text-[#17152F] font-medium mb-6">
-                <div className="flex items-center gap-1.5">
-                  <Code2 className="w-4 h-4 text-[#7628F5]" />
-                  <span>5 Questions</span>
-                </div>
-                <span className="text-gray-300 select-none">|</span>
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-[#7628F5]" />
-                  <span>10 Minutes</span>
-                </div>
-                <span className="text-gray-300 select-none">|</span>
-                <div className="flex items-center gap-1.5">
-                  <RotateCcw className="w-4 h-4 text-[#7628F5]" />
-                  <span>One Attempt</span>
-                </div>
-              </div>
-
-              {/* Start Challenge CTA Button */}
-              <div>
-                <button
-                  type="button"
-                  onClick={handleStartQuiz}
-                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#6E27E8] to-[#591AD9] text-white font-semibold text-[15px] shadow-md shadow-purple-600/25 hover:shadow-lg hover:shadow-purple-600/35 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-none stroke-[2.4] text-white" />
-                  <span>Start Challenge</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Centre Section — Coding Illustration */}
-            <div className="lg:col-span-3 flex items-center justify-center py-2 lg:py-0">
-              <CodingIllustration className="w-full max-w-[240px] md:max-w-[260px] h-auto" />
-            </div>
-
-            {/* Right Section — Rules & Anti-Cheat */}
-            <div className="lg:col-span-4 bg-[#FAF7FD] border border-[#EFEBF9] rounded-2xl p-5 md:p-6 flex flex-col justify-center">
-              <div className="flex items-center gap-2 mb-4">
-                <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
-                <h3 className="text-[15.5px] font-bold text-[#17152F]">
-                  Rules & Anti-Cheat
-                </h3>
-              </div>
-
-              <ul className="space-y-3">
-                <li className="flex items-start gap-2.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#B89CF8] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 text-white stroke-[2.5]" />
-                  </div>
-                  <span className="text-[13px] text-[#374151] leading-[1.45]">
-                    Do not switch tabs. Your quiz will auto-submit on the second warning.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#B89CF8] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 text-white stroke-[2.5]" />
-                  </div>
-                  <span className="text-[13px] text-[#374151] leading-[1.45]">
-                    Copy-pasting is disabled.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#B89CF8] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 text-white stroke-[2.5]" />
-                  </div>
-                  <span className="text-[13px] text-[#374151] leading-[1.45]">
-                    Score = (Correct × 100) − (Wrong × 20) − (Time in sec × 0.5).
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#B89CF8] flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 text-white stroke-[2.5]" />
-                  </div>
-                  <span className="text-[13px] text-[#374151] leading-[1.45]">
-                    Skipped questions give 0 points (no negative penalty).
-                  </span>
-                </li>
+              <ul className="mt-6 flex flex-wrap gap-2" aria-label="Today's topics">
+                {topics.map(t => (
+                  <li key={t} className="rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-[12.5px] font-semibold text-[#E6DEFF]">
+                    {t}
+                  </li>
+                ))}
               </ul>
+
+              <dl className="mt-7 grid max-w-md grid-cols-3 gap-3">
+                {[
+                  { icon: Layers, label: "Questions", value: "5" },
+                  { icon: Clock3, label: "Minutes", value: "10" },
+                  { icon: Repeat2, label: "Attempt", value: "1" },
+                ].map(({ icon: Icon, label, value }) => (
+                  <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                    <dt className="flex items-center gap-1.5 text-[12px] font-medium text-[#B9AEDB]">
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </dt>
+                    <dd className="mt-1 text-[22px] font-bold tabular-nums text-white">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <motion.button
+                  type="button"
+                  onClick={handleStart}
+                  disabled={questions.length === 0}
+                  whileHover={reduce ? undefined : { y: -2 }}
+                  whileTap={reduce ? undefined : { scale: 0.97 }}
+                  className="group inline-flex h-14 items-center gap-3 rounded-2xl bg-white pl-6 pr-5 text-[16px] font-bold text-[#1E1640] shadow-[0_12px_30px_-10px_rgba(167,139,250,0.7)] transition-shadow hover:shadow-[0_18px_40px_-12px_rgba(167,139,250,0.9)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/60 disabled:opacity-50 cursor-pointer"
+                >
+                  Enter the arena
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#7C3AED] text-white transition-transform group-hover:translate-x-0.5">
+                    <Play className="h-4 w-4 fill-white" />
+                  </span>
+                </motion.button>
+                <p className="text-[13px] text-[#B9AEDB]">The timer starts when you enter.</p>
+              </div>
             </div>
 
+            <div className="relative flex flex-col items-center">
+              <div className="mb-3 self-center lg:self-start lg:ml-6">
+                <MascotBubble>Ready when you are.</MascotBubble>
+              </div>
+              <ArenaMascot mood="idle" size={190} className="max-lg:!h-auto max-lg:!w-[130px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
+            </div>
           </div>
-        </div>
 
-        {/* C. Four Feature Cards Below the Main Card */}
-        <FeatureCards />
+          <div className="relative mt-10 grid gap-3 border-t border-white/10 pt-6 text-[13.5px] text-[#CFC6EA] sm:grid-cols-3">
+            <p className="flex gap-2.5"><Eye className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Stay on this tab. Leaving twice submits your answers.</p>
+            <p className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Correct +100, wrong −20, skipped 0.</p>
+            <p className="flex gap-2.5"><Timer className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Every second costs 0.5 points.</p>
+          </div>
+        </section>
       </div>
     )
   }
 
-  // ================= ACTIVE QUIZ QUESTIONS VIEW =================
-  const currentQ = shuffledQuestions[currentIndex]
-
+  // ======================= QUIZ =======================
   return (
-    <div className="max-w-3xl mx-auto w-full" onCopy={(e) => e.preventDefault()} style={{ userSelect: 'none' }}>
-      {/* Top Bar */}
-      <div className="flex items-center justify-between mb-8 bg-white p-4 rounded-2xl border border-gray-100 sticky top-4 z-10 shadow-xs">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Progress</span>
-          <span className="text-lg font-bold text-gray-900">Question {currentIndex + 1} <span className="text-gray-400">/ 5</span></span>
-        </div>
-        
-        <div className={`flex items-center gap-3 px-4 py-2 rounded-full font-mono font-bold text-lg ${timeLeft < 60 ? 'bg-red-100 text-red-600' : 'bg-[#F3EEFF] text-[#7628F5]'}`}>
-          <Timer className="w-5 h-5" />
-          {formatTime(timeLeft)}
-        </div>
-      </div>
+    <section
+      aria-label="Daily Arena quiz"
+      data-arena-live=""
+      className="arena-stage relative mx-auto w-full max-w-5xl overflow-hidden rounded-[28px]"
+      onCopy={e => e.preventDefault()}
+      style={{ userSelect: "none" }}
+    >
+      <StageBackdrop />
 
-      {/* Question Card */}
-      <div className="bg-white p-6 md:p-8 rounded-3xl border border-gray-100 mb-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="px-3 py-1 bg-violet-100 text-violet-700 rounded-full text-xs font-bold uppercase tracking-wider">
-            {currentQ?.topic}
-          </span>
-          <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${currentQ?.difficulty === 'Hard' ? 'bg-orange-100 text-orange-700' : 'bg-emerald-100 text-emerald-700'}`}>
-            {currentQ?.difficulty}
-          </span>
+      {/* Header: progress rail + timer */}
+      <div className="relative px-5 pt-5 sm:px-8 sm:pt-7">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 lg:hidden">
+            <ArenaMascot mood={mood} pulseKey={pulse} size={44} />
+          </div>
+          <p className="text-[15px] font-semibold text-white">
+            Question <span className="tabular-nums">{currentIndex + 1}</span>
+            <span className="text-[#8F84B5]"> of {total}</span>
+          </p>
+          <div
+            role="timer"
+            aria-live={timeLeft <= 60 ? "assertive" : "off"}
+            aria-label={`${formatClock(timeLeft)} remaining`}
+            className={`ml-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[17px] font-bold tabular-nums transition-colors ${
+              timeTone === "danger"
+                ? "bg-[#F87171]/15 text-[#FCA5A5]"
+                : timeTone === "warn"
+                  ? "bg-[#FBBF24]/12 text-[#FCD34D]"
+                  : "bg-white/[0.07] text-white"
+            }`}
+          >
+            <motion.span
+              animate={timeTone === "danger" && !reduce ? { scale: [1, 1.2, 1] } : { scale: 1 }}
+              transition={{ duration: 1, repeat: Infinity }}
+              className="inline-flex"
+            >
+              <Timer className="h-4 w-4" />
+            </motion.span>
+            {formatClock(timeLeft)}
+          </div>
         </div>
-        
-        <h3 className="text-xl md:text-2xl font-bold text-gray-900 mb-8 leading-relaxed">
-          {currentQ?.question}
-        </h3>
 
-        <div className="space-y-3">
-          {currentQ?.options?.map((option, idx) => {
-            const isSelected = selectedAnswers[currentQ.id] === option
+        {/* time remaining */}
+        <div className="mt-4 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+          <div
+            className={`h-full rounded-full transition-[width,background-color] duration-1000 ease-linear ${
+              timeTone === "danger" ? "bg-[#F87171]" : timeTone === "warn" ? "bg-[#FBBF24]" : "bg-[#A78BFA]"
+            }`}
+            style={{ width: `${timeFraction * 100}%` }}
+          />
+        </div>
+
+        {/* question rail */}
+        <nav aria-label="Questions" className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
+          {shuffledQuestions.map((q, i) => {
+            const done = !!selectedAnswers[q.id]
+            const active = i === currentIndex
             return (
               <button
-                key={idx}
+                key={q.id}
                 type="button"
-                onClick={() => handleSelectOption(currentQ.id, option)}
-                className={`w-full text-left p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
-                  isSelected 
-                    ? 'border-violet-600 bg-violet-50 text-violet-900 shadow-xs' 
-                    : 'border-gray-100 hover:border-violet-300 text-gray-700 bg-transparent'
-                }`}
+                onClick={() => goTo(i)}
+                aria-current={active ? "step" : undefined}
+                aria-label={`Question ${i + 1}${done ? ", answered" : ""}`}
+                className="group relative h-9 rounded-xl text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-violet-600 bg-violet-600' : 'border-gray-300'}`}>
-                    {isSelected && <div className="w-2.5 h-2.5 bg-white rounded-full" />}
-                  </div>
-                  <span className="text-[15px] font-medium leading-relaxed">{option}</span>
-                </div>
+                <span
+                  className={`absolute inset-x-0 bottom-0 h-1.5 rounded-full transition-colors ${
+                    active ? "bg-white" : done ? "bg-[#A78BFA]" : "bg-white/12 group-hover:bg-white/25"
+                  }`}
+                />
+                <span className={`relative ${active ? "text-white" : done ? "text-[#CDBEFF]" : "text-[#8F84B5]"}`}>
+                  {done && !active ? <Check className="inline h-3.5 w-3.5" /> : i + 1}
+                </span>
               </button>
             )
           })}
+        </nav>
+      </div>
+
+      {/* Tab-leave warning */}
+      <AnimatePresence>
+        {warning && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            role="alert"
+            className="relative mx-5 mt-4 flex items-start gap-3 rounded-2xl border border-[#FBBF24]/30 bg-[#FBBF24]/10 px-4 py-3 text-[14px] text-[#FDE68A] sm:mx-8"
+          >
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+            <p className="flex-1">
+              {warning === "first"
+                ? "You left the tab. If you leave once more, your answers are submitted automatically."
+                : "You left the tab again, so your answers are being submitted."}
+            </p>
+            {warning === "first" && (
+              <button type="button" onClick={() => setWarning(null)} className="text-[13px] font-semibold text-[#FDE68A] underline underline-offset-4 cursor-pointer">
+                Got it
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Body */}
+      <div className="relative grid gap-6 px-5 pb-6 pt-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_190px] lg:gap-10">
+        <div className="min-h-[420px]">
+          <AnimatePresence mode="wait" custom={direction} initial={false}>
+            {currentQ && (
+              <motion.div
+                key={currentQ.id}
+                custom={direction}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, x: direction * 48, filter: "blur(6px)" }}
+                animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, x: direction * -48, filter: "blur(6px)" }}
+                transition={{ duration: 0.38, ease: EASE_OUT }}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-white/[0.08] px-2.5 py-1 text-[12px] font-semibold text-[#E6DEFF]">{currentQ.topic}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+                      currentQ.difficulty === "Hard" ? "bg-[#FB923C]/15 text-[#FDBA74]" : "bg-[#34D399]/12 text-[#6EE7B7]"
+                    }`}
+                  >
+                    {currentQ.difficulty}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 max-w-[34ch] text-[22px] sm:text-[27px] font-bold leading-[1.3] tracking-[-0.015em] text-white text-pretty">
+                  {currentQ.question}
+                </h2>
+
+                <div role="radiogroup" aria-label="Answer options" className="mt-7 grid gap-3">
+                  {currentQ.options.map((option, idx) => {
+                    const isSelected = picked === option
+                    return (
+                      <motion.button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => select(currentQ.id, option)}
+                        initial={reduce ? false : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: reduce ? 0 : 0.06 * idx + 0.1, duration: 0.32, ease: EASE_OUT }}
+                        whileTap={reduce ? undefined : { scale: 0.985 }}
+                        className={`group flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left transition-[background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer ${
+                          isSelected
+                            ? "border-[#A78BFA] bg-[#7C3AED]/25"
+                            : "border-white/10 bg-white/[0.035] hover:border-white/25 hover:bg-white/[0.07] hover:translate-x-1"
+                        }`}
+                      >
+                        <span
+                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[14px] font-bold transition-colors ${
+                            isSelected ? "bg-[#A78BFA] text-[#1E1640]" : "bg-white/[0.08] text-[#CFC6EA] group-hover:bg-white/15"
+                          }`}
+                        >
+                          {isSelected ? <Check className="h-4.5 w-4.5" strokeWidth={3} /> : LETTERS[idx]}
+                        </span>
+                        <span className={`text-[16px] leading-snug ${isSelected ? "font-semibold text-white" : "text-[#E6DEFF]"}`}>{option}</span>
+                      </motion.button>
+                    )
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Mascot column (desktop) */}
+        <aside className="hidden lg:flex lg:flex-col lg:items-center lg:pt-10" aria-live="polite">
+          <div className="mb-3 min-h-[44px]">
+            <MascotBubble>{bubble}</MascotBubble>
+          </div>
+          <ArenaMascot mood={mood} pulseKey={pulse} size={150} className="drop-shadow-[0_20px_32px_rgba(124,58,237,0.45)]" />
+          <p className="mt-6 text-center text-[12.5px] leading-relaxed text-[#8F84B5]">
+            <span className="tabular-nums text-[#CFC6EA]">{answeredCount}</span> of {total} answered
+          </p>
+        </aside>
+      </div>
+
+      {/* Footer */}
+      <div className="relative border-t border-white/10 px-5 py-4 sm:px-8">
+        <AnimatePresence>
+          {confirmOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-white/12 bg-white/[0.05] p-4 sm:flex-row sm:items-center">
+                <p className="flex-1 text-[14px] text-[#E6DEFF]">
+                  {unanswered === 1 ? "1 question is" : `${unanswered} questions are`} unanswered and will score 0. Submit anyway?
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const firstOpen = shuffledQuestions.findIndex(q => !selectedAnswers[q.id])
+                      goTo(firstOpen >= 0 ? firstOpen : 0)
+                    }}
+                    className="h-10 rounded-xl px-4 text-[14px] font-semibold text-white hover:bg-white/10 cursor-pointer"
+                  >
+                    Answer them
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    className="h-10 rounded-xl bg-white px-4 text-[14px] font-bold text-[#1E1640] hover:bg-[#EDE7FF] cursor-pointer"
+                  >
+                    Submit now
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {submitError && (
+          <p role="alert" className="mb-3 text-[14px] text-[#FCA5A5]">
+            {submitError} Your answers are still here. Try again.
+          </p>
+        )}
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => goTo(currentIndex - 1)}
+            disabled={currentIndex === 0 || submitting}
+            className="inline-flex h-12 items-center gap-2 rounded-2xl px-4 text-[15px] font-semibold text-[#CFC6EA] transition-colors hover:bg-white/[0.07] hover:text-white disabled:pointer-events-none disabled:opacity-30 cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </button>
+
+          <p className="mx-auto hidden text-[12.5px] text-[#8F84B5] md:block">
+            <kbd className="arena-kbd">A</kbd>–<kbd className="arena-kbd">D</kbd> answer · <kbd className="arena-kbd">Enter</kbd> next
+          </p>
+
+          {isLast ? (
+            <motion.button
+              type="button"
+              onClick={requestFinish}
+              disabled={submitting}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              className="ml-auto inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-6 text-[15px] font-bold text-[#1E1640] shadow-[0_10px_26px_-10px_rgba(167,139,250,0.8)] transition-colors hover:bg-[#EDE7FF] disabled:opacity-70 cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Scoring…
+                </>
+              ) : (
+                <>
+                  Finish <Check className="h-4 w-4" strokeWidth={3} />
+                </>
+              )}
+            </motion.button>
+          ) : (
+            <motion.button
+              type="button"
+              onClick={() => goTo(currentIndex + 1)}
+              disabled={submitting}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              className="ml-auto inline-flex h-12 items-center gap-2 rounded-2xl bg-[#7C3AED] px-6 text-[15px] font-bold text-white transition-colors hover:bg-[#6D28D9] cursor-pointer"
+            >
+              {picked ? "Next" : "Skip"} <ArrowRight className="h-4 w-4" />
+            </motion.button>
+          )}
         </div>
       </div>
+    </section>
+  )
+}
 
-      {/* Navigation */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
-          disabled={currentIndex === 0}
-          className="px-6 py-3 font-semibold text-gray-500 hover:text-gray-900 disabled:opacity-30 transition-colors cursor-pointer"
-        >
-          Previous
-        </button>
-
-        {currentIndex < 4 ? (
-          <button
-            type="button"
-            onClick={() => setCurrentIndex(prev => prev + 1)}
-            className="flex items-center gap-2 bg-[#17152F] text-white px-8 py-3 rounded-full font-bold hover:bg-gray-800 transition-colors cursor-pointer shadow-sm"
-          >
-            <span>Next</span>
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="flex items-center gap-2 bg-gradient-to-r from-[#6E27E8] to-[#591AD9] text-white px-10 py-3 rounded-full font-bold hover:opacity-95 transition-all shadow-lg shadow-purple-500/25 disabled:opacity-50 cursor-pointer"
-          >
-            {submitting ? 'Submitting...' : 'Submit Challenge'}
-          </button>
-        )}
-      </div>
+/** Soft light pools behind the stage content */
+export function StageBackdrop() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <div className="absolute -top-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#7C3AED]/30 blur-[110px]" />
+      <div className="absolute -bottom-40 right-0 h-[380px] w-[480px] rounded-full bg-[#4F46E5]/20 blur-[120px]" />
+      <div
+        className="absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+          maskImage: "radial-gradient(ellipse at 70% 20%, black 20%, transparent 70%)",
+          WebkitMaskImage: "radial-gradient(ellipse at 70% 20%, black 20%, transparent 70%)",
+        }}
+      />
     </div>
   )
 }

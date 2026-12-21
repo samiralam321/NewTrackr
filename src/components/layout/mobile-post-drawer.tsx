@@ -216,6 +216,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
           resetForm()
           setIsOpen(true)
         }}
+        data-compose-fab=""
         className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-violet-600 hover:bg-violet-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-violet-500/35 active:scale-95 transition-all duration-200 z-40"
         aria-label="New post"
       >
