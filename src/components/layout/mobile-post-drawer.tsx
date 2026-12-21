@@ -20,19 +20,22 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const [showEmojis, setShowEmojis] = useState(false)
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false)
   const [attachedSnippet, setAttachedSnippet] = useState<CodeSnippetData | null>(null)
-  // Height of the part of the screen not covered by the keyboard
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null)
+  // The part of the screen the keyboard leaves visible. Android can also scroll the page when the
+  // keyboard opens, so the sheet follows both the visible height and its offset from the top.
+  const [visibleBox, setVisibleBox] = useState<{ top: number; height: number } | null>(null)
 
   useEffect(() => {
     const vv = window.visualViewport
     if (!isOpen || !vv) return
-    const update = () => setViewportHeight(Math.round(vv.height))
+    const update = () => setVisibleBox({ top: Math.round(vv.offsetTop), height: Math.round(vv.height) })
     const first = requestAnimationFrame(update)
     vv.addEventListener("resize", update)
+    vv.addEventListener("scroll", update)
     return () => {
       cancelAnimationFrame(first)
       vv.removeEventListener("resize", update)
-      setViewportHeight(null)
+      vv.removeEventListener("scroll", update)
+      setVisibleBox(null)
     }
   }, [isOpen])
   const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠"]
@@ -242,7 +245,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       {isOpen && (
         <div 
           onPaste={handleGlobalPaste}
-          style={{ height: viewportHeight ? `${viewportHeight}px` : undefined }}
+          style={visibleBox ? { top: `${visibleBox.top}px`, height: `${visibleBox.height}px` } : undefined}
           className="md:hidden fixed inset-x-0 top-0 h-[100dvh] z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom duration-200"
         >
           

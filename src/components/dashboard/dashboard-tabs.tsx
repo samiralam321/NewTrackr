@@ -78,30 +78,41 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
     }
   }, [])
 
-  // Phone: slide the top bar and tabs away while reading down, bring them back on any scroll up (X behaviour)
+  // Phone: the top bar and tabs move with your finger (X behaviour). Scrolling down pushes them
+  // up by exactly the distance scrolled, scrolling up pulls them back; when scrolling stops they
+  // settle fully shown or fully hidden, so they are never left half over a post.
   useEffect(() => {
     const scroller = document.getElementById("main-feed-container")
     if (!scroller) return
     const root = document.documentElement
+    const HIDE = 106 // phone top bar (52) + tab bar (54)
+    let offset = 0
     let last = scroller.scrollTop
-    let ticking = false
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const apply = (snap: boolean) => {
+      root.toggleAttribute("data-chrome-snap", snap)
+      root.style.setProperty("--chrome-y", `${-offset}px`)
+      root.toggleAttribute("data-chrome-hidden", offset >= HIDE)
+    }
     const onScroll = () => {
-      if (ticking) return
-      ticking = true
-      requestAnimationFrame(() => {
-        const y = scroller.scrollTop
-        const delta = y - last
-        if (y < 110) root.removeAttribute("data-chrome-hidden")
-        else if (delta > 6) root.setAttribute("data-chrome-hidden", "")
-        else if (delta < -6) root.removeAttribute("data-chrome-hidden")
-        if (Math.abs(delta) > 6) last = y
-        ticking = false
-      })
+      const y = Math.max(0, scroller.scrollTop)
+      offset = Math.min(HIDE, Math.max(0, offset + (y - last)))
+      if (y <= 0) offset = 0
+      last = y
+      apply(false)
+      clearTimeout(idle)
+      idle = setTimeout(() => {
+        offset = offset > HIDE / 2 && scroller.scrollTop > HIDE ? HIDE : 0
+        apply(true)
+      }, 140)
     }
     scroller.addEventListener("scroll", onScroll, { passive: true })
     return () => {
+      clearTimeout(idle)
       scroller.removeEventListener("scroll", onScroll)
+      root.style.removeProperty("--chrome-y")
       root.removeAttribute("data-chrome-hidden")
+      root.removeAttribute("data-chrome-snap")
     }
   }, [])
 
