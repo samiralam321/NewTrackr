@@ -1,4 +1,5 @@
 import { Sidebar } from "@/components/layout/sidebar"
+import { AppShellEffects } from "@/components/layout/app-shell-effects"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobilePostDrawer } from "@/components/layout/mobile-post-drawer"
 import { PostModal } from "@/components/dashboard/post-modal"
@@ -39,6 +40,7 @@ export default async function AppLayout({
         <PostModal user={user} profile={profile} />
         <CongratulationsModal />
         <KeyboardShortcuts />
+        <AppShellEffects />
       </ViewerProvider>
       </PresenceProvider>
     </div>

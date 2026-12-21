@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from "react"
 import { SideDrawer } from "@/components/ui/smooth-sheet"
+import { createPortal } from "react-dom"
+import { useBackToClose } from "@/lib/overlay-history"
 import { Trophy, Medal, Bookmark, Bell, MessageSquare, Sun, Moon, User, LogOut, X } from "lucide-react"
 import Link from "next/link"
 import { useTheme } from "@/components/theme-provider"
@@ -35,6 +37,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
 
   // Escape and swipe-to-close are handled by SideDrawer; the page behind never scrolls (the feed has its own scroller)
   const closeMenu = useCallback(() => setIsOpen(false), [])
+  useBackToClose(isContactOpen, () => { if (!isSendingContact) setIsContactOpen(false) })
 
   const [isLogoutOpen, setIsLogoutOpen] = useState(false)
   const confirmLogout = async () => {
@@ -188,8 +191,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
 
       <LogoutModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} onConfirm={confirmLogout} profile={profile} />
 
-      {/* Contact Creator Modal (Mobile) */}
-      {isContactOpen && (
+      {/* Contact Creator Modal (Mobile): portalled to <body> so the sliding header can't trap or clip it */}
+      {isContactOpen && typeof document !== "undefined" && createPortal(
         <>
           <div 
             className="fixed inset-0 bg-black/60 z-[9999] backdrop-blur-[2px] animate-in fade-in duration-200"
@@ -255,7 +258,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
               )}
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   )

@@ -1,6 +1,7 @@
 'use client'
 
 import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
+import { useBackToClose } from "@/lib/overlay-history"
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -32,6 +33,7 @@ type ProfileProps = {
 
 export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
   const [open, setOpen] = useState(false)
+  useBackToClose(open, () => setOpen(false))
   const [isLoading, setIsLoading] = useState(false)
   const [fullName, setFullName] = useState(profile.full_name || "")
   const initialUsername = (profile.username || getUserHandle(profile.full_name)).replace(/^@+/, '')

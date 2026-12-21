@@ -634,3 +634,6 @@ html.phone-desktop-mode.dark .sticky[class*="dark:bg-black/"] { background-color
   .lp-type { clip-path: none; }
   .lp-badge { transform: none; }
 }
+
+/* Daily Arena: the running quiz takes the whole phone screen */
+html.arena-live .mobile-bottom-nav { display: none !important; }

@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
+import { useBackToClose } from "@/lib/overlay-history"
 
 const noop = () => () => {}
 function useIsClient() {
@@ -117,6 +118,7 @@ export function BottomSheet({
   const { mounted, shown } = usePanelState(open)
   const { panelRef, handlers } = useDragToClose("y", onClose)
   useEscape(open, onClose)
+  useBackToClose(open, onClose)
   if (!isClient || !mounted) return null
 
   return createPortal(
@@ -163,6 +165,7 @@ export function SideDrawer({
   const { mounted, shown } = usePanelState(open)
   const { panelRef, handlers } = useDragToClose("x-left", onClose)
   useEscape(open, onClose)
+  useBackToClose(open, onClose)
   if (!isClient || !mounted) return null
 
   return createPortal(

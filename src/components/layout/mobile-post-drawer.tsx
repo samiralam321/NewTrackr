@@ -1,6 +1,7 @@
 'use client'
 
 import { pageZoom } from "@/lib/layout-width"
+import { useBackToClose } from "@/lib/overlay-history"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
@@ -171,6 +172,10 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setShowEmojis(false)
     setIsOpen(false)
   }
+
+  // Phone Back closes the code editor first, then the composer (the draft is kept)
+  useBackToClose(isOpen && !isCodeModalOpen, handleClose)
+  useBackToClose(isCodeModalOpen, () => setIsCodeModalOpen(false))
 
   const handlePasteImage = (file: File) => {
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/gif']

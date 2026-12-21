@@ -112,6 +112,14 @@ export function QuizScreen({
     return () => clearTimeout(t)
   }, [started, timeLeft, submitting])
 
+  // While the quiz is running it owns the whole phone screen: the bottom tab bar steps aside
+  useEffect(() => {
+    if (!started) return
+    const root = document.documentElement
+    root.classList.add("arena-live")
+    return () => root.classList.remove("arena-live")
+  }, [started])
+
   const handleStart = () => {
     setStarted(true)
     fetch("/api/challenges/start", {

@@ -49,14 +49,9 @@ export function ServiceWorkerRegister() {
     // Only reload when an *existing* worker is replaced. On a first visit the new
     // worker calls clients.claim(), which also fires controllerchange; reloading
     // then would flash the page for every new visitor.
-    const hadController = !!navigator.serviceWorker.controller
-    let isRefreshing = false
-    const onControllerChange = () => {
-      if (hadController && !isRefreshing) {
-        isRefreshing = true
-        window.location.reload()
-      }
-    }
+    // Never reload by itself: that threw people back to the top every time they returned to the app after a
+    // deploy. The new version is used on the next fresh open, or right away if they tap Update on the banner.
+    const onControllerChange = () => {}
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
 
     const registerSW = async () => {
