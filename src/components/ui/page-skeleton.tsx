@@ -1,10 +1,10 @@
 /** Neutral page skeleton for routes that are not the feed (Arena, leaderboard). */
 export function PageSkeleton({ variant = 'cards' }: { variant?: 'cards' | 'list' }) {
-  const bar = "rounded-lg bg-gray-200/80 dark:bg-[#1f1f26] animate-pulse"
+  const bar = "rounded-2xl skeleton-shimmer"
   return (
-    <div className="flex h-full w-full bg-[#FCFBFF] dark:bg-[#050505]" aria-busy="true" aria-label="Loading">
-      <main className="flex-1 overflow-y-auto px-4 md:px-10 py-6 md:py-8">
-        <div className="max-w-5xl mx-auto space-y-6">
+    <div className="flex h-full w-full bg-[#FAF9FF]" aria-busy="true" aria-label="Loading">
+      <main className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-8 lg:px-10 py-5 md:py-6">
+        <div className="max-w-[1360px] mx-auto space-y-6">
           <div className="flex items-center gap-3">
             <div className={`w-11 h-11 rounded-xl ${bar}`} />
             <div className="space-y-2">

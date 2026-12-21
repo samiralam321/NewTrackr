@@ -1,5 +1,5 @@
-import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton"
+import { HomeSkeleton } from "@/components/ui/timeline-skeleton"
 
 export default function DashboardLoading() {
-  return <DashboardSkeleton />
+  return <HomeSkeleton />
 }
