@@ -2,6 +2,7 @@ import { RightSidebar } from "@/components/layout/right-sidebar"
 import { DashboardTabs } from "@/components/dashboard/dashboard-tabs"
 import { MobileMenuDropdown } from "@/components/dashboard/mobile-menu-dropdown"
 import { Greeting } from "@/components/dashboard/greeting"
+import { PullToRefresh, FeedRefreshButton } from "@/components/dashboard/feed-refresh"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -39,7 +40,9 @@ export default async function DashboardPage() {
         <header className="hidden md:flex items-center gap-3 px-4 h-[53px] bg-white/85 dark:bg-black/80 shrink-0">
           <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Home</h1>
           <Greeting name={displayName} className="text-[14px] text-[#536471] dark:text-[#71767b] truncate" />
+          <FeedRefreshButton />
         </header>
+        <PullToRefresh />
 
         {/* Optimized Tabs System, Twitter-style Composer & Timeline Feed */}
         <DashboardTabs currentUserId={user?.id} user={user} profile={profile} />

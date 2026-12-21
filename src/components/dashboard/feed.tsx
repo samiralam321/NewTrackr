@@ -10,6 +10,7 @@ import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
+import { PostMenu } from "@/components/dashboard/post-menu"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
 import { getCacheEntry, setCacheEntry, mutateAllFeedCaches } from "@/lib/cache/client-cache"
@@ -165,6 +166,14 @@ export function Feed({
 
     window.addEventListener('post-created', handlePostCreated)
 
+    // Pull-to-refresh / refresh button on the home feed
+    const handleRefresh = (e: Event) => {
+      const done = (e as CustomEvent<{ done?: () => void }>).detail?.done
+      setNewPostsCount(0)
+      fetchPosts(false).finally(() => done?.())
+    }
+    window.addEventListener('trackr:feed-refresh', handleRefresh)
+
     const uniqueChannelName = `trackr-feed-${Math.random().toString(36).substring(7)}`
     
     const channel = supabase
@@ -254,6 +263,7 @@ export function Feed({
 
     return () => {
       window.removeEventListener('post-created', handlePostCreated)
+      window.removeEventListener('trackr:feed-refresh', handleRefresh)
       if (realtimeDebounceTimerRef.current) {
         clearTimeout(realtimeDebounceTimerRef.current)
       }
@@ -1333,134 +1343,30 @@ export function Feed({
                         <MoreVertical className="w-4 h-4" />
                       </button>
                       
-                      {openMenuId === post.id && (
-                        <div className="absolute right-0 top-8 w-48 bg-white dark:bg-[#1A1A24] rounded-xl shadow-xl border border-gray-100 dark:border-[#2D2B3B] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right overflow-hidden">
-                          {post.user_id === currentUserId ? (
-                            <>
-                              <button 
-                                onClick={() => { setEditingPostId(post.id); setEditContent(post.content); setOpenMenuId(null); }}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer rounded-t-lg focus:outline-none"
-                              >
-                                <Edit2 className="w-4 h-4 text-gray-400" /> Edit Post
-                              </button>
-                              {pinnedPostId === post.id ? (
-                                <button 
-                                  onClick={() => { handleUnpinPost(post.id); setOpenMenuId(null); }}
-                                  className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                                >
-                                  <Pin className="w-4 h-4 text-violet-500 fill-violet-500" /> Unpin from Profile
-                                </button>
-                              ) : (
-                                <button 
-                                  onClick={() => { handlePinPost(post.id); setOpenMenuId(null); }}
-                                  className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                                >
-                                  <Pin className="w-4 h-4 text-gray-400" /> Pin to Profile
-                                </button>
-                              )}
-
-                              <button 
-                                onClick={() => handleCopyPost(post)}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                              >
-                                {copiedPostId === post.id ? (
-                                  <>
-                                    <Check className="w-4 h-4 text-emerald-500" />
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-4 h-4 text-gray-400" />
-                                    <span>Copy Text</span>
-                                  </>
-                                )}
-                              </button>
-
-                              <button 
-                                onClick={() => handleCopyPostLink(post)}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                              >
-                                {copiedPostId === `link-${post.id}` ? (
-                                  <>
-                                    <Check className="w-4 h-4 text-emerald-500" />
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Link Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Link2 className="w-4 h-4 text-gray-400" />
-                                    <span>Copy Link</span>
-                                  </>
-                                )}
-                              </button>
-
-                              <div className="w-full h-px bg-gray-100 dark:bg-[#2D2B3B] my-1"></div>
-                              <button 
-                                onClick={() => { setPostToDelete(post.id); setOpenMenuId(null); }}
-                                className="w-full px-4 py-2 text-[13px] font-bold text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 flex items-center gap-2.5 transition-colors cursor-pointer rounded-b-lg focus:outline-none"
-                              >
-                                <Trash2 className="w-4 h-4" /> Delete Post
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button 
-                                onClick={() => handleCopyPost(post)}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer rounded-t-lg focus:outline-none"
-                              >
-                                {copiedPostId === post.id ? (
-                                  <>
-                                    <Check className="w-4 h-4 text-emerald-500" />
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-4 h-4 text-gray-400" />
-                                    <span>Copy Text</span>
-                                  </>
-                                )}
-                              </button>
-
-                              <button 
-                                onClick={() => handleCopyPostLink(post)}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                              >
-                                {copiedPostId === `link-${post.id}` ? (
-                                  <>
-                                    <Check className="w-4 h-4 text-emerald-500" />
-                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Link Copied!</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Link2 className="w-4 h-4 text-gray-400" />
-                                    <span>Copy Link</span>
-                                  </>
-                                )}
-                              </button>
-
-                              <div className="w-full h-px bg-gray-100 dark:bg-[#2D2B3B] my-1"></div>
-
-                              <button 
-                                onClick={() => { setReportPostId(post.id); setOpenMenuId(null); }}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                              >
-                                <Flag className="w-4 h-4" /> Report Post
-                              </button>
-                              <button 
-                                onClick={() => { handleMuteUser(post.user_id); setOpenMenuId(null); }}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2D2B3B] flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none"
-                              >
-                                <BellOff className="w-4 h-4 text-gray-400" /> Mute User
-                              </button>
-                              <button 
-                                onClick={() => { setBlockUser({ id: post.user_id, name: post.profiles?.full_name || 'User' }); setOpenMenuId(null); }}
-                                className="w-full px-4 py-2 text-[13px] font-medium text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 flex items-center gap-2.5 transition-colors cursor-pointer rounded-b-lg focus:outline-none"
-                              >
-                                <UserX className="w-4 h-4" /> Block User
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
+                      <PostMenu
+                        open={openMenuId === post.id}
+                        onClose={() => setOpenMenuId(null)}
+                        author={{
+                          name: post.profiles?.full_name || 'User',
+                          handle: getUserHandle(post.profiles).replace(/^@/, ''),
+                          avatar: post.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`,
+                        }}
+                        items={post.user_id === currentUserId ? [
+                          { key: 'edit', label: 'Edit post', icon: <Edit2 className="w-[18px] h-[18px]" />, onSelect: () => { setEditingPostId(post.id); setEditContent(post.content); setOpenMenuId(null) } },
+                          pinnedPostId === post.id
+                            ? { key: 'pin', label: 'Unpin from profile', icon: <Pin className="w-[18px] h-[18px] text-violet-500 fill-violet-500" />, onSelect: () => { handleUnpinPost(post.id); setOpenMenuId(null) } }
+                            : { key: 'pin', label: 'Pin to profile', icon: <Pin className="w-[18px] h-[18px]" />, onSelect: () => { handlePinPost(post.id); setOpenMenuId(null) } },
+                          { key: 'copy', label: 'Copy text', doneLabel: copiedPostId === post.id ? 'Copied' : null, icon: copiedPostId === post.id ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Copy className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPost(post) },
+                          { key: 'link', label: 'Copy link', doneLabel: copiedPostId === `link-${post.id}` ? 'Link copied' : null, icon: copiedPostId === `link-${post.id}` ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Link2 className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPostLink(post) },
+                          { key: 'delete', label: 'Delete post', danger: true, separated: true, icon: <Trash2 className="w-[18px] h-[18px]" />, onSelect: () => { setPostToDelete(post.id); setOpenMenuId(null) } },
+                        ] : [
+                          { key: 'copy', label: 'Copy text', doneLabel: copiedPostId === post.id ? 'Copied' : null, icon: copiedPostId === post.id ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Copy className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPost(post) },
+                          { key: 'link', label: 'Copy link', doneLabel: copiedPostId === `link-${post.id}` ? 'Link copied' : null, icon: copiedPostId === `link-${post.id}` ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Link2 className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPostLink(post) },
+                          { key: 'mute', label: `Mute ${getUserHandle(post.profiles)}`, separated: true, icon: <BellOff className="w-[18px] h-[18px]" />, onSelect: () => { handleMuteUser(post.user_id); setOpenMenuId(null) } },
+                          { key: 'block', label: `Block ${getUserHandle(post.profiles)}`, danger: true, icon: <UserX className="w-[18px] h-[18px]" />, onSelect: () => { setBlockUser({ id: post.user_id, name: post.profiles?.full_name || 'User' }); setOpenMenuId(null) } },
+                          { key: 'report', label: 'Report post', danger: true, icon: <Flag className="w-[18px] h-[18px]" />, onSelect: () => { setReportPostId(post.id); setOpenMenuId(null) } },
+                        ]}
+                      />
                     </div>
                   </div>
                 </div>

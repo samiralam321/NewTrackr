@@ -67,6 +67,39 @@ const mouths = {
          <path d="M53 95 Q60 100 67 95 Q60 92 53 95 Z" fill="#FF7AA8"/>`,
   smirk: `<path d="M52 92 Q62 98 70 89" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"/>`,
   calm: `<path d="M54 92 Q60 95 66 92" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+  o: `<ellipse cx="60" cy="94" rx="4.2" ry="5" fill="${INK}"/>`,
+  cat: `<path d="M51 90 Q55.5 96 60 90 Q64.5 96 69 90" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  tongue: `<path d="M50 89 Q60 100 70 89" stroke="${INK}" stroke-width="3" stroke-linecap="round" fill="none"/>
+           <path d="M56 94 Q60 104 65 94 Z" fill="#FF7AA8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`,
+}
+
+// A five-point star centred on (cx, cy)
+function star(cx, cy, r, fill, stroke = "", sw = 0, cls = "") {
+  const pts = []
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r
+    const a = -Math.PI / 2 + (i * Math.PI) / 5
+    pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`)
+  }
+  return `<polygon ${cls ? `class="${cls}"` : ""} points="${pts.join(" ")}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"` : ""}/>`
+}
+
+const eyesStar = `<g class="eyes">${star(44, 75, 10, "#FACC15", INK, 2.2)}${star(76, 75, 10, "#FACC15", INK, 2.2)}</g>`
+
+const eyesSleepy = `
+  <g stroke="${INK}" stroke-width="3.4" stroke-linecap="round" fill="none">
+    <path d="M37 75 Q44 81 51 75"/>
+    <path d="M69 75 Q76 81 83 75"/>
+  </g>`
+
+// A small five-petal flower
+function flower(cx, cy, petal, centre = "#FDE047") {
+  let out = ""
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5
+    out += `<circle cx="${(cx + 4 * Math.cos(a)).toFixed(1)}" cy="${(cy + 4 * Math.sin(a)).toFixed(1)}" r="3.6" fill="${petal}" stroke="#9D174D" stroke-width="0.8"/>`
+  }
+  return out + `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${centre}"/>`
 }
 
 const blush = `
@@ -119,6 +152,74 @@ const accessories = {
     <g class="spark">
       <path d="M100 22 L103 30 L111 33 L103 36 L100 44 L97 36 L89 33 L97 30 Z" fill="#FDE047" stroke="#A16207" stroke-width="1.6" stroke-linejoin="round"/>
     </g>`,
+  headband: `
+    <path d="M18 60 Q60 46 102 60 L101 69 Q60 55 19 69 Z" fill="#EF4444" stroke="#7F1D1D" stroke-width="2" stroke-linejoin="round"/>
+    <g class="tassel"><path d="M100 62 L117 54 L113 64 Z M100 65 L118 70 L109 73 Z" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.6" stroke-linejoin="round"/></g>`,
+  party: `
+    <g class="crown">
+      <path d="M60 2 L81 42 Q60 49 39 42 Z" fill="#22D3EE" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M50 22 L70 22 M45 32 L75 32" stroke="#F472B6" stroke-width="4"/>
+      <circle cx="60" cy="4" r="5" fill="#FACC15" stroke="#1B1433" stroke-width="2"/>
+    </g>
+    <g class="spark">${star(100, 30, 6, "#FDE047", "#A16207", 1.2)}${star(18, 40, 4, "#F472B6")}</g>`,
+  wizard: `
+    <g class="crown">
+      <path d="M20 46 Q60 32 100 46 Q60 56 20 46 Z" fill="#4C1D95" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M36 44 Q50 22 63 4 Q69 -2 72 6 Q71 26 86 44 Z" fill="#6D28D9" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+      ${star(58, 28, 5, "#FDE047")}${star(72, 16, 3.2, "#FDE047")}
+    </g>`,
+  flowers: `
+    <g class="crown">
+      <path d="M24 46 Q60 26 96 46" stroke="#4CB944" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${flower(28, 44, "#F9A8D4")}${flower(44, 36, "#FBCFE8")}${flower(60, 33, "#F472B6")}${flower(76, 36, "#FBCFE8")}${flower(92, 44, "#F9A8D4")}
+    </g>`,
+  astro: {
+    front: `
+    <circle cx="60" cy="70" r="57" fill="rgba(186,230,253,0.16)" stroke="#E0F2FE" stroke-width="3.2"/>
+    <path d="M18 54 Q28 24 58 16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.75"/>
+    <rect x="22" y="114" width="76" height="11" rx="5.5" fill="#CBD5E1" stroke="#1B1433" stroke-width="2"/>
+    <path d="M60 13 L60 3" stroke="#CBD5E1" stroke-width="3"/>
+    <circle class="spark" cx="60" cy="2" r="4" fill="#F43F5E"/>`,
+  },
+  tophat: `
+    <g transform="rotate(-9 60 40)">
+      <rect x="40" y="4" width="40" height="32" rx="3" fill="#111827" stroke="#000" stroke-width="2"/>
+      <rect x="40" y="26" width="40" height="7" fill="#DC2626"/>
+      <ellipse cx="60" cy="38" rx="31" ry="5.5" fill="#111827" stroke="#000" stroke-width="1.6"/>
+    </g>
+    <circle cx="76" cy="75" r="12.5" fill="rgba(255,255,255,0.16)" stroke="#B45309" stroke-width="2.8"/>
+    <path d="M87 81 Q94 96 89 112" stroke="#B45309" stroke-width="1.6" fill="none"/>`,
+  cat: (c) => ({
+    back: `
+    <path d="M20 54 L24 14 L50 38 Z" fill="${c}" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M100 54 L96 14 L70 38 Z" fill="${c}" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M27 44 L29 24 L42 37 Z M93 44 L91 24 L78 37 Z" fill="#FBCFE8"/>`,
+    front: `
+    <g stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.7">
+      <path d="M24 86 L6 81 M24 91 L6 94 M96 86 L114 81 M96 91 L114 94"/>
+    </g>`,
+  }),
+  scarf: (c) => `
+    <path d="M22 100 Q60 120 98 100 L99 111 Q60 131 21 111 Z" fill="${c}" stroke="#1B1433" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M36 107 L34 117 M50 111 L49 122 M64 112 L64 123 M78 110 L79 120" stroke="#FFF7ED" stroke-width="3" opacity="0.85"/>
+    <path d="M80 110 L86 132 L97 129 L90 107 Z" fill="${c}" stroke="#1B1433" stroke-width="2" stroke-linejoin="round"/>`,
+  gum: `
+    <g class="gum">
+      <circle cx="64" cy="99" r="11" fill="#F9A8D4" stroke="#DB2777" stroke-width="2"/>
+      <path d="M58 94 Q60 91 64 91" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    </g>`,
+  pixel: `
+    <g class="drop">
+      <g fill="#0B0B0F">
+        <rect x="26" y="67" width="68" height="5"/>
+        <rect x="29" y="72" width="26" height="10"/><rect x="65" y="72" width="26" height="10"/>
+        <rect x="33" y="82" width="18" height="4"/><rect x="69" y="82" width="18" height="4"/>
+      </g>
+      <g fill="#fff">
+        <rect x="33" y="73" width="5" height="4"/><rect x="38" y="77" width="5" height="4"/>
+        <rect x="69" y="73" width="5" height="4"/><rect x="74" y="77" width="5" height="4"/>
+      </g>
+    </g>`,
   laptop: `
     <g transform="translate(0 2)">
       <rect x="34" y="96" width="52" height="22" rx="3" fill="#E5E7EB" stroke="#1B1433" stroke-width="2.6"/>
@@ -136,17 +237,29 @@ const AVATARS = [
   { id: "peach",     name: "Peach",     body: ["#FBCFE8", "#EC4899", "#BE185D"], line: "#831843", bg: ["#FDF2F8", "#F9A8D4"], eyes: "happy", mouth: "grin",  acc: "bow" },
   { id: "lemon",     name: "Lemon",     body: ["#FEF08A", "#FACC15", "#CA8A04"], line: "#854D0E", bg: ["#FEFCE8", "#FDE047"], eyes: "open",  mouth: "smile", acc: "cap" },
   { id: "plum",      name: "Plum",      body: ["#DDD6FE", "#8B5CF6", "#4C1D95"], line: "#2E1065", bg: ["#2E1065", "#6D28D9"], eyes: "focus", mouth: "calm",  acc: "headphones", accColor: "#22D3EE", dark: true },
+  { id: "ninja",     name: "Ninja",     body: ["#9CA3AF", "#4B5563", "#1F2937"], line: "#111827", bg: ["#FEF2F2", "#FCA5A5"], eyes: "focus",  mouth: "calm",   acc: "headband" },
+  { id: "party",     name: "Party",     body: ["#FDE68A", "#F59E0B", "#B45309"], line: "#78350F", bg: ["#ECFEFF", "#A5F3FC"], eyes: "star",   mouth: "grin",   acc: "party" },
+  { id: "wizard",    name: "Wizard",    body: ["#C7D2FE", "#6366F1", "#3730A3"], line: "#1E1B4B", bg: ["#1E1B4B", "#4338CA"], eyes: "focus",  mouth: "smirk",  acc: "wizard", dark: true },
+  { id: "blossom",   name: "Blossom",   body: ["#FCE7F3", "#F9A8D4", "#DB2777"], line: "#831843", bg: ["#F0FDF4", "#BBF7D0"], eyes: "happy",  mouth: "smile",  acc: "flowers" },
+  { id: "astro",     name: "Astro",     body: ["#E0E7FF", "#818CF8", "#4338CA"], line: "#1E1B4B", bg: ["#020617", "#1E3A8A"], eyes: "open",   mouth: "o",      acc: "astro", dark: true },
+  { id: "dapper",    name: "Dapper",    body: ["#99F6E4", "#0D9488", "#115E59"], line: "#042F2E", bg: ["#FFFBEB", "#FDE68A"], eyes: "open",   mouth: "smirk",  acc: "tophat" },
+  { id: "kitty",     name: "Kitty",     body: ["#EDE9FE", "#A78BFA", "#6D28D9"], line: "#3B0764", bg: ["#FDF4FF", "#F5D0FE"], eyes: "open",   mouth: "cat",    acc: "cat" },
+  { id: "cozy",      name: "Cozy",      body: ["#FECDD3", "#E11D48", "#9F1239"], line: "#4C0519", bg: ["#FFF7ED", "#FED7AA"], eyes: "sleepy", mouth: "calm",   acc: "scarf", accColor: "#15803D" },
+  { id: "bubblegum", name: "Bubblegum", body: ["#F5D0FE", "#D946EF", "#A21CAF"], line: "#701A75", bg: ["#EFF6FF", "#BFDBFE"], eyes: "wink",   mouth: "o",      acc: "gum" },
+  { id: "pixel",     name: "Pixel",     body: ["#BBF7D0", "#22C55E", "#15803D"], line: "#052E16", bg: ["#0A0A0A", "#14532D"], eyes: "open",   mouth: "tongue", acc: "pixel", dark: true },
   { id: "mint",      name: "Mint",      body: ["#CCFBF1", "#14B8A6", "#0F766E"], line: "#134E4A", bg: ["#F0FDFA", "#5EEAD4"], eyes: "open",  mouth: "smile", acc: "beanie", accColor: "#F97316" },
   { id: "midnight",  name: "Midnight",  body: ["#C7D2FE", "#6366F1", "#3730A3"], line: "#1E1B4B", bg: ["#0B1026", "#312E81"], eyes: "focus", mouth: "calm",  acc: "laptop", dark: true },
   { id: "royal",     name: "Royal",     body: ["#DDD6FE", "#7C3AED", "#5B21B6"], line: "#3B0764", bg: ["#FFFBEB", "#FCD34D"], eyes: "happy", mouth: "grin",  acc: "crown" },
   { id: "sky",       name: "Sky",       body: ["#CFFAFE", "#06B6D4", "#0E7490"], line: "#164E63", bg: ["#ECFEFF", "#67E8F9"], eyes: "wink",  mouth: "smile", acc: "spark" },
 ]
 
-const HIDES_LEAF = new Set(["cap", "beanie", "crown"])
+const HIDES_LEAF = new Set(["cap", "beanie", "crown", "party", "wizard", "astro", "tophat", "cat"])
 
 function svgFor(a, i) {
-  const acc = typeof accessories[a.acc] === "function" ? accessories[a.acc](a.accColor) : accessories[a.acc]
-  const eyes = { open: eyesOpen, happy: eyesHappy, wink: eyesWink, focus: eyesFocus }[a.eyes]
+  const raw = typeof accessories[a.acc] === "function" ? accessories[a.acc](a.accColor || a.body[1]) : accessories[a.acc]
+  // An accessory is front-only (a string), or has parts behind the head (headphones band, cat ears)
+  const parts = typeof raw === "string" ? (a.acc === "headphones" ? { back: raw, front: "" } : { back: "", front: raw }) : { back: raw.back || "", front: raw.front || "" }
+  const eyes = { open: eyesOpen, happy: eyesHappy, wink: eyesWink, focus: eyesFocus, star: eyesStar, sleepy: eyesSleepy }[a.eyes]
   const delay = (i * 0.37) % 3 // so a feed full of avatars never moves in step
   const stars = a.dark
     ? `<g fill="#fff">
@@ -165,11 +278,15 @@ function svgFor(a, i) {
   .eyes{animation:blink 5.2s ${delay * 1.3}s infinite;transform-box:fill-box;transform-origin:50% 50%}
   .spark{animation:twinkle 2.4s ease-in-out ${delay}s infinite;transform-box:fill-box;transform-origin:50% 50%}
   .tassel{animation:sway 2.8s ease-in-out ${delay}s infinite;transform-box:fill-box;transform-origin:0% 0%}
+  .gum{animation:gum 3.4s ease-in-out ${delay}s infinite;transform-box:fill-box;transform-origin:20% 20%}
+  .drop{animation:drop 6s ease-in-out ${delay}s infinite}
   .tw{animation:tw 3s ease-in-out infinite}.d2{animation-delay:1s}.d3{animation-delay:2s}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
   @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(0.1)}}
   @keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(0.7) rotate(20deg);opacity:0.7}}
+  @keyframes gum{0%,100%{transform:scale(0.55)}55%{transform:scale(1.12)}62%{transform:scale(1.05)}}
+  @keyframes drop{0%,8%{transform:translateY(-34px);opacity:0}18%,88%{transform:translateY(0);opacity:1}96%,100%{transform:translateY(-34px);opacity:0}}
   @keyframes tw{0%,100%{opacity:0.25}50%{opacity:1}}
   @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
@@ -189,14 +306,14 @@ ${stars}
 <ellipse cx="128" cy="242" rx="58" ry="7" fill="#000" opacity="${a.dark ? 0.35 : 0.12}"/>
 <g class="bob"><g transform="${PLACE}">
   ${HIDES_LEAF.has(a.acc) ? "" : leaf}
-  ${a.acc === "headphones" ? acc : ""}
+  ${parts.back}
   <ellipse cx="60" cy="74" rx="44" ry="40" fill="url(#body)" stroke="${a.line}" stroke-width="3.2"/>
   <ellipse cx="40" cy="52" rx="12" ry="7" fill="#fff" opacity="0.35" transform="rotate(-25 40 52)"/>
   <circle cx="84" cy="56" r="2.6" fill="#fff" opacity="0.4"/>
   ${blush}
   ${eyes}
   ${mouths[a.mouth]}
-  ${a.acc === "headphones" ? "" : acc}
+  ${parts.front}
 </g></g>
 </svg>
 `

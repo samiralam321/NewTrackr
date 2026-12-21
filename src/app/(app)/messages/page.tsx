@@ -966,16 +966,16 @@ function MessagesContent() {
           Hidden on mobile when chat is open
           ────────────────────────────────────────────────────────────────── */}
       <aside 
-        className={`w-full md:w-[320px] lg:w-[350px] flex-col border-r border-gray-100 dark:border-[#22212E] bg-white dark:bg-[#0B0A10] shrink-0 transition-all ${
+        className={`w-full md:w-[360px] lg:w-[400px] flex-col border-r border-gray-100 dark:border-[#22212E] bg-white dark:bg-[#0B0A10] shrink-0 transition-all ${
           selectedUser ? 'hidden md:flex' : 'flex'
         }`}
       >
         {/* Header & New Chat Action */}
-        <div className="p-3.5 border-b border-gray-100 dark:border-[#22212E] space-y-3 shrink-0">
+        <div className="px-4 pt-3 pb-3 border-b border-gray-100 dark:border-[#22212E] space-y-3 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <PhoneMenuButton />
-              <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Messages</h1>
+              <h1 className="text-[22px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Messages</h1>
             </div>
 
             {/* New Chat Button */}
@@ -991,18 +991,19 @@ function MessagesContent() {
 
           {/* Unified Search Input (Search conversations & all students) */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#536471]" />
             <input 
               type="text" 
-              placeholder="Search chats or find any student..."
+              placeholder="Search chats or students"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-8.5 pr-8 py-1.5 bg-gray-50 dark:bg-[#15141D] border border-gray-200/60 dark:border-[#2D2B3B] rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-violet-500 placeholder:text-gray-400 transition-all text-gray-900 dark:text-white"
+              className="w-full h-11 pl-11 pr-10 bg-[#eff3f4] dark:bg-[#202327] border border-transparent rounded-full text-[15px] focus:outline-none focus:bg-white dark:focus:bg-black focus:border-violet-500 focus:ring-1 focus:ring-violet-500 placeholder:text-[#536471] transition-all text-[#0f1419] dark:text-white"
             />
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery("")} 
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-violet-600 text-white grid place-items-center"
+                aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1050,7 +1051,7 @@ function MessagesContent() {
                   <button
                     key={user.id}
                     onClick={() => selectUserAndUrl(user)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 text-left transition-all duration-150 ease-out active:scale-[0.99] cursor-pointer relative ${
+                    className={`w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-all duration-150 ease-out active:scale-[0.99] cursor-pointer relative ${
                       isSelected 
                         ? 'bg-violet-50/80 dark:bg-violet-950/30 border-l-[3px] border-violet-600 shadow-2xs' 
                         : 'hover:bg-gray-50/80 dark:hover:bg-[#14131D]'
@@ -1061,17 +1062,17 @@ function MessagesContent() {
                       <img 
                         src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff`} 
                         alt="" 
-                        className="w-10 h-10 rounded-full object-cover border border-gray-100 dark:border-gray-800"
+                        className="w-12 h-12 rounded-full object-cover border border-gray-100 dark:border-gray-800"
                       />
                       {isOnline && (
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-[#0B0A10] rounded-full" />
+                        <span className="absolute bottom-0.5 right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-[#0B0A10] rounded-full" />
                       )}
                     </div>
 
                     {/* Name, Preview, and Metadata */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <h3 className={`text-[14.5px] font-semibold truncate ${
+                        <h3 className={`text-[15.5px] font-bold truncate ${
                           isSelected 
                             ? 'text-violet-950 dark:text-violet-200 font-bold' 
                             : 'text-gray-900 dark:text-white'
@@ -1079,14 +1080,14 @@ function MessagesContent() {
                           {user.full_name}
                         </h3>
                         {timeText && (
-                          <span className="text-[12px] text-[#536471] dark:text-[#71767b] font-normal shrink-0">
+                          <span className="text-[13px] text-[#536471] dark:text-[#71767b] font-normal shrink-0">
                             {timeText}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center justify-between gap-1">
-                        <p className={`text-[13px] truncate pr-1 ${
+                        <p className={`text-[14.5px] truncate pr-1 ${
                           unread > 0 
                             ? 'text-gray-900 dark:text-white font-bold' 
                             : 'text-gray-500 dark:text-gray-400'
@@ -1094,7 +1095,7 @@ function MessagesContent() {
                           {previewText}
                         </p>
                         {unread > 0 && (
-                          <span className="min-w-[18px] h-[18px] px-1 bg-violet-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold shrink-0">
+                          <span className="min-w-[20px] h-5 px-1.5 bg-violet-600 text-white rounded-full flex items-center justify-center text-[11px] font-bold shrink-0">
                             {unread}
                           </span>
                         )}
@@ -1109,30 +1110,29 @@ function MessagesContent() {
           {/* Directory Search Matches: Click to message any student */}
           {directoryMatches.length > 0 && (
             <div>
-              <div className="px-3.5 py-1.5 bg-gray-50/60 dark:bg-[#12111A] text-[10px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Students on Trackr</span>
-                <span className="text-[9px] font-normal text-gray-400">Click to message</span>
+              <div className="px-4 pt-4 pb-2 text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">
+                Students on Trackr
               </div>
               {directoryMatches.map((profile) => (
                 <button
                   key={profile.id}
                   onClick={() => startConversationWith(profile)}
-                  className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-violet-50/50 dark:hover:bg-violet-950/20 transition-colors"
+                  className="w-full flex items-center gap-3.5 px-4 py-3 text-left hover:bg-[#f7f9f9] dark:hover:bg-[#16181c] transition-colors"
                 >
                   <img 
                     src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`} 
                     alt="" 
-                    className="w-9 h-9 rounded-full object-cover border border-gray-100 dark:border-gray-800 shrink-0"
+                    className="w-11 h-11 rounded-full object-cover border border-gray-100 dark:border-gray-800 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-xs font-semibold text-gray-900 dark:text-white truncate">
+                    <h4 className="text-[15px] font-bold text-gray-900 dark:text-white truncate">
                       {profile.full_name}
                     </h4>
-                    <p className="text-[10.5px] text-gray-400 truncate">
+                    <p className="text-[13.5px] text-[#536471] truncate">
                       {profile.college || "Trackr Student"}
                     </p>
                   </div>
-                  <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/50 px-2 py-0.5 rounded-full shrink-0">
+                  <span className="h-8 px-3.5 inline-flex items-center rounded-full bg-[#0f1419] dark:bg-white text-white dark:text-black text-[13.5px] font-bold shrink-0">
                     Message
                   </span>
                 </button>
@@ -1142,45 +1142,56 @@ function MessagesContent() {
 
           {/* Empty Conversation State: Suggest popular students to message */}
           {!isLoadingConvos && filteredUsers.length === 0 && directoryMatches.length === 0 && (
-            <div className="p-6 text-center space-y-4">
-              <div className="w-12 h-12 bg-violet-50 dark:bg-violet-950/40 rounded-full flex items-center justify-center mx-auto text-violet-600 dark:text-violet-400">
-                <MessageCircle className="w-6 h-6" />
+            <div className="px-6 pt-10 pb-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              {/* Floating chat bubbles */}
+              <div className="relative w-[184px] h-[128px]" aria-hidden="true">
+                <div className="absolute left-0 top-4 w-[120px] h-[64px] rounded-[22px] rounded-bl-md bg-violet-600 shadow-[0_14px_30px_-12px_rgba(124,58,237,0.6)] msg-float-a flex items-center gap-1.5 px-5">
+                  <span className="w-2 h-2 rounded-full bg-white/90 msg-dot" />
+                  <span className="w-2 h-2 rounded-full bg-white/90 msg-dot [animation-delay:150ms]" />
+                  <span className="w-2 h-2 rounded-full bg-white/90 msg-dot [animation-delay:300ms]" />
+                </div>
+                <div className="absolute right-0 bottom-0 w-[112px] h-[56px] rounded-[20px] rounded-br-md bg-[#eff3f4] dark:bg-[#202327] msg-float-b flex flex-col justify-center gap-2 px-4">
+                  <span className="h-2 w-16 rounded-full bg-[#cfd9de] dark:bg-[#333639]" />
+                  <span className="h-2 w-10 rounded-full bg-[#cfd9de] dark:bg-[#333639]" />
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-bold text-gray-900 dark:text-white">No chats yet</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">Start collaborating with students learning and building today.</p>
-              </div>
+              <h2 className="mt-6 text-[28px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0f1419] dark:text-[#e7e9ea]">
+                Welcome to your inbox!
+              </h2>
+              <p className="mt-2 text-[15px] leading-[1.45] text-[#536471] dark:text-[#71767b]">
+                Ask for help with a bug, find a hackathon teammate or just say hi. Your chats with other students live here.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsNewChatOpen(true)}
+                className="mt-6 h-12 px-7 rounded-full bg-violet-600 hover:bg-violet-700 active:scale-[0.98] text-white text-[16px] font-bold shadow-[0_10px_24px_-10px_rgba(124,58,237,0.7)] transition-all"
+              >
+                Write a message
+              </button>
 
-              {/* Quick Students Suggestions */}
               {allProfiles.length > 0 && (
-                <div className="pt-2 text-left space-y-2">
-                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-1">
-                    Connect with Students:
-                  </div>
-                  <div className="space-y-1">
-                    {allProfiles.slice(0, 5).map(profile => (
-                      <button
-                        key={profile.id}
-                        onClick={() => startConversationWith(profile)}
-                        className="w-full flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-[#15141D] transition-colors border border-gray-100 dark:border-[#22212E]"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <img 
-                            src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`} 
-                            alt="" 
-                            className="w-7 h-7 rounded-full object-cover shrink-0"
-                          />
-                          <div className="text-left min-w-0">
-                            <div className="text-xs font-semibold text-gray-900 dark:text-white truncate">{profile.full_name}</div>
-                            <div className="text-[10px] text-gray-400 truncate">{profile.college || "Trackr Student"}</div>
-                          </div>
-                        </div>
-                        <span className="text-[10.5px] font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 px-2 py-0.5 rounded-lg shrink-0">
-                          Say Hi 👋
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                <div className="mt-9 -mx-6">
+                  <div className="px-6 pb-2 text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Students to say hi to</div>
+                  {allProfiles.slice(0, 5).map(profile => (
+                    <button
+                      key={profile.id}
+                      onClick={() => startConversationWith(profile)}
+                      className="w-full flex items-center gap-3.5 px-6 py-3 text-left hover:bg-[#f7f9f9] dark:hover:bg-[#16181c] active:bg-[#eff3f4] dark:active:bg-[#202327] transition-colors"
+                    >
+                      <img
+                        src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`}
+                        alt=""
+                        className="w-11 h-11 rounded-full object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{profile.full_name}</div>
+                        <div className="text-[13.5px] text-[#536471] dark:text-[#71767b] truncate">{profile.college || "Trackr student"}</div>
+                      </div>
+                      <span className="h-8 px-3.5 inline-flex items-center rounded-full border border-[#cfd9de] dark:border-[#536471] text-[13.5px] font-bold text-[#0f1419] dark:text-[#e7e9ea] shrink-0">
+                        Say hi 👋
+                      </span>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -1451,7 +1462,7 @@ function MessagesContent() {
                     onKeyDown={handleKeyDown}
                     onFocus={() => setTimeout(scrollToBottom, 150)}
                     placeholder={`Message ${selectedUser.full_name}...`}
-                    className="w-full bg-transparent text-xs sm:text-sm text-gray-900 dark:text-white outline-none placeholder:text-gray-400 resize-none max-h-28 overflow-y-auto leading-normal"
+                    className="w-full bg-transparent text-[15px] text-gray-900 dark:text-white outline-none placeholder:text-gray-400 resize-none max-h-28 overflow-y-auto leading-normal"
                   />
                 </div>
 
@@ -1468,21 +1479,19 @@ function MessagesContent() {
             </div>
           </>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 bg-[#FCFBFE] dark:bg-[#07060A]">
-            <div className="w-14 h-14 bg-white dark:bg-[#12111A] shadow-xs border border-gray-200/60 dark:border-[#22212E] rounded-2xl flex items-center justify-center mb-3">
-              <MessageCircle className="w-7 h-7 text-violet-600 dark:text-violet-400" />
+          <div className="h-full flex flex-col justify-center px-10 bg-white dark:bg-black">
+            <div className="max-w-[400px]">
+              <h3 className="text-[31px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0f1419] dark:text-[#e7e9ea]">Select a message</h3>
+              <p className="mt-2 text-[15px] leading-[1.45] text-[#536471] dark:text-[#71767b]">
+                Pick a chat from your existing conversations, or start a new one with any student on Trackr.
+              </p>
+              <button
+                onClick={() => setIsNewChatOpen(true)}
+                className="mt-7 h-[52px] px-8 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-[17px] font-bold shadow-[0_10px_24px_-10px_rgba(124,58,237,0.7)] transition-all active:scale-[0.98]"
+              >
+                New message
+              </button>
             </div>
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">Your Messages</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mt-1 leading-relaxed">
-              Select a student from the sidebar or click <strong className="text-violet-600 dark:text-violet-400 font-semibold cursor-pointer" onClick={() => setIsNewChatOpen(true)}>New Chat</strong> to collaborate, discuss daily streaks, or ask questions.
-            </p>
-            <button
-              onClick={() => setIsNewChatOpen(true)}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Start New Conversation</span>
-            </button>
           </div>
         )}
       </main>

@@ -14,7 +14,10 @@ import {
   Repeat2,
   ShieldAlert,
   Timer,
+  Volume2,
+  VolumeX,
 } from "lucide-react"
+import { playArenaSound, useArenaMute } from "@/lib/arena-sound"
 import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
 
 type Question = {
@@ -55,6 +58,7 @@ export function QuizScreen({
   topBarNode?: React.ReactNode
 }) {
   const reduce = useReducedMotion()
+  const [isMuted, toggleMute] = useArenaMute()
   const [started, setStarted] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [direction, setDirection] = useState(1)
@@ -120,7 +124,13 @@ export function QuizScreen({
     return () => root.classList.remove("arena-live")
   }, [started])
 
+  // Clock ticks through the last 10 seconds
+  useEffect(() => {
+    if (started && !submitting && timeLeft > 0 && timeLeft <= 10) playArenaSound("tick")
+  }, [started, submitting, timeLeft])
+
   const handleStart = () => {
+    playArenaSound("start")
     setStarted(true)
     fetch("/api/challenges/start", {
       method: "POST",
@@ -133,12 +143,14 @@ export function QuizScreen({
     setConfirmOpen(false)
     setCurrentIndex(prev => {
       const next = Math.max(0, Math.min(total - 1, index))
+      if (next !== prev) playArenaSound("move")
       setDirection(next >= prev ? 1 : -1)
       return next
     })
   }, [total])
 
   const select = useCallback((qId: string, option: string) => {
+    playArenaSound("select")
     setSelectedAnswers(prev => ({ ...prev, [qId]: option }))
     setPulse(p => p + 1)
     setRecentlyPicked(true)
@@ -152,6 +164,7 @@ export function QuizScreen({
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return
+    playArenaSound("submit")
     setSubmitting(true)
     setSubmitError(null)
     const timeTaken = Math.min(TOTAL_SECONDS, Math.max(0, TOTAL_SECONDS - timeLeft))
@@ -165,7 +178,8 @@ export function QuizScreen({
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error || "We couldn't submit your answers.")
       }
-      // Reload to show the server-graded result
+      // Reload to show the server-graded result (results play their sound once)
+      try { sessionStorage.setItem("trackr_arena_just_submitted", "1") } catch {}
       window.location.reload()
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "We couldn't submit your answers.")
@@ -297,6 +311,15 @@ export function QuizScreen({
                   </span>
                 </motion.button>
                 <p className="text-[13px] text-[#B9AEDB]">The timer starts when you enter.</p>
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  aria-pressed={isMuted}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 text-[12.5px] font-semibold text-[#E6DEFF] hover:bg-white/[0.1] active:scale-95 transition cursor-pointer"
+                >
+                  {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  {isMuted ? "Sound off" : "Sound on"}
+                </button>
               </div>
             </div>
 
@@ -308,7 +331,7 @@ export function QuizScreen({
             </div>
           </div>
 
-          <div className="relative mt-10 grid gap-3 border-t border-white/10 pt-6 text-[13.5px] text-[#CFC6EA] sm:grid-cols-3">
+          <div className="relative mt-8 md:mt-10 grid gap-3 border-t border-white/10 pt-6 text-[13.5px] text-[#CFC6EA] sm:grid-cols-3">
             <p className="flex gap-2.5"><Eye className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Stay on this tab. Leaving twice submits your answers.</p>
             <p className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Correct +100, wrong −20, skipped 0.</p>
             <p className="flex gap-2.5"><Timer className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Every second costs 0.5 points.</p>
@@ -339,11 +362,21 @@ export function QuizScreen({
             Question <span className="tabular-nums">{currentIndex + 1}</span>
             <span className="text-[#8F84B5]"> of {total}</span>
           </p>
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-pressed={isMuted}
+            aria-label={isMuted ? "Turn sound on" : "Mute sound"}
+            title={isMuted ? "Sound off" : "Sound on"}
+            className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-[#CFC6EA] hover:bg-white/[0.12] hover:text-white active:scale-90 transition cursor-pointer"
+          >
+            {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
           <div
             role="timer"
             aria-live={timeLeft <= 60 ? "assertive" : "off"}
             aria-label={`${formatClock(timeLeft)} remaining`}
-            className={`ml-auto inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[17px] font-bold tabular-nums transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[17px] font-bold tabular-nums transition-colors ${
               timeTone === "danger"
                 ? "bg-[#F87171]/15 text-[#FCA5A5]"
                 : timeTone === "warn"

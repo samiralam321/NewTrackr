@@ -566,13 +566,13 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
             </Label>
             <div className="flex items-center gap-3">
               {resumeFile || resumeName ? (
-                <div className="flex-1 flex items-center justify-between p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-[#161420] transition-all">
+                <div className="flex-1 min-w-0 flex items-center justify-between gap-2 p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-[#161420] transition-all">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-lg bg-violet-100 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
                       <FileText className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-white truncate block max-w-[280px] sm:max-w-[420px]">
+                      <span className="text-sm font-semibold text-gray-900 dark:text-white truncate block">
                         {resumeFile ? resumeFile.name : resumeName}
                       </span>
                       <span className="text-[11px] text-gray-400">Attached resume</span>
@@ -596,15 +596,20 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                   </Button>
                 </div>
               ) : (
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => resumeInputRef.current?.click()} 
-                  className="w-full h-14 border-dashed border-gray-300 dark:border-white/15 hover:border-violet-500 hover:bg-violet-50/20 dark:hover:bg-violet-950/20 rounded-xl flex items-center justify-center gap-2.5 text-gray-600 dark:text-gray-300 hover:text-violet-600 dark:hover:text-violet-400 font-semibold transition-all duration-200 cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() => resumeInputRef.current?.click()}
+                  className="group w-full min-w-0 flex items-center gap-3.5 p-3.5 rounded-2xl border-2 border-dashed border-violet-200 dark:border-violet-900/50 bg-violet-50/40 dark:bg-violet-950/10 hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/25 active:scale-[0.99] text-left transition-all duration-200 cursor-pointer"
                 >
-                  <UploadCloud className="w-5 h-5 text-violet-500" />
-                  <span>Upload Resume (PDF, DOC, DOCX up to 5MB)</span>
-                </Button>
+                  <span className="w-11 h-11 rounded-xl bg-white dark:bg-[#1A1A24] shadow-sm border border-violet-100 dark:border-violet-900/40 grid place-items-center shrink-0 transition-transform group-hover:-translate-y-0.5">
+                    <UploadCloud className="w-5 h-5 text-violet-600" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold text-gray-900 dark:text-white truncate">Upload resume</span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">PDF, DOC or DOCX · up to 5 MB</span>
+                  </span>
+                  <span className="hidden min-[400px]:inline shrink-0 text-xs font-bold text-violet-600 dark:text-violet-400">Browse</span>
+                </button>
               )}
               <input 
                 type="file" 

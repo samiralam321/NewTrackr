@@ -1,6 +1,6 @@
 // Trackr PWA Service Worker
 // Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v2.6'
+const CACHE_NAME = 'trackr-v2.7'
 const OFFLINE_URL = '/offline'
 
 // Precache essential offline fallback and critical hero assets

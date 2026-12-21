@@ -41,6 +41,56 @@ export const TRACKR_AVATARS = [
     "src": "/avatars/plum.svg"
   },
   {
+    "id": "ninja",
+    "name": "Ninja",
+    "src": "/avatars/ninja.svg"
+  },
+  {
+    "id": "party",
+    "name": "Party",
+    "src": "/avatars/party.svg"
+  },
+  {
+    "id": "wizard",
+    "name": "Wizard",
+    "src": "/avatars/wizard.svg"
+  },
+  {
+    "id": "blossom",
+    "name": "Blossom",
+    "src": "/avatars/blossom.svg"
+  },
+  {
+    "id": "astro",
+    "name": "Astro",
+    "src": "/avatars/astro.svg"
+  },
+  {
+    "id": "dapper",
+    "name": "Dapper",
+    "src": "/avatars/dapper.svg"
+  },
+  {
+    "id": "kitty",
+    "name": "Kitty",
+    "src": "/avatars/kitty.svg"
+  },
+  {
+    "id": "cozy",
+    "name": "Cozy",
+    "src": "/avatars/cozy.svg"
+  },
+  {
+    "id": "bubblegum",
+    "name": "Bubblegum",
+    "src": "/avatars/bubblegum.svg"
+  },
+  {
+    "id": "pixel",
+    "name": "Pixel",
+    "src": "/avatars/pixel.svg"
+  },
+  {
     "id": "mint",
     "name": "Mint",
     "src": "/avatars/mint.svg"

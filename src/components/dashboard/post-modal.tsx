@@ -50,10 +50,11 @@ interface PostModalDialogProps {
   user?: any
   profile?: any
   onClose: () => void
+  initialText?: string
 }
 
-function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
-  const [content, setContent] = useState("")
+function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModalDialogProps) {
+  const [content, setContent] = useState(initialText)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -957,16 +958,29 @@ function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
 export function PostModal({ user, profile }: PostModalProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [modalKey, setModalKey] = useState(0)
+  const [initialText, setInitialText] = useState("")
 
   // Listen for open-post-modal custom event from sidebar Post button
   useEffect(() => {
     const handleOpen = () => {
+      setInitialText("")
+      setModalKey(prev => prev + 1)
+      setIsOpen(true)
+    }
+    // "Post to feed" from elsewhere in the app (e.g. Daily Arena results); phones use the mobile composer
+    const handleCompose = (e: Event) => {
+      if (window.matchMedia("(max-width: 767px)").matches) return
+      setInitialText((e as CustomEvent<{ text?: string }>).detail?.text ?? "")
       setModalKey(prev => prev + 1)
       setIsOpen(true)
     }
 
     window.addEventListener('open-post-modal', handleOpen)
-    return () => window.removeEventListener('open-post-modal', handleOpen)
+    window.addEventListener('trackr:compose', handleCompose)
+    return () => {
+      window.removeEventListener('open-post-modal', handleOpen)
+      window.removeEventListener('trackr:compose', handleCompose)
+    }
   }, [])
 
   if (!isOpen) return null
@@ -976,6 +990,7 @@ export function PostModal({ user, profile }: PostModalProps) {
       key={modalKey}
       user={user}
       profile={profile}
+      initialText={initialText}
       onClose={() => setIsOpen(false)}
     />
   )

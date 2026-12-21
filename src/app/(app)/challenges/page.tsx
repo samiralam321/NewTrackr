@@ -115,7 +115,7 @@ export default async function ChallengesPage() {
   )
 
   return (
-    <div className="flex h-full w-full bg-[#FAF9FF] transition-colors duration-300 relative overflow-x-hidden min-h-screen">
+    <div className="flex h-full w-full bg-[#FAF9FF] transition-colors duration-300 relative overflow-x-hidden">
       {/* Subtle top-right decorative wave background matching reference */}
       <div className="absolute top-0 right-0 w-[420px] md:w-[560px] h-[340px] pointer-events-none select-none overflow-hidden opacity-85 z-0">
         <svg viewBox="0 0 560 340" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
@@ -140,7 +140,7 @@ export default async function ChallengesPage() {
         </svg>
       </div>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 md:px-8 lg:px-10 py-5 md:py-6 max-w-[1360px] mx-auto w-full relative z-10">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-6 md:px-8 lg:px-10 pt-5 pb-8 md:py-6 max-w-[1360px] mx-auto w-full relative z-10">
         
         {/* Dynamic State Rendering */}
         {!dailyChallenge ? (

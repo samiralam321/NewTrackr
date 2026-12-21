@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion"
-import { Check, ChevronDown, Clock3, Share2, Trophy, X, Zap, Minus, Sparkles } from "lucide-react"
+import { Check, ChevronDown, Clock3, Share2, Trophy, X, Zap, Minus, Sparkles, PenLine, Volume2, VolumeX } from "lucide-react"
+import { playArenaSound, useArenaMute } from "@/lib/arena-sound"
 import { Celebration } from "@/components/challenges/celebration"
 import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
 import { StageBackdrop } from "./quiz-screen"
@@ -143,6 +144,27 @@ export function ResultScreen({
     }
   }
 
+  // Right after finishing: a bright arpeggio for a strong run, a gentle chime otherwise
+  const [isMuted, toggleMute] = useArenaMute()
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("trackr_arena_just_submitted") !== "1") return
+      sessionStorage.removeItem("trackr_arena_just_submitted")
+    } catch { return }
+    const t = setTimeout(() => playArenaSound(attempt.accuracy >= 60 ? "win" : "done"), 350)
+    return () => clearTimeout(t)
+  }, [attempt.accuracy])
+
+  // Post the result straight to the feed (opens the composer, pre-filled)
+  const isWin = attempt.accuracy >= 60
+  const feedText = isWin
+    ? `🏆 ${tier.name} run in today's Daily Arena: ${correctCount}/${total} correct in ${formatDuration(attempt.time_taken)}, ${attempt.score} points.${speedDemon ? " ⚡ Speed bonus vibes." : ""} Who's beating this? #DailyArena`
+    : `Took on today's Daily Arena: ${correctCount}/${total} correct, ${attempt.score} points. Back tomorrow to beat it 💪 #DailyArena`
+  const postToFeed = () => {
+    playArenaSound("select")
+    window.dispatchEvent(new CustomEvent("trackr:compose", { detail: { text: feedText } }))
+  }
+
   const bubble =
     tier.mood === "sad"
       ? "Every miss is a topic to revisit."
@@ -265,19 +287,35 @@ export function ResultScreen({
         </div>
 
         <div className="relative mt-9 flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap gap-3">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_48px] gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+            <button
+              type="button"
+              onClick={postToFeed}
+              className="col-span-3 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-bold text-[#1E1640] shadow-[0_12px_30px_-12px_rgba(167,139,250,0.8)] transition-[background-color,transform] hover:bg-[#EDE7FF] active:scale-[0.97] cursor-pointer"
+            >
+              <PenLine className="h-4 w-4" /> {isWin ? "Post your win" : "Post to feed"}
+            </button>
             <Link
               href="/leaderboard"
-              className="inline-flex h-12 items-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-bold text-[#1E1640] transition-colors hover:bg-[#EDE7FF]"
+              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08]"
             >
-              <Trophy className="h-4 w-4" /> See the leaderboard
+              <Trophy className="h-4 w-4 shrink-0 max-[400px]:hidden" /> Leaderboard
             </Link>
             <button
               type="button"
               onClick={onShare}
-              className="inline-flex h-12 items-center gap-2 rounded-2xl border border-white/15 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] cursor-pointer"
+              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] cursor-pointer"
             >
-              <Share2 className="h-4 w-4" /> {shared === "copied" ? "Copied" : "Share result"}
+              <Share2 className="h-4 w-4" /> {shared === "copied" ? "Copied" : "Share"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-pressed={isMuted}
+              aria-label={isMuted ? "Turn sound on" : "Mute sound"}
+              className="grid h-12 w-12 place-items-center rounded-2xl border border-white/15 text-[#CFC6EA] transition-colors hover:bg-white/[0.08] cursor-pointer"
+            >
+              {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
           </div>
           <p className="flex items-center gap-2 text-[14px] text-[#B9AEDB] sm:ml-auto">

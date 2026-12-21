@@ -11,6 +11,7 @@ import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
 import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
+import { getUserHandle } from "@/lib/utils/user"
 
 async function shrinkImage(file: File): Promise<Blob> {
   if (file.type === 'image/gif' || file.size < 400 * 1024) return file
@@ -92,6 +93,75 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setContent(editor.innerHTML)
   }
 
+  // ---- @mentions: suggestions while typing "@name", like X
+  type MentionUser = { id: string; full_name: string | null; username: string | null; avatar_url: string | null; college: string | null }
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  const [mentionResults, setMentionResults] = useState<MentionUser[]>([])
+  const [mentionLoading, setMentionLoading] = useState(false)
+
+  const detectMention = () => {
+    const sel = window.getSelection()
+    const node = sel?.anchorNode
+    const editor = getEditor()
+    if (!sel || !node || node.nodeType !== Node.TEXT_NODE || !editor?.contains(node)) { setMentionQuery(null); return }
+    const before = (node.textContent || '').slice(0, sel.anchorOffset)
+    const m = before.match(/(?:^|[\s\u00a0(])@([a-zA-Z0-9_]{0,20})$/)
+    setMentionQuery(m ? m[1] : null)
+  }
+
+  const onEditorChange = (html: string) => {
+    setContent(html)
+    requestAnimationFrame(detectMention)
+  }
+
+  useEffect(() => {
+    if (mentionQuery === null) return
+    let cancelled = false
+    const t = setTimeout(async () => {
+      setMentionLoading(true)
+      try {
+        let q = supabase.from('profiles').select('id, full_name, username, avatar_url, college').limit(6)
+        const clean = mentionQuery.trim()
+        q = clean ? q.or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%`) : q.order('consistency_score', { ascending: false })
+        const { data } = await q
+        if (!cancelled) setMentionResults(((data || []) as MentionUser[]).filter(u => u.id !== profile?.id && (u.username || u.full_name)))
+      } finally {
+        if (!cancelled) setMentionLoading(false)
+      }
+    }, 120)
+    return () => { cancelled = true; clearTimeout(t) }
+  }, [mentionQuery, supabase, profile?.id])
+
+  const pickMention = (u: MentionUser) => {
+    const handle = (u.username || getUserHandle(u)).replace(/^@/, '')
+    const sel = window.getSelection()
+    const node = sel?.anchorNode
+    if (sel && node && node.nodeType === Node.TEXT_NODE) {
+      const offset = sel.anchorOffset
+      const at = (node.textContent || '').slice(0, offset).lastIndexOf('@')
+      if (at >= 0) {
+        const r = document.createRange()
+        r.setStart(node, at)
+        r.setEnd(node, offset)
+        sel.removeAllRanges()
+        sel.addRange(r)
+      }
+    }
+    document.execCommand('insertText', false, `@${handle}\u00a0`)
+    const editor = getEditor()
+    if (editor) setContent(editor.innerHTML)
+    setMentionQuery(null)
+    setMentionResults([])
+  }
+
+  const startMention = () => {
+    const sel = window.getSelection()
+    const node = sel?.anchorNode
+    const prev = node && node.nodeType === Node.TEXT_NODE ? (node.textContent || '').slice(0, sel!.anchorOffset).slice(-1) : ''
+    insertAtCaret(prev && !/\s|\u00a0/.test(prev) ? ' @' : '@')
+    requestAnimationFrame(detectMention)
+  }
+
   // Plain text, for the character count (the editor value is HTML)
   const plainText = useMemo(() => {
     if (typeof window === 'undefined') return content.replace(/<[^>]*>/g, '')
@@ -132,6 +202,14 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     return () => cancelAnimationFrame(id)
   }, [isOpen])
 
+  const resetForm = () => {
+    setContent("")
+    setImageFile(null)
+    setAttachedSnippet(null)
+    setShowEmojis(false)
+    setError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
   const openComposer = () => {
     resetForm()
     try {
@@ -140,6 +218,20 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     } catch {}
     setIsOpen(true)
   }
+
+  // "Post to feed" from elsewhere in the app (e.g. Daily Arena results) opens this composer pre-filled
+  const openWithRef = useRef<(text: string) => void>(() => {})
+  useEffect(() => {
+    openWithRef.current = (text: string) => { resetForm(); setContent(text); setIsOpen(true) }
+  })
+  useEffect(() => {
+    const onCompose = (e: Event) => {
+      if (!window.matchMedia("(max-width: 767px)").matches) return
+      openWithRef.current((e as CustomEvent<{ text?: string }>).detail?.text ?? "")
+    }
+    window.addEventListener("trackr:compose", onCompose)
+    return () => window.removeEventListener("trackr:compose", onCompose)
+  }, [])
 
   const pickImage = (file: File | null | undefined) => {
     if (!file) return
@@ -157,14 +249,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     }
   }
 
-  const resetForm = () => {
-    setContent("")
-    setImageFile(null)
-    setAttachedSnippet(null)
-    setShowEmojis(false)
-    setError(null)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
+
 
   // Closing keeps the text as a draft; only the attachments are dropped
   const handleClose = () => {
@@ -285,6 +370,22 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
       if (error) throw error
 
+      // Notify everyone tagged with @username
+      if (insertedPost) {
+        const handles = Array.from(new Set(Array.from(plainText.matchAll(/@([a-zA-Z0-9_]+)/g)).map(m => m[1].toLowerCase())))
+        if (handles.length) {
+          try {
+            const { data: tagged } = await supabase.from('profiles').select('id, username').in('username', handles)
+            const rows = (tagged || [])
+              .filter((p: { id: string }) => p.id !== userData.user!.id)
+              .map((p: { id: string }) => ({ user_id: p.id, actor_id: userData.user!.id, type: 'mention', post_id: insertedPost.id, is_read: false }))
+            if (rows.length) await supabase.from('notifications').insert(rows)
+          } catch (e) {
+            console.warn('Mention notifications failed:', e)
+          }
+        }
+      }
+
       // Update streak and handle badge achievements
       try {
         const result = await updateUserStreakAndBadge(supabase, userData.user.id, streakBefore)
@@ -329,11 +430,12 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     }
   }
 
-  // Don't render the FAB on the messages page
-  // Not on Messages (has its own composer) or the Arena (the button would cover the quiz)
-  if (pathname?.startsWith('/messages') || pathname?.startsWith('/challenges')) {
+  // Not on Messages (it has its own composer). On the Arena only the floating button hides (it would cover
+  // the quiz); the composer stays available for "Post to feed" from the results.
+  if (pathname?.startsWith('/messages')) {
     return null;
   }
+  const hideFab = pathname?.startsWith('/challenges')
 
   const LIMIT = 500
   const used = plainText.length
@@ -356,14 +458,14 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   return (
     <>
       {/* Floating compose button, like X */}
-      <button
+      {!hideFab && <button
         onClick={openComposer}
         data-compose-fab=""
         className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-[#7C3AED] text-white rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(124,58,237,0.4)] active:scale-95 transition-transform z-40"
         aria-label="New post"
       >
         <PenLine className="w-6 h-6 stroke-[2.2]" />
-      </button>
+      </button>}
 
       {isOpen && (
         <div
@@ -409,11 +511,11 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
               <RichTextEditor
                 value={content}
-                onChange={setContent}
+                onChange={onEditorChange}
                 onKeyDown={handleKeyDown}
                 onPasteImage={handlePasteImage}
                 placeholder="What did you work on today?"
-                className="w-full text-[19px] leading-[1.4] bg-transparent mobile-rich-editor text-[#0f1419] dark:text-[#e7e9ea] border-none px-0 py-2 focus-visible:ring-0 min-h-[120px]"
+                className={`w-full text-[19px] leading-[1.4] bg-transparent mobile-rich-editor text-[#0f1419] dark:text-[#e7e9ea] border-none px-0 py-2 focus-visible:ring-0 ${imageFile || attachedSnippet ? 'min-h-[44px]' : 'min-h-[120px]'}`}
                 placeholderClassName="text-[19px] text-[#536471] dark:text-[#71767b] px-0 py-2"
               />
 
@@ -459,15 +561,31 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               )}
 
               {previewUrl && (
-                <div className="relative mt-3 self-start max-w-full rounded-2xl overflow-hidden border border-[#cfd9de] dark:border-[#333639]">
-                  <img src={previewUrl} alt="Attachment preview" className="block max-h-[300px] w-auto max-w-full object-contain" />
-                  <button
-                    onClick={() => { setImageFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
-                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-[#0f1419]/75 text-white flex items-center justify-center active:scale-90"
-                    aria-label="Remove image"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <div className="relative mt-2 w-full rounded-2xl overflow-hidden border border-[#cfd9de] dark:border-[#333639] bg-[#f7f9f9] dark:bg-[#16181c] animate-in fade-in zoom-in-95 duration-200">
+                  <img src={previewUrl} alt="Attachment preview" className="block w-full max-h-[340px] object-cover" />
+                  <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2">
+                    <button
+                      type="button"
+                      onPointerDown={keepFocus}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-8 px-3 rounded-full bg-[#0f1419]/70 text-white text-[13px] font-bold active:scale-95"
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setImageFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
+                      className="w-8 h-8 rounded-full bg-[#0f1419]/70 text-white flex items-center justify-center active:scale-90"
+                      aria-label="Remove image"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {imageFile && (
+                    <span className="absolute bottom-2 left-2 rounded-md bg-[#0f1419]/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                      {(imageFile.size / 1024 / 1024).toFixed(1)} MB
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -476,6 +594,38 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               )}
             </div>
           </div>
+
+          {/* @mention suggestions, above the toolbar */}
+          {mentionQuery !== null && (mentionResults.length > 0 || mentionLoading) && (
+            <div className="shrink-0 border-t border-[#eff3f4] dark:border-[#2f3336] max-h-[232px] overflow-y-auto overscroll-contain bg-white dark:bg-black animate-in fade-in slide-in-from-bottom-2 duration-150" role="listbox" aria-label="Mention suggestions">
+              {mentionResults.length === 0 && mentionLoading && (
+                <div className="flex items-center gap-2 px-4 py-3 text-[14px] text-[#536471]"><Loader2 className="w-4 h-4 animate-spin" /> Finding students…</div>
+              )}
+              {mentionResults.map(u => (
+                <button
+                  key={u.id}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onPointerDown={keepFocus}
+                  onClick={() => pickMention(u)}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-left active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+                >
+                  <img
+                    src={u.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || u.username || 'U')}&background=7C3AED&color=fff`}
+                    alt=""
+                    className="w-10 h-10 rounded-full object-cover shrink-0"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{u.full_name || u.username}</span>
+                    <span className="block text-[13px] text-[#536471] dark:text-[#71767b] truncate">
+                      @{(u.username || getUserHandle(u)).replace(/^@/, '')}{u.college ? ` · ${u.college}` : ''}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Emoji tray, above the toolbar */}
           {showEmojis && (
@@ -513,7 +663,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               <button type="button" onPointerDown={keepFocus} onClick={() => setShowEmojis(v => !v)} className={tool(showEmojis)} aria-label="Emoji" aria-expanded={showEmojis}>
                 <Smile className="w-5 h-5" strokeWidth={2} />
               </button>
-              <button type="button" onPointerDown={keepFocus} onClick={() => insertAtCaret('@')} className={tool(false)} aria-label="Mention someone">
+              <button type="button" onPointerDown={keepFocus} onClick={startMention} className={tool(mentionQuery !== null)} aria-label="Mention someone">
                 <AtSign className="w-5 h-5" strokeWidth={2} />
               </button>
               <button type="button" onPointerDown={keepFocus} onClick={toggleBold} className={tool(false)} aria-label="Bold">
