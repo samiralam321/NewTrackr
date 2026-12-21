@@ -167,10 +167,11 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     <div className="w-full pb-16">
       {/* Header */}
       <div className="px-4 pt-4 pb-3">
-        <h2 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Opportunities</h2>
+        {/* The tab above already says where you are; keep the heading for screen readers only */}
+        <h2 className="sr-only">Opportunities</h2>
 
         {/* Search */}
-        <div className="mt-3 flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <label className="relative flex-1">
             <span className="sr-only">Search opportunities</span>
             <Search className="w-[18px] h-[18px] text-[#536471] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
