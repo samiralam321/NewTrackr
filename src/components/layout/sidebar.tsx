@@ -439,6 +439,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         isOpen={isLogoutModalOpen} 
         onClose={() => setIsLogoutModalOpen(false)} 
         onConfirm={confirmLogout} 
+        profile={profileState}
       />
 
       {/* Contact Creator Modal */}

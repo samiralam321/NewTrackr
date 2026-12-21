@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useSyncExternalStore } from "react"
 import { SearchBar } from "@/components/widgets/search-bar"
 import { TrendingWidget } from "@/components/widgets/trending-widget"
 import { UpcomingHackathons } from "@/components/widgets/upcoming-hackathons"
@@ -11,7 +11,23 @@ interface RightSidebarProps {
   currentUserId?: string
 }
 
-export function RightSidebar({ profile, currentUserId }: RightSidebarProps) {
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = (cb: () => void) => {
+  const mq = window.matchMedia(WIDE)
+  mq.addEventListener("change", cb)
+  return () => mq.removeEventListener("change", cb)
+}
+
+/**
+ * The sidebar column is only visible from 1024px. Below that it used to stay mounted but hidden,
+ * so phones still downloaded trending tags, hackathons and suggestions they never showed.
+ */
+export function RightSidebar(props: RightSidebarProps) {
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false)
+  return wide ? <RightSidebarContent {...props} /> : null
+}
+
+function RightSidebarContent({ profile, currentUserId }: RightSidebarProps) {
   const [activeProfile, setActiveProfile] = useState(profile || null)
 
   useEffect(() => {

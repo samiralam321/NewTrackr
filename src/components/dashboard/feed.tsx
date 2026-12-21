@@ -405,17 +405,14 @@ export function Feed({
     }
     setCurrentUserId(currentUid)
 
+    // Own profile (for the composer avatar etc.) loads alongside the posts, never in front of them
     if (currentUid && (!currentUserProfile || !currentUserProfile.avatar_url)) {
-      try {
-        const { data: profData } = await supabase
-          .from('profiles')
-          .select('id, full_name, username, avatar_url, bio, college, consistency_score, streak')
-          .eq('id', currentUid)
-          .single()
-        if (profData) {
-          setCurrentUserProfile(profData)
-        }
-      } catch (e) {}
+      void supabase
+        .from('profiles')
+        .select('id, full_name, username, avatar_url, bio, college, consistency_score, streak')
+        .eq('id', currentUid)
+        .single()
+        .then(({ data: profData }: { data: any }) => { if (profData) setCurrentUserProfile(profData) }, () => {})
     }
 
     let query = supabase
@@ -543,40 +540,42 @@ export function Feed({
       }
     })
 
-    if (missingIds.size > 0) {
-      try {
-        const { data: missingPosts } = await supabase
-          .from('posts')
-          .select(`
-            *,
-            profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
-            likes(user_id),
-            comments(user_id, id),
-            bookmarks(user_id)
-          `)
-          .in('id', Array.from(missingIds))
-
-        if (missingPosts) {
-          missingPosts.forEach((mp: any) => rawPostMap.set(mp.id, mp))
-        }
-      } catch (e) {}
-    }
-
-    // Calculate repost counts and user repost status
+    // Quoted/reposted originals and repost counts are independent: fetch them together.
+    // Repost rows are limited to the posts on screen instead of the whole table.
     const repostCountsMap: Record<string, number> = {}
     const userRepostsSet = new Set<string>()
+    const onScreenIds = [...data.map((p: any) => p.id), ...Array.from(missingIds)]
 
-    try {
-      const { data: dbReposts } = await supabase.from('reposts').select('post_id, user_id')
-      if (dbReposts) {
-        dbReposts.forEach((r: any) => {
-          repostCountsMap[r.post_id] = (repostCountsMap[r.post_id] || 0) + 1
-          if (r.user_id === currentUid) {
-            userRepostsSet.add(r.post_id)
-          }
-        })
-      }
-    } catch (e) {}
+    const [missingResult, repostsResult] = await Promise.all([
+      missingIds.size > 0
+        ? supabase
+            .from('posts')
+            .select(`
+              *,
+              profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+              likes(user_id),
+              comments(user_id, id),
+              bookmarks(user_id)
+            `)
+            .in('id', Array.from(missingIds))
+            .then((r: any) => r, () => ({ data: null }))
+        : Promise.resolve({ data: null }),
+      onScreenIds.length > 0
+        ? supabase.from('reposts').select('post_id, user_id').in('post_id', onScreenIds).then((r: any) => r, () => ({ data: null }))
+        : Promise.resolve({ data: null }),
+    ])
+
+    if (missingResult?.data) {
+      missingResult.data.forEach((mp: any) => rawPostMap.set(mp.id, mp))
+    }
+    if (repostsResult?.data) {
+      repostsResult.data.forEach((r: any) => {
+        repostCountsMap[r.post_id] = (repostCountsMap[r.post_id] || 0) + 1
+        if (r.user_id === currentUid) {
+          userRepostsSet.add(r.post_id)
+        }
+      })
+    }
 
     data.forEach((p: any) => {
       const repostTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('repost:'))

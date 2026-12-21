@@ -51,6 +51,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Keep visited app pages in the client router cache for 30s, so going back to a tab
+    // (Home, Explore, Notifications...) is instant instead of a fresh server render.
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co" },

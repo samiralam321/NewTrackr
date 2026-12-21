@@ -222,7 +222,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
         document.body
       )}
 
-      <LogoutModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} onConfirm={confirmLogout} />
+      <LogoutModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} onConfirm={confirmLogout} profile={profile} />
 
       {/* Contact Creator Modal (Mobile) */}
       {isContactOpen && (
