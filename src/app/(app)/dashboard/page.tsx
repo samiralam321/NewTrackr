@@ -5,6 +5,7 @@ import { Greeting } from "@/components/dashboard/greeting"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { redirect } from "next/navigation"
 import Link from "next/link"
+import Image from "next/image"
 
 export const dynamic = 'force-dynamic'
 
@@ -23,28 +24,21 @@ export default async function DashboardPage() {
     <div className="flex h-full w-full overflow-hidden bg-white dark:bg-[#000000]">
       {/* Central Timeline Column — flush 3-column architecture matching Twitter */}
       <main id="main-feed-container" className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] flex flex-col bg-white dark:bg-[#000000] shrink-0">
-        {/* Mobile Top App Bar (Only visible on mobile screens) */}
-        <div className="flex md:hidden items-center w-full px-3.5 py-2.5 border-b border-[#eff3f4] dark:border-[#2f3336] sticky top-0 z-30 bg-white/90 dark:bg-black/90 backdrop-blur-md gap-3">
-          {/* Hamburger Menu on Left */}
-          <div className="shrink-0 flex items-center">
+        {/* Phone top bar: menu left, logo centred (X layout). Exactly 52px so the tab bar can stick under it. */}
+        <div className="md:hidden sticky top-0 z-30 h-[52px] grid grid-cols-[44px_1fr_44px] items-center px-2 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl">
+          <div className="flex items-center justify-center">
             <MobileMenuDropdown profile={profile} />
           </div>
-
-          {/* Clean Personalized Greeting Aligned with Hamburger Menu (No streak/avatar/subtitle) */}
-          <div className="flex-1 min-w-0 flex items-center">
-            <Greeting 
-              name={displayName} 
-              className="text-[20px] min-[360px]:text-[22px] sm:text-[24px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate leading-tight select-none tracking-tight"
-            />
-          </div>
+          <Link href="/dashboard" aria-label="Trackr home" className="justify-self-center">
+            <Image src="/logo.png" alt="" width={30} height={30} priority />
+          </Link>
+          <span aria-hidden="true" />
         </div>
 
-        {/* Desktop Header: Greeting & Subtitle (Strictly Hidden on Mobile) */}
-        <header className="hidden md:block px-4.5 pt-3.5 pb-2.5 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] shrink-0">
-          <Greeting name={displayName} />
-          <p className="text-[13px] sm:text-[14px] text-[#536471] dark:text-[#71767b] font-normal mt-0.5">
-            Better ideas. Bigger dreams. Keep going! 🚀
-          </p>
+        {/* Desktop header */}
+        <header className="hidden md:flex items-center gap-3 px-4 h-[53px] bg-white/85 dark:bg-black/80 shrink-0">
+          <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Home</h1>
+          <Greeting name={displayName} className="text-[14px] text-[#536471] dark:text-[#71767b] truncate" />
         </header>
 
         {/* Optimized Tabs System, Twitter-style Composer & Timeline Feed */}

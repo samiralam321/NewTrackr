@@ -1,6 +1,8 @@
 'use client'
 
-import { VERIFIED_OPPORTUNITIES } from "@/lib/opportunities/data/verified-opportunities"
+import { useEffect, useState } from "react"
+import type { Opportunity } from "@/lib/opportunities/types"
+import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { OpportunityLogo } from "@/components/opportunities/opportunity-logo"
 
 type UpcomingItem = {
@@ -30,34 +32,49 @@ function shortPrize(prize?: string | null): string | null {
   return `${symbol}${text}${/\+/.test(prize) ? '+' : ''}`
 }
 
-/** Open hackathons and coding contests, soonest deadline first (expired ones hidden) */
-function getUpcomingHackathons(limit = 3): UpcomingItem[] {
-  const today = new Date().toISOString().split('T')[0]
-  return VERIFIED_OPPORTUNITIES
-    .filter(o => (o.category === 'Hackathons' || o.category === 'Coding Competitions') && o.status !== 'Expired')
-    .filter(o => (o.registration_deadline || '').slice(0, 10) >= today)
-    .sort((a, b) => a.registration_deadline.localeCompare(b.registration_deadline))
-    .slice(0, limit)
-    .map(o => {
-      const deadline = new Date(`${o.registration_deadline.slice(0, 10)}T00:00:00Z`)
-      const daysLeft = Math.round((deadline.getTime() - Date.parse(`${today}T00:00:00Z`)) / 86400000)
-      const dateText = deadline.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-      return {
-        id: o.id,
-        name: o.title,
-        organizer: o.organizer,
-        category: o.category,
-        logo: o.organizer_logo,
-        url: o.application_url || o.official_url,
-        prize: shortPrize(o.prize_pool),
-        closingSoon: daysLeft <= 7,
-        deadlineLabel: daysLeft === 0 ? 'Registration closes today' : daysLeft <= 7 ? `Closes in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `Register by ${dateText}`,
-      }
-    })
+function toItem(o: Opportunity): UpcomingItem {
+  const deadline = new Date(o.registration_deadline)
+  const daysLeft = Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 86400000))
+  const dateText = deadline.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  return {
+    id: o.id,
+    name: o.title,
+    organizer: o.organizer,
+    category: o.category,
+    logo: o.organizer_logo,
+    url: o.application_url || o.official_url,
+    prize: shortPrize(o.prize_pool),
+    closingSoon: daysLeft <= 7,
+    deadlineLabel: daysLeft === 0 ? 'Closes today' : daysLeft <= 7 ? `Closes in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `${o.organizer} · by ${dateText}`,
+  }
 }
 
+const CACHE_KEY = 'widget_hackathons_v3'
+
+/** Open hackathons from the live opportunities API, most relevant first */
 export function UpcomingHackathons() {
-  const items = getUpcomingHackathons()
+  const [items, setItems] = useState<UpcomingItem[] | null>(null)
+
+  useEffect(() => {
+    const cached = getCacheEntry<UpcomingItem[]>(CACHE_KEY, 30 * 60 * 1000)
+    if (cached) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate from the browser cache after mount
+      setItems(cached.data)
+      if (!cached.isStale) return
+    }
+    let alive = true
+    fetch('/api/opportunities?category=Hackathons&sort=most-relevant&limit=3')
+      .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d: { opportunities?: Opportunity[] }) => {
+        if (!alive) return
+        const next = (d.opportunities || []).map(toItem)
+        setItems(next)
+        setCacheEntry(CACHE_KEY, next)
+      })
+      .catch(() => alive && setItems(prev => prev ?? []))
+    return () => { alive = false }
+  }, [])
+
   return (
     <div className="bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] rounded-2xl overflow-hidden transition-colors">
       {/* Header */}
@@ -69,12 +86,21 @@ export function UpcomingHackathons() {
 
       {/* List */}
       <div>
-        {items.length === 0 && (
+        {items === null && [0, 1, 2].map(i => (
+          <div key={i} className="px-4 py-3 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg skeleton-shimmer" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />
+              <div className="h-3 w-1/2 rounded skeleton-shimmer" />
+            </div>
+          </div>
+        ))}
+        {items !== null && items.length === 0 && (
           <p className="px-4 py-3 text-[14px] text-[#536471] dark:text-[#71767b]">
             No open hackathons right now. Check the Opportunities tab for internships and more.
           </p>
         )}
-        {items.map((h) => (
+        {items?.map((h) => (
           <a
             key={h.id}
             href={h.url}
@@ -83,7 +109,7 @@ export function UpcomingHackathons() {
             className="px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0 pr-2">
-              <OpportunityLogo src={h.logo} alt={h.organizer} category={h.category} size="sm" />
+              <OpportunityLogo src={h.logo} url={h.url} alt={h.organizer} size="sm" />
               <div className="min-w-0">
                 <p className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate group-hover:underline">
                   {h.name}

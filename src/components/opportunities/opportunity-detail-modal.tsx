@@ -1,10 +1,11 @@
 'use client'
 
-import { Opportunity } from "@/lib/opportunities/types"
+import { useEffect } from "react"
+import { X, ExternalLink, Calendar, MapPin, Award, Bookmark, Users } from "lucide-react"
+import { motion } from "framer-motion"
+import type { Opportunity } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { OpportunityLogo } from "./opportunity-logo"
-import { X, ExternalLink, Calendar, MapPin, Award, CheckCircle2, Bookmark, ShieldCheck, DollarSign, Users } from "lucide-react"
-import { motion, AnimatePresence } from "framer-motion"
 
 interface OpportunityDetailModalProps {
   opportunity: Opportunity | null
@@ -14,189 +15,140 @@ interface OpportunityDetailModalProps {
   onToggleBookmark: (oppId: string) => void
 }
 
-export function OpportunityDetailModal({
-  opportunity,
-  isOpen,
-  onClose,
-  isBookmarked,
-  onToggleBookmark
-}: OpportunityDetailModalProps) {
-  if (!isOpen || !opportunity) return null
+function fullDate(iso: string, withTime: boolean) {
+  const d = new Date(iso)
+  return d.toLocaleString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+  })
+}
 
-  const daysRemaining = computeDaysRemaining(opportunity.registration_deadline)
-  const isClosingSoon = daysRemaining <= 7 && daysRemaining >= 0
+/** Bottom sheet on phones, centred dialog on larger screens. */
+export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmarked, onToggleBookmark }: OpportunityDetailModalProps) {
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [isOpen, onClose])
+
+  if (!isOpen || !opportunity) return null
+  const o = opportunity
+  const days = computeDaysRemaining(o.registration_deadline)
+  const isContest = o.category === 'Coding Competitions'
+  const reward = o.stipend || o.prize_pool
+  const deadlineLabel = isContest ? 'Starts' : 'Apply by'
+  const urgency = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : days <= 7 ? `In ${days} days` : null
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
-        />
+    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="opp-title">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose} className="absolute inset-0 bg-black/50" />
 
-        {/* Modal Window */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ type: "spring", damping: 25, stiffness: 300 }}
-          className="relative bg-white dark:bg-[#0E0C15] border border-gray-200 dark:border-[#2D2B3B] rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden z-10"
-        >
-          {/* Header */}
-          <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-[#1F1D2B] flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <OpportunityLogo
-                src={opportunity.organizer_logo}
-                alt={opportunity.organizer}
-                category={opportunity.category}
-                size="lg"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-100 dark:border-violet-800/40">
-                    {opportunity.category}
-                  </span>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                    isClosingSoon
-                      ? 'bg-red-50 text-red-600 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/50'
-                      : 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
-                  }`}>
-                    {daysRemaining <= 0 ? 'Closes Today' : isClosingSoon ? `Closing in ${daysRemaining}d` : 'Active'}
-                  </span>
-                </div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-tight truncate">
-                  {opportunity.title}
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium">
-                  {opportunity.organizer}
-                </p>
-              </div>
-            </div>
+      <motion.div
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', damping: 30, stiffness: 340 }}
+        className="relative z-10 w-full sm:max-w-[600px] max-h-[92dvh] sm:max-h-[86vh] flex flex-col bg-white dark:bg-black rounded-t-3xl sm:rounded-2xl sm:border sm:border-[#eff3f4] dark:sm:border-[#2f3336] shadow-2xl overflow-hidden"
+      >
+        <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#cfd9de] dark:bg-[#333639]" aria-hidden="true" />
 
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#1F1D2B] transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div className="flex items-start gap-3 px-5 pt-4 pb-4 border-b border-[#eff3f4] dark:border-[#2f3336]">
+          <OpportunityLogo src={o.organizer_logo} url={o.official_url} alt={o.organizer} size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] text-[#536471] dark:text-[#71767b] truncate">
+              <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea]">{o.organizer}</span> · {o.source_name}
+            </p>
+            <h2 id="opp-title" className="mt-0.5 text-[19px] font-extrabold leading-tight text-[#0f1419] dark:text-[#e7e9ea] text-pretty">{o.title}</h2>
           </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid place-items-center w-9 h-9 -mr-1.5 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] shrink-0 cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-          {/* Scrollable Body */}
-          <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 text-sm text-gray-700 dark:text-gray-300">
-            {/* Quick Metrics Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 p-3.5 bg-gray-50/80 dark:bg-[#151320] rounded-2xl border border-gray-100 dark:border-[#242132]">
+        <div className="overflow-y-auto overscroll-contain flex-1 px-5 py-4 space-y-5 text-[15px] leading-relaxed text-[#0f1419] dark:text-[#e7e9ea]">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+            <div className="flex gap-2.5">
+              <Calendar className="w-[18px] h-[18px] mt-0.5 text-[#536471] shrink-0" />
               <div>
-                <p className="text-[11px] font-medium text-gray-400 dark:text-gray-500 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-violet-500" /> Mode & Location
-                </p>
-                <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5 truncate">
-                  {opportunity.mode} • {opportunity.location.split('(')[0]}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-[11px] font-medium text-gray-400 dark:text-gray-500 flex items-center gap-1">
-                  <Calendar className="w-3 h-3 text-amber-500" /> Deadline
-                </p>
-                <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">
-                  {opportunity.registration_deadline}
-                </p>
-              </div>
-
-              {(opportunity.prize_pool || opportunity.stipend) && (
-                <div className="col-span-2">
-                  <p className="text-[11px] font-medium text-gray-400 dark:text-gray-500 flex items-center gap-1">
-                    <Award className="w-3 h-3 text-emerald-500" /> Reward / Compensation
-                  </p>
-                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
-                    {opportunity.prize_pool || opportunity.stipend}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Description */}
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">
-                About Opportunity
-              </h3>
-              <p className="leading-relaxed whitespace-pre-line text-gray-700 dark:text-gray-300">
-                {opportunity.full_description || opportunity.description}
-              </p>
-            </div>
-
-            {/* Eligibility */}
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">
-                Eligibility & Qualifications
-              </h3>
-              <div className="p-3 bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/30 rounded-xl text-xs sm:text-sm text-gray-700 dark:text-gray-300 flex items-start gap-2.5">
-                <Users className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
-                <p>{opportunity.eligibility}</p>
+                <dt className="text-[13px] text-[#536471] dark:text-[#71767b]">{deadlineLabel}</dt>
+                <dd className="font-semibold">
+                  {fullDate(o.registration_deadline, isContest || o.source_name !== 'Unstop')}
+                  {urgency && <span className="ml-1.5 text-[#f4212e]">({urgency})</span>}
+                </dd>
               </div>
             </div>
-
-            {/* Required Skills */}
-            {opportunity.skills && opportunity.skills.length > 0 && (
+            <div className="flex gap-2.5">
+              <MapPin className="w-[18px] h-[18px] mt-0.5 text-[#536471] shrink-0" />
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2">
-                  Key Skills & Domains
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {opportunity.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-[#1E1C2B] text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-[#2D2B3B]"
-                    >
-                      {skill}
-                    </span>
-                  ))}
+                <dt className="text-[13px] text-[#536471] dark:text-[#71767b]">Where</dt>
+                <dd className="font-semibold">{o.location}</dd>
+              </div>
+            </div>
+            {reward && (
+              <div className="flex gap-2.5">
+                <Award className="w-[18px] h-[18px] mt-0.5 text-[#00875a] shrink-0" />
+                <div>
+                  <dt className="text-[13px] text-[#536471] dark:text-[#71767b]">{o.stipend ? 'Stipend' : 'Prizes'}</dt>
+                  <dd className="font-semibold text-[#00875a] dark:text-emerald-400">{reward}</dd>
                 </div>
               </div>
             )}
-
-            {/* Source Attribution & Verification Notice */}
-            <div className="pt-2 border-t border-gray-100 dark:border-[#1F1D2B] flex items-center justify-between text-xs text-gray-400 dark:text-gray-500">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                Verified via {opportunity.source_name}
-              </span>
-              <span>
-                Verified on {new Date(opportunity.last_verified_at).toLocaleDateString()}
-              </span>
+            <div className="flex gap-2.5">
+              <Users className="w-[18px] h-[18px] mt-0.5 text-[#536471] shrink-0" />
+              <div>
+                <dt className="text-[13px] text-[#536471] dark:text-[#71767b]">Who can apply</dt>
+                <dd className="font-semibold">{o.eligibility}</dd>
+              </div>
             </div>
-          </div>
+          </dl>
 
-          {/* Footer Actions */}
-          <div className="p-4 sm:p-5 border-t border-gray-100 dark:border-[#1F1D2B] bg-gray-50/50 dark:bg-[#0B0A10] flex items-center justify-between gap-3">
-            <button
-              onClick={() => onToggleBookmark(opportunity.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
-                isBookmarked
-                  ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800'
-                  : 'bg-white dark:bg-[#1A1825] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#2D2B3B] hover:bg-gray-100 dark:hover:bg-[#252233]'
-              }`}
-            >
-              <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
-              <span>{isBookmarked ? 'Saved' : 'Save for Later'}</span>
-            </button>
+          <section>
+            <h3 className="text-[16px] font-bold mb-1">About</h3>
+            <p className="whitespace-pre-line text-[#0f1419]/85 dark:text-[#e7e9ea]/80">{o.full_description || o.description}</p>
+          </section>
 
-            <a
-              href={opportunity.application_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-md shadow-violet-500/20 transition-all ml-auto"
-            >
-              <span>Apply on Official Portal</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+          {o.skills.length > 0 && (
+            <section>
+              <h3 className="text-[16px] font-bold mb-2">Skills and themes</h3>
+              <ul className="flex flex-wrap gap-1.5">
+                {o.skills.map(s => (
+                  <li key={s} className="px-3 py-1 rounded-full text-[13.5px] font-medium bg-[#eff3f4] dark:bg-[#202327] text-[#0f1419] dark:text-[#e7e9ea]">{s}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <p className="text-[13px] text-[#536471] dark:text-[#71767b]">
+            Listed on {o.source_name}. Check details and rules on the official page before applying.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-[#eff3f4] dark:border-[#2f3336]">
+          <button
+            type="button"
+            onClick={() => onToggleBookmark(o.id)}
+            aria-pressed={isBookmarked}
+            className={`inline-flex items-center gap-2 h-11 px-4 rounded-full border text-[15px] font-bold transition-colors cursor-pointer ${
+              isBookmarked ? 'border-[#7C3AED] text-[#7C3AED] bg-violet-50 dark:bg-violet-950/40' : 'border-[#cfd9de] dark:border-[#536471] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            <Bookmark className={`w-[18px] h-[18px] ${isBookmarked ? 'fill-current' : ''}`} /> {isBookmarked ? 'Saved' : 'Save'}
+          </button>
+          <a
+            href={o.application_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-auto flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[15px] font-bold transition-colors"
+          >
+            {isContest ? 'Register' : 'Apply'} on {o.source_name} <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      </motion.div>
+    </div>
   )
 }

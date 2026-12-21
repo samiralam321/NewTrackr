@@ -38,6 +38,8 @@ export interface Opportunity {
   external_id?: string
   is_featured?: boolean
   is_paid?: boolean
+  /** Registrations / interest signal from the source, used for ranking */
+  popularity?: number
   last_verified_at: string
   created_at: string
   updated_at: string

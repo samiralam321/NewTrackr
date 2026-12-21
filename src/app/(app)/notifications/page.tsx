@@ -15,6 +15,7 @@ import {
   CheckCheck,
   Check
 } from "lucide-react"
+import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
@@ -36,7 +37,7 @@ type FilterTab = 'all' | 'likes' | 'mentions'
 const TABS: { id: FilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'likes', label: 'Likes' },
-  { id: 'mentions', label: 'Mentions & Replies' },
+  { id: 'mentions', label: 'Mentions' },
 ]
 
 export default function NotificationsPage() {
@@ -322,68 +323,46 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter(n => !n.is_read).length
 
   return (
-    <div className="h-full w-full flex flex-col items-center px-0 sm:px-4 md:px-8 py-0 sm:py-6 overflow-hidden bg-[#FCFBFF] dark:bg-[#000000] transition-colors duration-300">
-      {/* Premium Frosted Glassmorphism Card Container */}
-      <div className="w-full max-w-2xl h-full flex flex-col rounded-none sm:rounded-3xl border-x-0 sm:border border-white/80 dark:border-white/10 bg-white/70 dark:bg-[#0c0d14]/75 backdrop-blur-2xl shadow-xl shadow-purple-950/5 dark:shadow-black/70 overflow-hidden transition-all duration-300">
-        
-        {/* Pinned Glass Header */}
-        <header className="shrink-0 z-20 px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 border-b border-black/[0.05] dark:border-white/[0.08] bg-white/50 dark:bg-[#0c0d14]/50 backdrop-blur-xl">
-          <div className="flex items-center justify-between gap-3 min-h-[36px]">
-            <div className="flex items-center gap-3">
-              <Link 
-                href="/dashboard" 
-                prefetch={true} 
-                className="md:hidden p-2 -ml-2 text-gray-900 dark:text-white rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.1] transition-colors"
-                title="Back to feed"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </Link>
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-                Notifications
-              </h1>
-            </div>
-
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/20 backdrop-blur-xs transition-colors cursor-pointer select-none"
-                title="Mark all as read"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                <span>Mark all as read</span>
-              </button>
-            )}
-          </div>
-
-          {/* Frosted Translucent Filter Tabs Capsule */}
-          <div className="inline-flex items-center gap-1 bg-black/[0.04] dark:bg-white/[0.06] p-1 rounded-full border border-black/[0.04] dark:border-white/[0.08] backdrop-blur-xs mt-3">
+    <TimelineLayout>
+        <ColumnHeader
+          title="Notifications"
+          right={unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              aria-label="Mark all as read"
+              title="Mark all as read"
+              className="grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+            >
+              <CheckCheck className="w-5 h-5" />
+            </button>
+          ) : undefined}
+        >
+          <div role="tablist" className="flex">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer select-none focus:outline-hidden ${
-                    isActive
-                      ? 'text-white dark:text-black'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-                  }`}
+                  className="relative flex-1 h-[53px] px-3 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer select-none"
                 >
+                  <span className={isActive ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{tab.label}</span>
                   {isActive && (
-                    <motion.div
-                      layoutId="notification-tab-pill"
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                      className="absolute inset-0 bg-gray-900 dark:bg-white rounded-full -z-10 shadow-xs"
+                    <motion.span
+                      layoutId="notification-tab-underline"
+                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                      className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-[#7C3AED]"
                     />
                   )}
-                  <span className="relative z-10">{tab.label}</span>
                 </button>
               )
             })}
           </div>
-        </header>
+        </ColumnHeader>
 
         {/* Floating Toast when all marked as read */}
         {markedAllToast && (
@@ -393,8 +372,7 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* Scrollable Notifications Body — Fully Contained Inside Glass Card */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] overscroll-contain">
+        <div>
           {loading && !notifications.length ? (
             <div className="p-4 sm:p-5 space-y-3">
               {[1, 2, 3, 4, 5].map(i => (
@@ -433,7 +411,7 @@ export default function NotificationsPage() {
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-black/[0.04] dark:divide-white/[0.06] pb-8 sm:pb-12">
+            <div className="divide-y divide-[#eff3f4] dark:divide-[#2f3336] border-b border-[#eff3f4] dark:border-[#2f3336]">
               {filteredNotifications.map((notification) => {
                 const hasPost = Boolean(notification.post_id)
                 const postContent = notification.post?.content
@@ -443,7 +421,7 @@ export default function NotificationsPage() {
                   <article
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`p-4 sm:p-5 flex gap-3.5 transition-colors duration-150 select-text text-left cursor-default hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
+                    className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left cursor-default hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
                       !notification.is_read ? 'bg-violet-500/[0.06] dark:bg-violet-500/[0.1]' : ''
                     }`}
                   >
@@ -521,7 +499,6 @@ export default function NotificationsPage() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </TimelineLayout>
   )
 }

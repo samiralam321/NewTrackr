@@ -226,7 +226,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
             {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-[132px] rounded-2xl bg-gray-100 dark:bg-[#16181c] animate-pulse" />)}
           </div>
         ) : peopleToShow.length === 0 ? (
-          <p className="text-[14px] text-[#536471] dark:text-[#71767b] pb-4">No students match “{debounced}”.</p>
+          <p className="text-[14px] text-[#536471] dark:text-[#71767b] pb-4">{debounced ? <>No students match “{debounced}”.</> : "No students to show yet."}</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-3">
             {peopleToShow.map(p => {

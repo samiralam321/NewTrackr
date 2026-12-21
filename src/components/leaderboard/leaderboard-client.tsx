@@ -1,171 +1,157 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { createClient } from "@/lib/supabase/client"
-import { Trophy, Star, Loader2 } from "lucide-react"
+import { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 
-export function LeaderboardClient({ dates, defaultDate }: { dates: string[], defaultDate: string }) {
+type Row = {
+  score: number
+  accuracy: number
+  time_taken: number
+  profiles: { id: string; full_name: string | null; avatar_url: string | null; challenge_rank?: string | null; consistency_score?: number | null } | null
+}
+
+const TTL = 180_000
+
+function medal(accuracy: number): { name: string; cls: string } {
+  if (accuracy >= 100) return { name: "Diamond", cls: "text-cyan-700 dark:text-cyan-300" }
+  if (accuracy >= 80) return { name: "Gold", cls: "text-amber-700 dark:text-amber-300" }
+  if (accuracy >= 60) return { name: "Silver", cls: "text-slate-600 dark:text-slate-300" }
+  if (accuracy >= 40) return { name: "Bronze", cls: "text-orange-700 dark:text-orange-300" }
+  return { name: "No medal", cls: "text-[#536471] dark:text-[#71767b]" }
+}
+
+const RANK_RING = ["ring-amber-400", "ring-slate-300", "ring-orange-400"]
+
+function dateLabel(d: string) {
+  const today = new Date().toISOString().slice(0, 10)
+  if (d === today) return "Today"
+  if (d === new Date(Date.now() - 86400000).toISOString().slice(0, 10)) return "Yesterday"
+  // Arena days are UTC calendar days
+  return new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+}
+
+export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; defaultDate: string }) {
+  const supabase = useMemo(() => createClient(), [])
   const [activeDate, setActiveDate] = useState(defaultDate)
-  
-  // Instant synchronous state initialization from client-cache
-  const initialCache = getCacheEntry<any[]>(`leaderboard_${defaultDate}`, 180_000)
-  const [attempts, setAttempts] = useState<any[]>(() => initialCache?.data || [])
-  const [isLoading, setIsLoading] = useState(!initialCache)
-  const [isMounted, setIsMounted] = useState(false)
-  const supabase = createClient()
+  const [rows, setRows] = useState<Record<string, Row[]>>({})
 
-  const fetchAttempts = async (date: string, showLoading = true) => {
-    const curCacheKey = `leaderboard_${date}`
-    const existing = getCacheEntry<any[]>(curCacheKey, 180_000)
-    
-    if (showLoading && !existing) {
-      setIsLoading(true)
-    }
-
+  const load = useCallback(async (date: string) => {
     const { data } = await supabase
-      .from('attempts')
-      .select(`
-        score,
-        accuracy,
-        time_taken,
-        profiles ( id, full_name, avatar_url, challenge_rank, consistency_score )
-      `)
-      .eq('challenge_date', date)
-      .order('score', { ascending: false })
-      .order('time_taken', { ascending: true })
+      .from("attempts")
+      .select("score, accuracy, time_taken, profiles ( id, full_name, avatar_url, challenge_rank, consistency_score )")
+      .eq("challenge_date", date)
+      .order("score", { ascending: false })
+      .order("time_taken", { ascending: true })
       .limit(50)
-      
     if (data) {
-      setAttempts(data)
-      setCacheEntry(curCacheKey, data)
+      setRows(prev => ({ ...prev, [date]: data as unknown as Row[] }))
+      setCacheEntry(`leaderboard_${date}`, data)
     }
-    setIsLoading(false)
-  }
+  }, [supabase])
 
   useEffect(() => {
-    setIsMounted(true)
-    const existing = getCacheEntry<any[]>(`leaderboard_${activeDate}`, 180_000)
-    if (existing) {
-      setAttempts(existing.data)
-      setIsLoading(false)
-      // Background revalidation
-      fetchAttempts(activeDate, false)
-    } else {
-      fetchAttempts(activeDate, true)
+    const cached = getCacheEntry<Row[]>(`leaderboard_${activeDate}`, TTL)
+    if (cached) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached standings instantly
+      setRows(prev => ({ ...prev, [activeDate]: cached.data }))
     }
+    if (!cached || cached.isStale) load(activeDate)
 
-    const channel = supabase.channel(`realtime_leaderboard_${activeDate}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attempts' }, (payload) => {
-        if (payload.new && (payload.new as any).challenge_date === activeDate) {
-           // Refetch to maintain perfectly correct ordering of top 50
-           fetchAttempts(activeDate, false)
-        }
-      })
+    const channel = supabase
+      .channel(`leaderboard_${activeDate}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "attempts", filter: `challenge_date=eq.${activeDate}` }, () => load(activeDate))
       .subscribe()
-
     return () => {
       supabase.removeChannel(channel)
     }
+  }, [activeDate, load, supabase])
+
+  const list = rows[activeDate]
+  const tabsRef = useRef<HTMLDivElement>(null)
+
+  // Keep the selected day visible when the strip scrolls on narrow screens
+  useEffect(() => {
+    const el = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    el?.scrollIntoView({ block: "nearest", inline: "center" })
   }, [activeDate])
 
-  const formatDateLabel = (dateStr: string) => {
-    const today = new Date().toISOString().split('T')[0]
-    if (dateStr === today) return "Today"
-    
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
-    if (dateStr === yesterday) return "Yesterday"
-
-    // Arena dates are UTC calendar days; format them in UTC so they never shift a day
-    return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-  }
-
-  if (!isMounted) return null;
-
   return (
-    <div className="w-full flex flex-col gap-6">
-      {/* Date Tabs */}
-      <div className="flex items-center justify-center lg:justify-start w-full max-w-full">
-        <div className="h-14 bg-gray-50/80 dark:bg-[#1A1A24]/80 p-1.5 rounded-2xl flex items-center shadow-inner gap-2 sm:gap-3 overflow-x-auto border border-gray-100 dark:border-[#2D2B3B] [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          {dates.map(date => (
-            <button 
-              key={date}
-              onClick={() => {
-                setActiveDate(date)
-                const cached = getCacheEntry<any[]>(`leaderboard_${date}`, 180_000)
-                if (cached) {
-                  setAttempts(cached.data)
-                  setIsLoading(false)
-                }
-              }}
-              className={`flex items-center justify-center gap-2 px-5 sm:px-8 py-2.5 h-full text-sm font-bold rounded-xl transition-all whitespace-nowrap ${activeDate === date ? 'bg-white dark:bg-[#2D2B3B] text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'}`}
+    <>
+      {/* Date tabs sit under the sticky header, X style */}
+      <div ref={tabsRef} role="tablist" aria-label="Arena day" className="sticky top-[53px] z-20 flex overflow-x-auto no-scrollbar bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336]">
+        {dates.map(d => {
+          const on = d === activeDate
+          return (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setActiveDate(d)}
+              className="relative flex-1 min-w-fit h-12 px-4 text-[15px] whitespace-nowrap hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
             >
-              {formatDateLabel(date)}
+              <span className={on ? "font-bold text-[#0f1419] dark:text-[#e7e9ea]" : "font-medium text-[#536471] dark:text-[#71767b]"}>{dateLabel(d)}</span>
+              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-12 rounded-full bg-[#7C3AED]" />}
             </button>
-          ))}
-        </div>
+          )
+        })}
       </div>
 
-      <div className="bg-white dark:bg-[#0B0A10] rounded-3xl border border-gray-100 dark:border-[#2D2B3B] shadow-sm overflow-hidden">
-        <div className="p-6 border-b border-gray-100 dark:border-[#2D2B3B] flex items-center justify-between">
-          <h3 className="font-bold text-lg text-gray-900 dark:text-white flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-yellow-500" /> Global Top 50
-          </h3>
-          <span className="text-sm font-semibold text-gray-400 bg-gray-50 dark:bg-[#1A1A24] px-3 py-1 rounded-full">{formatDateLabel(activeDate)}</span>
+      {!list ? (
+        <ul aria-busy="true">
+          {[0, 1, 2, 3].map(i => (
+            <li key={i} className="flex items-center gap-3 px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336]">
+              <div className="w-6 h-4 rounded skeleton-shimmer" />
+              <div className="w-11 h-11 rounded-full skeleton-shimmer" />
+              <div className="flex-1 space-y-1.5"><div className="h-3.5 w-1/3 rounded skeleton-shimmer" /><div className="h-3 w-1/5 rounded skeleton-shimmer" /></div>
+              <div className="h-5 w-10 rounded skeleton-shimmer" />
+            </li>
+          ))}
+        </ul>
+      ) : list.length === 0 ? (
+        <div className="px-8 py-14 text-center">
+          <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">No one has played yet</p>
+          <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Finish the day&apos;s Arena and your score shows up here.</p>
+          <Link href="/challenges" className="mt-5 inline-flex h-10 items-center px-5 rounded-full bg-[#7C3AED] text-white text-[14px] font-bold hover:bg-[#6D28D9]">
+            Play today&apos;s Arena
+          </Link>
         </div>
-        
-        <div className="divide-y divide-gray-100 dark:divide-[#2D2B3B]">
-          {isLoading ? (
-             <div className="p-12 flex justify-center items-center">
-               <Loader2 className="w-8 h-8 text-violet-500 animate-spin" />
-             </div>
-          ) : attempts.length > 0 ? (
-            attempts.map((attempt: any, index: number) => (
-            <div key={index} className="p-4 md:p-6 flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-[#1A1A24] transition-colors">
-              <div className="w-8 text-center font-bold text-gray-400 dark:text-gray-500">
-                #{index + 1}
-              </div>
-              <img 
-                src={attempt.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${attempt.profiles?.full_name || 'User'}&background=7C3AED&color=fff`} 
-                alt="" 
-                className="w-12 h-12 rounded-full object-cover border-2 border-gray-100 dark:border-[#2D2B3B]"
-              />
-              <div className="flex-1">
-                <Link href={`/profile/${attempt.profiles?.id}`} prefetch={true} className="inline-flex items-center gap-2 hover:underline decoration-violet-500 decoration-2 underline-offset-2">
-                  <h4 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 transition-colors hover:text-violet-600 dark:hover:text-violet-400">
-                    <span>{attempt.profiles?.full_name}</span>
-                    <VerifiedBadge level={getBadgeLevel(attempt.profiles?.consistency_score, attempt.profiles)} nameOrHandle={attempt.profiles} />
-                    {index === 0 && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
-                  </h4>
+      ) : (
+        <ol>
+          {list.map((a, i) => {
+            const m = medal(Number(a.accuracy))
+            const p = a.profiles
+            const mins = Math.floor(a.time_taken / 60)
+            return (
+              <li key={`${p?.id ?? i}`} className="border-b border-[#eff3f4] dark:border-[#2f3336]">
+                <Link href={p?.id ? `/profile/${p.id}` : "#"} className="flex items-center gap-3 px-4 py-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                  <span className={`w-7 text-center text-[15px] font-bold tabular-nums ${i < 3 ? "text-[#0f1419] dark:text-[#e7e9ea]" : "text-[#536471] dark:text-[#71767b]"}`}>{i + 1}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
+                  <img
+                    src={p?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(p?.full_name || "User")}&background=7C3AED&color=fff`}
+                    alt=""
+                    className={`w-11 h-11 rounded-full object-cover ${i < 3 ? `ring-2 ring-offset-2 ring-offset-white dark:ring-offset-black ${RANK_RING[i]}` : ""}`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1 text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] min-w-0">
+                      <span className="truncate">{p?.full_name || "Student"}</span>
+                      <VerifiedBadge level={getBadgeLevel(p?.consistency_score ?? 0, p)} nameOrHandle={p} />
+                    </div>
+                    <p className="text-[13.5px] text-[#536471] dark:text-[#71767b] tabular-nums">
+                      <span className={`font-semibold ${m.cls}`}>{m.name}</span> · {a.accuracy}% · {mins > 0 ? `${mins}m ` : ""}{a.time_taken % 60}s
+                    </p>
+                  </div>
+                  <span className="text-[18px] font-extrabold tabular-nums text-[#0f1419] dark:text-[#e7e9ea]">{a.score}</span>
                 </Link>
-                <p className={`text-xs font-semibold ${
-                  attempt.accuracy === 100 ? 'text-cyan-600 dark:text-cyan-400' :
-                  attempt.accuracy >= 80 ? 'text-yellow-600 dark:text-yellow-400' :
-                  attempt.accuracy >= 60 ? 'text-slate-600 dark:text-slate-400' :
-                  attempt.accuracy >= 40 ? 'text-orange-600 dark:text-orange-400' :
-                  'text-gray-500 dark:text-gray-400'
-                }`}>
-                  {attempt.accuracy === 100 ? 'Diamond' :
-                   attempt.accuracy >= 80 ? 'Gold' :
-                   attempt.accuracy >= 60 ? 'Silver' :
-                   attempt.accuracy >= 40 ? 'Bronze' : 'Unranked'}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xl font-black text-gray-900 dark:text-white">{attempt.score}</p>
-                <p className="text-xs font-medium text-gray-500">{attempt.accuracy}% Acc • {Math.floor(attempt.time_taken/60)}m {attempt.time_taken%60}s</p>
-              </div>
-            </div>
-          ))) : (
-            <div className="p-12 text-center text-gray-500">
-              No attempts recorded for this date yet. Be the first to conquer the arena!
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </>
   )
 }

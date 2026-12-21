@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   try {
     const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    // Verify the session locally from the JWT (no extra round trip to Supabase Auth)
+    const { data: claimsData, error: authError } = await supabase.auth.getClaims()
+    const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub as string } : null
 
     if (authError || !user) {
       return NextResponse.json(
@@ -55,93 +57,67 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // 2. Batched fetch of referenced posts for image thumbnails and text previews
+    // 2-4. Post previews, current likers and followers, fetched in parallel
     const postIds = Array.from(new Set(rawNotifs.map(n => n.post_id).filter(Boolean))) as string[]
-    const postMap = new Map<string, PostSnippet>()
-
-    if (postIds.length > 0) {
-      try {
-        const { data: postsData } = await supabase
-          .from('posts')
-          .select('id, content, image_url, user_id')
-          .in('id', postIds)
-
-        if (postsData) {
-          postsData.forEach(p => postMap.set(p.id, p))
-        }
-      } catch (postErr) {
-        console.warn('Could not batch fetch post previews:', postErr)
-      }
-    }
-
-    // 3. Batched fetch of active database likes for exact liker counts and profile pictures
     const likePostIds = Array.from(
       new Set(rawNotifs.filter(n => n.type === 'like' && n.post_id).map(n => n.post_id!))
     )
-    const activeLikesMap: Record<string, NotificationActor[]> = {}
-
-    if (likePostIds.length > 0) {
-      try {
-        const { data: likesData } = await supabase
-          .from('likes')
-          .select(`
-            post_id,
-            user_id,
-            created_at,
-            profile:profiles!likes_user_id_fkey(id, full_name, username, avatar_url, consistency_score)
-          `)
-          .in('post_id', likePostIds)
-          .neq('user_id', user.id)
-          .order('created_at', { ascending: false })
-
-        if (likesData) {
-          likesData.forEach((l: any) => {
-            if (!activeLikesMap[l.post_id]) activeLikesMap[l.post_id] = []
-            activeLikesMap[l.post_id].push({
-              id: l.user_id,
-              full_name: l.profile?.full_name || 'Someone',
-              username: l.profile?.username || null,
-              avatar_url: l.profile?.avatar_url || null,
-              consistency_score: l.profile?.consistency_score || 0
-            })
-          })
-        }
-      } catch (likeErr) {
-        console.warn('Could not batch fetch active likers:', likeErr)
-      }
-    }
-
-    // 4. Batched fetch of active followers for exact follow aggregation
     const hasFollows = rawNotifs.some(n => n.type === 'follow')
-    let activeFollowers: NotificationActor[] = []
 
-    if (hasFollows) {
-      try {
-        const { data: followsData } = await supabase
-          .from('follows')
-          .select(`
-            follower_id,
-            created_at,
-            profile:profiles!follows_follower_id_fkey(id, full_name, username, avatar_url, consistency_score)
-          `)
-          .eq('following_id', user.id)
-          .neq('follower_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(30)
+    const [postsRes, likesRes, followsRes] = await Promise.all([
+      postIds.length > 0
+        ? supabase.from('posts').select('id, content, image_url, user_id').in('id', postIds)
+        : Promise.resolve({ data: null }),
+      likePostIds.length > 0
+        ? supabase
+            .from('likes')
+            .select(`
+              post_id,
+              user_id,
+              created_at,
+              profile:profiles!likes_user_id_fkey(id, full_name, username, avatar_url, consistency_score)
+            `)
+            .in('post_id', likePostIds)
+            .neq('user_id', user.id)
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: null }),
+      hasFollows
+        ? supabase
+            .from('follows')
+            .select(`
+              follower_id,
+              created_at,
+              profile:profiles!follows_follower_id_fkey(id, full_name, username, avatar_url, consistency_score)
+            `)
+            .eq('following_id', user.id)
+            .neq('follower_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(30)
+        : Promise.resolve({ data: null }),
+    ])
 
-        if (followsData) {
-          activeFollowers = followsData.map((f: any) => ({
-            id: f.follower_id,
-            full_name: f.profile?.full_name || 'Someone',
-            username: f.profile?.username || null,
-            avatar_url: f.profile?.avatar_url || null,
-            consistency_score: f.profile?.consistency_score || 0
-          }))
-        }
-      } catch (followErr) {
-        console.warn('Could not batch fetch active followers:', followErr)
-      }
-    }
+    const postMap = new Map<string, PostSnippet>()
+    ;(postsRes.data as PostSnippet[] | null)?.forEach(p => postMap.set(p.id, p))
+
+    const activeLikesMap: Record<string, NotificationActor[]> = {}
+    ;(likesRes.data as any[] | null)?.forEach((l: any) => {
+      if (!activeLikesMap[l.post_id]) activeLikesMap[l.post_id] = []
+      activeLikesMap[l.post_id].push({
+        id: l.user_id,
+        full_name: l.profile?.full_name || 'Someone',
+        username: l.profile?.username || null,
+        avatar_url: l.profile?.avatar_url || null,
+        consistency_score: l.profile?.consistency_score || 0
+      })
+    })
+
+    const activeFollowers: NotificationActor[] = ((followsRes.data as any[] | null) || []).map((f: any) => ({
+      id: f.follower_id,
+      full_name: f.profile?.full_name || 'Someone',
+      username: f.profile?.username || null,
+      avatar_url: f.profile?.avatar_url || null,
+      consistency_score: f.profile?.consistency_score || 0
+    }))
 
     // 5. Aggregate into Twitter/X-style grouped notifications
     const grouped = aggregateNotificationsFromRaw(

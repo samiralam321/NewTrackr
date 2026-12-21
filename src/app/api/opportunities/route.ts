@@ -1,82 +1,48 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getOpportunities } from "@/lib/opportunities/queries"
-import { OpportunityCategory, OpportunityLocation, OpportunityMode } from "@/lib/opportunities/types"
 import { z } from "zod"
+import { getOpportunities } from "@/lib/opportunities/queries"
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
-const OpportunitiesQuerySchema = z.object({
-  search: z.string().max(100).default(''),
-  category: z.enum([
-    'All',
-    'Hackathons',
-    'Internships',
-    'Scholarships',
-    'Competitions',
-    'Fellowships',
-    'Open Source'
-  ]).default('All'),
-  mode: z.enum(['All', 'Remote', 'In-Person', 'Hybrid']).default('All'),
-  location: z.enum(['All', 'India', 'Global', 'USA', 'Europe']).default('All'),
+// Values must match OpportunityCategory / OpportunityMode and the feed's filters
+const QuerySchema = z.object({
+  search: z.string().max(100).default(""),
+  category: z
+    .enum(["All", "Hackathons", "Internships", "Scholarships", "Coding Competitions", "Fellowships", "Research", "Open Source", "Student Programs"])
+    .default("All"),
+  mode: z.enum(["All", "Online", "Offline", "Hybrid"]).default("All"),
+  location: z.enum(["All", "India", "International", "Remote"]).default("All"),
   isPaidOnly: z.boolean().default(false),
   closingSoonOnly: z.boolean().default(false),
-  sort: z.enum(['latest', 'closing-soon', 'most-relevant']).default('latest'),
-  page: z.number().int().min(1).max(1000).default(1),
-  limit: z.number().int().min(1).max(50).default(25),
+  sort: z.enum(["latest", "closing-soon", "most-relevant"]).default("most-relevant"),
+  page: z.number().int().min(1).max(200).default(1),
+  limit: z.number().int().min(1).max(50).default(20),
 })
 
 export async function GET(request: NextRequest) {
+  const sp = request.nextUrl.searchParams
+  const parsed = QuerySchema.safeParse({
+    search: (sp.get("q") || sp.get("search") || "").trim(),
+    category: sp.get("category") || undefined,
+    mode: sp.get("mode") || undefined,
+    location: sp.get("location") || undefined,
+    isPaidOnly: sp.get("paid") === "true",
+    closingSoonOnly: sp.get("closingSoon") === "true",
+    sort: sp.get("sort") || undefined,
+    page: Number(sp.get("page") || 1),
+    limit: Number(sp.get("limit") || 20),
+  })
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid filters", issues: parsed.error.issues.map(i => i.path.join(".")) }, { status: 400 })
+  }
+
   try {
-    const searchParams = request.nextUrl.searchParams
-
-    const rawInput = {
-      search: (searchParams.get('q') || searchParams.get('search') || '').trim(),
-      category: searchParams.get('category') || 'All',
-      mode: searchParams.get('mode') || 'All',
-      location: searchParams.get('location') || 'All',
-      isPaidOnly: searchParams.get('paid') === 'true',
-      closingSoonOnly: searchParams.get('closingSoon') === 'true',
-      sort: searchParams.get('sort') || 'latest',
-      page: parseInt(searchParams.get('page') || '1', 10) || 1,
-      limit: Math.min(Math.max(parseInt(searchParams.get('limit') || '25', 10) || 25, 1), 50),
-    }
-
-    const validated = OpportunitiesQuerySchema.safeParse(rawInput)
-
-    const params = validated.success ? validated.data : {
-      search: '',
-      category: 'All' as const,
-      mode: 'All' as const,
-      location: 'All' as const,
-      isPaidOnly: false,
-      closingSoonOnly: false,
-      sort: 'latest' as const,
-      page: 1,
-      limit: 25,
-    }
-
-    const result = await getOpportunities({
-      search: params.search,
-      category: params.category as OpportunityCategory | 'All',
-      mode: params.mode as OpportunityMode | 'All',
-      location: params.location as OpportunityLocation | 'All',
-      isPaidOnly: params.isPaidOnly,
-      closingSoonOnly: params.closingSoonOnly,
-      sort: params.sort,
-      page: params.page,
-      limit: params.limit
-    })
-
+    const result = await getOpportunities(parsed.data)
     return NextResponse.json(result, {
-      headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-      }
+      headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" },
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error("Opportunities API error:", err)
-    return NextResponse.json(
-      { error: "Failed to fetch opportunities" },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: "Failed to fetch opportunities" }, { status: 500 })
   }
 }

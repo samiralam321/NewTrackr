@@ -29,13 +29,21 @@ export interface AuthenticatedUserSession {
 export const getAuthenticatedUserAndProfile = cache(async (): Promise<AuthenticatedUserSession> => {
   const supabase = await createClient()
 
-  let user = null
+  let user: { id: string; email: string | null; user_metadata: Record<string, any>; app_metadata: Record<string, any> } | null = null
   try {
-    const { data, error } = await supabase.auth.getUser()
-    if (error || !data?.user) {
+    // getClaims verifies the session JWT locally (no round trip to Supabase Auth
+    // on every page load); the proxy has already refreshed the session.
+    const { data, error } = await supabase.auth.getClaims()
+    const claims = data?.claims
+    if (error || !claims?.sub) {
       return { user: null, profile: null }
     }
-    user = data.user
+    user = {
+      id: claims.sub,
+      email: (claims.email as string | undefined) ?? null,
+      user_metadata: (claims.user_metadata as Record<string, any> | undefined) ?? {},
+      app_metadata: (claims.app_metadata as Record<string, any> | undefined) ?? {},
+    }
   } catch (err) {
     console.warn("Could not retrieve user in getAuthenticatedUserAndProfile:", err)
     return { user: null, profile: null }
