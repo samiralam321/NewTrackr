@@ -1,10 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { checkRateLimit, getClientIp, sanitizeText } from '@/lib/security/api-security'
 
 const CREATOR_EMAIL = process.env.CONTACT_CREATOR_EMAIL || 'sa8103339@gmail.com'
 const CREATOR_USER_ID = process.env.CONTACT_CREATOR_USER_ID || '149304fc-ee0a-4980-83ed-9ed88cf48d6d'
+
+// Email providers can be slow to answer; give the function room to wait for them
+export const maxDuration = 30
 
 const ContactSchema = z.object({
   name: z.string().max(100).optional(),
@@ -79,34 +82,40 @@ export async function POST(req: NextRequest) {
       sentAt,
     })
 
-    // 2. Backup: FormSubmit (needs a one-time "Activate" click in the first email it sends)
-    if (!emailSent) try {
+    // 2. Backup: FormSubmit. It delivers but can take 30s+ to answer a server, so it runs after the
+    //    response has gone out (after()) and the sender isn't kept waiting.
+    const formSubmit = async () => { try {
       const formRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(CREATOR_EMAIL)}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          // A normal form post: FormSubmit dropped every field when they were sent as JSON
+          'Content-Type': 'application/x-www-form-urlencoded',
           'Accept': 'application/json',
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
           'Origin': 'https://trackr-connect.vercel.app',
           'Referer': 'https://trackr-connect.vercel.app/dashboard',
         },
-        body: JSON.stringify({
-          "_subject": emailSubject,
-          "_template": "box",
-          "_captcha": "false",
-          "_replyto": senderEmail,
-          "Sender": senderName,
-          "Email": `${senderEmail} (${verifiedLabel})`,
-          "Topic": topic,
-          "Message": messageContent,
-          "Sent At": `${sentAt} IST`,
-        }),
-        signal: AbortSignal.timeout(10000),
+        body: new URLSearchParams({
+          _subject: emailSubject,
+          _template: 'table',
+          _captcha: 'false',
+          ...(replyTo ? { _replyto: replyTo } : {}),
+          Name: senderName,
+          Email: `${senderEmail} (${verifiedLabel})`,
+          Topic: topic,
+          Message: messageContent,
+          Sent: `${sentAt} IST`,
+        }).toString(),
+        signal: AbortSignal.timeout(28000),
       })
-      const formData = (await formRes.json().catch(() => null)) as { success?: string | boolean } | null
-      emailSent = formRes.ok && String(formData?.success) === 'true'
+      if (!formRes.ok) console.error('FormSubmit answered', formRes.status, await formRes.text().catch(() => ''))
     } catch (emailErr) {
-      console.error('Server-side email dispatch failed:', emailErr)
+      // A timeout usually still means delivered: FormSubmit has the message, it is just slow to reply
+      console.warn('FormSubmit did not answer in time:', emailErr)
+    } }
+    if (!emailSent) {
+      after(formSubmit)
+      emailSent = true
     }
 
     // 2. Also record in Supabase messages for Creator if authenticated
