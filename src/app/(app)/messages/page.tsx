@@ -1,5 +1,7 @@
 'use client'
 
+import { PhoneMenuButton } from "@/components/layout/viewer-context"
+import { layoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useRef, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { 
@@ -7,6 +9,7 @@ import {
   Search, 
   MessageCircle, 
   ChevronLeft, 
+  MailPlus,
   Smile, 
   Image as ImageIcon, 
   Loader2, 
@@ -136,7 +139,7 @@ function MessagesContent() {
             if (targetUserId) {
               const found = sorted.find((u: Profile) => u.id === targetUserId)
               if (found) setSelectedUser(found)
-            } else if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+            } else if (typeof window !== 'undefined' && layoutWidth() >= 768) {
               if (!hasUserManuallySelected.current) {
                 // Auto-select the conversation with the latest message
                 setSelectedUser(sorted[0])
@@ -380,7 +383,7 @@ function MessagesContent() {
             if (foundUser) {
               setSelectedUser(foundUser)
             }
-          } else if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+          } else if (typeof window !== 'undefined' && layoutWidth() >= 768) {
             // Auto-select conversation with the latest message on desktop screens
             if (!hasUserManuallySelected.current) {
               setSelectedUser(sortedProfiles[0])
@@ -971,32 +974,18 @@ function MessagesContent() {
         <div className="p-3.5 border-b border-gray-100 dark:border-[#22212E] space-y-3 shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Link 
-                href="/dashboard" 
-                className="md:hidden p-1.5 -ml-1 text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-[#1A1A24]"
-                aria-label="Back to dashboard"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </Link>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-white">Messages</h1>
-                {wsConnected && (
-                  <span className="flex h-2 w-2 relative" title="Realtime WebSocket Active">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                )}
-              </div>
+              <PhoneMenuButton />
+              <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Messages</h1>
             </div>
 
             {/* New Chat Button */}
             <button
               onClick={() => setIsNewChatOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-full text-xs font-semibold shadow-xs active:scale-95 transition-all"
-              title="Start a new chat with any student"
+              className="grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-95 transition-all"
+              title="New message"
+              aria-label="New message"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>New Chat</span>
+              <MailPlus className="w-5 h-5" strokeWidth={1.9} />
             </button>
           </div>
 

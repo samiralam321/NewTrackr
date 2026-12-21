@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { Search, Flame, Shield, Calendar } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { PhoneMenuButton } from "@/components/layout/viewer-context"
 
 interface ArenaTopBarProps {
   streak?: number
@@ -25,10 +26,16 @@ export function ArenaTopBar({
 
   return (
     <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4 mb-6 md:mb-7">
+      {/* Phone: avatar menu and page title, like the other tabs */}
+      <div className="md:hidden w-full flex items-center gap-3">
+        <PhoneMenuButton />
+        <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#17152F]">Daily Arena</h1>
+      </div>
+
       {/* Left: Search (hands off to Explore, which searches students, colleges and posts) */}
       <form
         role="search"
-        className="w-full md:w-auto md:min-w-[360px] lg:min-w-[390px]"
+        className="hidden md:block w-full md:w-auto md:min-w-[360px] lg:min-w-[390px]"
         onSubmit={(e) => {
           e.preventDefault()
           const q = searchQuery.trim()

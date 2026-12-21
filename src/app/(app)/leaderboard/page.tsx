@@ -35,7 +35,7 @@ export default async function LeaderboardPage() {
 
   return (
     <TimelineLayout profile={profile} currentUserId={user?.id}>
-      <ColumnHeader title="Leaderboard" subtitle="Daily Arena · top 50 by score" />
+      <ColumnHeader title="Leaderboard" backHref="/dashboard" subtitle="Daily Arena · top 50 by score" />
       <LeaderboardClient dates={dates} defaultDate={defaultDate} />
     </TimelineLayout>
   )

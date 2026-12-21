@@ -400,7 +400,7 @@ export function ProfileDashboard({
               />
             </div>
           )}
-          <ul className="mt-3 flex gap-2 overflow-x-auto no-scrollbar" aria-label="Badges">
+          <ul className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_85%,transparent)]" aria-label="Badges">
             {badges.map(b => (
               <li
                 key={b.id}

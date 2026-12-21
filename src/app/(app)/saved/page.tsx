@@ -9,7 +9,7 @@ export default async function SavedPage() {
 
   return (
     <TimelineLayout profile={profile} currentUserId={user?.id}>
-      <ColumnHeader title="Saved" subtitle={profile?.username ? `@${profile.username}` : undefined} />
+      <ColumnHeader title="Saved" backHref="/dashboard" subtitle={profile?.username ? `@${profile.username}` : undefined} />
       <Feed savedOnlyFilter={true} currentUserIdProp={user?.id} currentUserProfileProp={profile} />
     </TimelineLayout>
   )

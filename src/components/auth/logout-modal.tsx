@@ -1,5 +1,6 @@
 'use client'
 
+import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
@@ -18,11 +19,6 @@ interface LogoutModalProps {
 }
 
 const subscribeNoop = () => () => {}
-const subscribeMedia = (cb: () => void) => {
-  const mq = window.matchMedia("(max-width: 639px)")
-  mq.addEventListener("change", cb)
-  return () => mq.removeEventListener("change", cb)
-}
 
 /**
  * Log out confirmation, X pattern: one clear question, one primary action, one way back.
@@ -33,7 +29,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
   const cancelRef = useRef<HTMLButtonElement>(null)
   const reduceMotion = useReducedMotion()
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false)
-  const isPhone = useSyncExternalStore(subscribeMedia, () => window.matchMedia("(max-width: 639px)").matches, () => false)
+  const isPhone = useSyncExternalStore(subscribeLayoutWidth, () => layoutWidth() < 640, () => false)
 
   const leaving = phase === "leaving"
   const close = () => { if (!leaving) onClose() }

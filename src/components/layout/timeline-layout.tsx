@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { RightSidebar } from "@/components/layout/right-sidebar"
+import { PhoneMenuButton } from "@/components/layout/viewer-context"
 
 type Profile = Parameters<typeof RightSidebar>[0]["profile"]
 
@@ -36,11 +37,14 @@ export function TimelineLayout({
   )
 }
 
-/** Sticky, translucent column header with a back arrow on phones. */
+/**
+ * Sticky column header. On phones, tab pages (no backHref given) show your avatar to open the menu, like X;
+ * detail pages pass backHref to get a back arrow instead.
+ */
 export function ColumnHeader({
   title,
   subtitle,
-  backHref = "/dashboard",
+  backHref = null,
   right,
   children,
 }: {
@@ -53,6 +57,7 @@ export function ColumnHeader({
   return (
     <header className="sticky top-0 z-30 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336]">
       <div className="flex items-center gap-4 min-h-[53px] px-4 py-1.5">
+        {!backHref && <PhoneMenuButton />}
         {backHref && (
           <Link
             href={backHref}

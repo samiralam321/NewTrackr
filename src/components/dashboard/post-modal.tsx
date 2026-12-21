@@ -1,5 +1,6 @@
 'use client'
 
+import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect } from "react"
 import { 
@@ -183,10 +184,10 @@ function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
       // Check horizontal collision (prevent clipping on small mobile screens)
       if (rect.right > viewportWidth - padding) {
         const overflow = rect.right - (viewportWidth - padding)
-        el.style.transform = `translateX(-${overflow}px)`
+        el.style.transform = `translateX(-${overflow / pageZoom()}px)`
       } else if (rect.left < padding) {
         const underflow = padding - rect.left
-        el.style.transform = `translateX(${underflow}px)`
+        el.style.transform = `translateX(${underflow / pageZoom()}px)`
       }
 
       // Check vertical collision (keep within viewport height)
@@ -194,7 +195,7 @@ function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
       if (rect.bottom > viewportHeight - padding) {
         const spaceBelow = viewportHeight - rect.top - padding
         if (spaceBelow >= 140) {
-          el.style.maxHeight = `${spaceBelow}px`
+          el.style.maxHeight = `${spaceBelow / pageZoom()}px`
           el.style.overflowY = 'auto'
         }
       }
@@ -626,7 +627,6 @@ function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
     }
   }
 
-  const firstName = profile?.full_name ? profile.full_name.split(' ')[0] : 'there'
 
   return (
     <>
@@ -693,7 +693,7 @@ function PostModalDialog({ user, profile, onClose }: PostModalDialogProps) {
                 value={content}
                 onChange={handleTextChange}
                 onPaste={handlePaste}
-                placeholder={`What's on your mind, ${firstName}?`}
+                placeholder="What did you work on today?"
                 className={`w-full text-[18px] font-normal text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder:text-[#536471] dark:placeholder:text-[#71767b] bg-transparent outline-none border-none resize-none leading-snug overflow-hidden transition-[height] duration-75 ${
                   (imagePreview || attachedSnippet) ? 'min-h-[36px]' : 'min-h-[64px]'
                 }`}

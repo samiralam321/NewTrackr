@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare } from "lucide-react"
+import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
@@ -273,11 +273,12 @@ export function Sidebar({ profile }: { profile?: any }) {
   const navItems = [
     { name: 'Home', href: '/dashboard', icon: Home },
     { name: 'Explore', href: '/explore', icon: Compass },
-    { name: 'Challenges', href: '/challenges', icon: Trophy },
+    { name: 'Daily Arena', href: '/challenges', icon: Trophy },
     { name: 'Leaderboard', href: '/leaderboard', icon: Medal },
     { name: 'Saved', href: '/saved', icon: Bookmark },
     { name: 'Messages', href: '/messages', icon: Mail },
     { name: 'Notifications', href: '/notifications', icon: Bell },
+    { name: 'Profile', href: '/profile', icon: User },
   ]
 
   const handlePostClick = () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
@@ -8,7 +9,7 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
-import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
+import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
 
 async function shrinkImage(file: File): Promise<Blob> {
   if (file.type === 'image/gif' || file.size < 400 * 1024) return file
@@ -45,7 +46,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   useEffect(() => {
     const vv = window.visualViewport
     if (!isOpen || !vv) return
-    const update = () => setVisibleBox({ top: Math.round(vv.offsetTop), height: Math.round(vv.height) })
+    const update = () => { const z = pageZoom(); setVisibleBox({ top: Math.round(vv.offsetTop / z), height: Math.round(vv.height / z) }) }
     const first = requestAnimationFrame(update)
     vv.addEventListener("resize", update)
     vv.addEventListener("scroll", update)
@@ -324,7 +325,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   }
 
   // Don't render the FAB on the messages page
-  if (pathname?.startsWith('/messages')) {
+  // Not on Messages (has its own composer) or the Arena (the button would cover the quiz)
+  if (pathname?.startsWith('/messages') || pathname?.startsWith('/challenges')) {
     return null;
   }
 
@@ -335,8 +337,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const canPost = !isSubmitting && !overLimit && (!!plainText.trim() || !!imageFile || !!attachedSnippet)
   const ringPct = Math.min(100, (used / LIMIT) * 100)
   const today = new Date().toISOString().split('T')[0]
-  const streak = Number(profile?.streak ?? profile?.consistency_score ?? 0)
   const postedToday = profile?.last_post_date === today
+  // Same rule as the profile, menu and log out card
+  const streak = getCurrentStreak(profile?.consistency_score ?? null, profile?.last_post_date ?? null)
   const streakLine = streak > 0
     ? (postedToday ? `You're on a ${streak}-day streak` : `Post today to keep your ${streak}-day streak`)
     : 'Your first post starts your streak'

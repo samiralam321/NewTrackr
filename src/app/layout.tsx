@@ -4,7 +4,6 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallPWA } from "@/components/pwa/InstallPWA";
-import { DesktopModeNotice } from "@/components/pwa/DesktopModeNotice";
 import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
@@ -108,10 +107,26 @@ export default function RootLayout({
                 } catch (e) {}
                 try {
                   // A phone in Chrome's "Desktop site" mode: touch screen, narrow device, but a ~980px layout
-                  var narrow = Math.min(screen.width, screen.height);
-                  if (matchMedia('(pointer: coarse)').matches && narrow < 600 && window.innerWidth > narrow * 1.5) {
-                    document.documentElement.classList.add('phone-desktop-mode');
-                  }
+                  // Chrome ignores the viewport tag there, so zoom the page back to the phone's real width;
+                  // globals.css then treats it as a phone (breakpoints, viewport units).
+                  var root = document.documentElement;
+                  var fit = function () {
+                    var narrow = Math.min(screen.width, screen.height);
+                    var wide = Math.max(screen.width, screen.height);
+                    var deviceWidth = window.innerHeight > window.innerWidth ? narrow : wide;
+                    if (matchMedia('(pointer: coarse)').matches && narrow < 600 && window.innerWidth > deviceWidth * 1.4) {
+                      var z = window.innerWidth / deviceWidth;
+                      root.classList.add('phone-desktop-mode');
+                      root.style.setProperty('--pdm-zoom', String(z));
+                      root.style.zoom = String(z);
+                    } else if (root.classList.contains('phone-desktop-mode')) {
+                      root.classList.remove('phone-desktop-mode');
+                      root.style.removeProperty('--pdm-zoom');
+                      root.style.zoom = '';
+                    }
+                  };
+                  fit();
+                  window.addEventListener('resize', fit);
                 } catch (e) {}
               })();
             `,
@@ -137,7 +152,6 @@ export default function RootLayout({
           {children}
           <ServiceWorkerRegister />
           <InstallPWA />
-          <DesktopModeNotice />
           <Analytics />
         </ThemeProvider>
       </body>

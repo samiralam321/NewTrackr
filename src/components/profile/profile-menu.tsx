@@ -1,5 +1,6 @@
 'use client'
 
+import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "framer-motion"
@@ -25,8 +26,8 @@ export function ProfileMenu() {
   const isDark = theme === 'dark'
   const [copied, setCopied] = useState(false)
   const isPhone = useSyncExternalStore(
-    (cb) => { const mq = window.matchMedia('(max-width: 767px)'); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) },
-    () => window.matchMedia('(max-width: 767px)').matches,
+    subscribeLayoutWidth,
+    () => layoutWidth() < 768,
     () => false
   )
 

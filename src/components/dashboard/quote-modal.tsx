@@ -1,5 +1,6 @@
 'use client'
 
+import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import React, { useState, useRef, useEffect } from 'react'
 import { X, Smile, Loader2 } from 'lucide-react'
@@ -130,17 +131,17 @@ export function QuoteModal({
 
       if (rect.right > viewportWidth - padding) {
         const overflow = rect.right - (viewportWidth - padding)
-        el.style.transform = `translateX(-${overflow}px)`
+        el.style.transform = `translateX(-${overflow / pageZoom()}px)`
       } else if (rect.left < padding) {
         const underflow = padding - rect.left
-        el.style.transform = `translateX(${underflow}px)`
+        el.style.transform = `translateX(${underflow / pageZoom()}px)`
       }
 
       const viewportHeight = window.innerHeight
       if (rect.bottom > viewportHeight - padding) {
         const spaceBelow = viewportHeight - rect.top - padding
         if (spaceBelow >= 120) {
-          el.style.maxHeight = `${spaceBelow}px`
+          el.style.maxHeight = `${spaceBelow / pageZoom()}px`
           el.style.overflowY = 'auto'
         }
       }

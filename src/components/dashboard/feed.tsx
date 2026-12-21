@@ -99,6 +99,9 @@ export function Feed({
   const [newPostsCount, setNewPostsCount] = useState(0)
   const expandedCommentsRef = useRef<Record<string, boolean>>({})
   const likingPendingRef = useRef<Set<string>>(new Set())
+  const likeDesiredRef = useRef<Map<string, boolean>>(new Map())
+  const bookmarkPendingRef = useRef<Set<string>>(new Set())
+  const bookmarkDesiredRef = useRef<Map<string, boolean>>(new Map())
   
   const supabase = createClient()
 
@@ -855,10 +858,6 @@ export function Feed({
       return
     }
 
-    // In-flight guard: prevent duplicate rapid clicks from causing DB race conditions & primary key collisions
-    if (likingPendingRef.current.has(postId)) return
-    likingPendingRef.current.add(postId)
-
     // 1. Instant optimistic update
     setPosts(prev => prev.map(p => {
       if (p.id === postId) {
@@ -894,61 +893,43 @@ export function Feed({
       })
     } catch (e) {}
 
-    // 3. Persist to Supabase likes table
+    // 3. Persist. Every tap flips the heart at once; the database catches up with the latest choice.
+    // (A tap while a save was still running used to be ignored, so like-then-unlike left a like.)
+    likeDesiredRef.current.set(postId, !currentlyLiked)
+    if (likingPendingRef.current.has(postId)) return
+    likingPendingRef.current.add(postId)
+    let saved = currentlyLiked
+    const post = posts.find(p => p.id === postId)
     try {
-      if (currentlyLiked) {
-        const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', uid)
-        if (error) throw error
-
-        // Automatically clean up like notification on unlike
-        const post = posts.find(p => p.id === postId)
-        if (post && post.user_id !== uid) {
-          try {
-            await supabase
-              .from('notifications')
-              .delete()
-              .eq('user_id', post.user_id)
-              .eq('actor_id', uid)
-              .eq('type', 'like')
-              .eq('post_id', postId)
-          } catch (notifErr) {}
-        }
-      } else {
-        const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: uid })
-        if (error) {
-          // If error is 23505 (unique_violation / already liked in db), keep optimistic state
-          if ((error as any).code !== '23505') {
-            throw error
+      while (likeDesiredRef.current.get(postId) !== saved) {
+        const want = likeDesiredRef.current.get(postId) as boolean
+        if (!want) {
+          const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', uid)
+          if (error) throw error
+          if (post && post.user_id !== uid) {
+            await supabase.from('notifications').delete()
+              .eq('user_id', post.user_id).eq('actor_id', uid).eq('type', 'like').eq('post_id', postId)
+              .then(() => {}, () => {})
+          }
+        } else {
+          const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: uid })
+          if (error && (error as any).code !== '23505') throw error
+          if (post && post.user_id !== uid) {
+            await supabase.from('notifications').insert({
+              user_id: post.user_id, actor_id: uid, type: 'like', post_id: postId, is_read: false
+            }).then(() => {}, () => {})
           }
         }
-
-        // Create notification for post owner if not self
-        const post = posts.find(p => p.id === postId)
-        if (post && post.user_id !== uid) {
-          try {
-            await supabase.from('notifications').insert({
-              user_id: post.user_id,
-              actor_id: uid,
-              type: 'like',
-              post_id: postId,
-              is_read: false
-            })
-          } catch (notifErr) {}
-        }
+        saved = want
       }
     } catch (err) {
       console.error("Like toggle error:", err)
-      // Rollback on genuine error
+      // Put the heart back to what is really saved
+      likeDesiredRef.current.set(postId, saved)
       setPosts(prev => prev.map(p => {
-        if (p.id === postId) {
-          const currentCount = (p as any).likes_count || 0
-          return {
-            ...p,
-            user_has_liked: currentlyLiked,
-            likes_count: Math.max(0, currentCount + (currentlyLiked ? 1 : -1))
-          }
-        }
-        return p
+        if (p.id !== postId || !!(p as any).user_has_liked === saved) return p
+        const currentCount = (p as any).likes_count || 0
+        return { ...p, user_has_liked: saved, likes_count: Math.max(0, currentCount + (saved ? 1 : -1)) }
       }))
     } finally {
       likingPendingRef.current.delete(postId)
@@ -957,7 +938,7 @@ export function Feed({
 
   const toggleBookmark = async (postId: string, currentlyBookmarked: boolean) => {
     if (!currentUserId) return
-    setPosts(posts.map(p => {
+    setPosts(prev => prev.map(p => {
       if (p.id === postId) {
         return { 
           ...p, 
@@ -979,17 +960,33 @@ export function Feed({
       return p
     }))
 
-    if (currentlyBookmarked) {
-      await supabase.from('bookmarks').delete().match({ post_id: postId, user_id: currentUserId })
-    } else {
-      await supabase.from('bookmarks').insert({ post_id: postId, user_id: currentUserId })
+    // Same as likes: rapid taps all count, saves run one at a time towards the latest choice
+    bookmarkDesiredRef.current.set(postId, !currentlyBookmarked)
+    if (bookmarkPendingRef.current.has(postId)) return
+    bookmarkPendingRef.current.add(postId)
+    let saved = currentlyBookmarked
+    try {
+      while (bookmarkDesiredRef.current.get(postId) !== saved) {
+        const want = bookmarkDesiredRef.current.get(postId) as boolean
+        const { error } = want
+          ? await supabase.from('bookmarks').insert({ post_id: postId, user_id: currentUserId })
+          : await supabase.from('bookmarks').delete().match({ post_id: postId, user_id: currentUserId })
+        if (error && (error as any).code !== '23505') throw error
+        saved = want
+      }
+    } catch (err) {
+      console.error("Bookmark toggle error:", err)
+      bookmarkDesiredRef.current.set(postId, saved)
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, user_has_bookmarked: saved } as Post : p))
+    } finally {
+      bookmarkPendingRef.current.delete(postId)
     }
   }
 
   const deletePost = async (postId: string) => {
     const { error } = await supabase.from('posts').delete().eq('id', postId).eq('user_id', currentUserId!)
     if (!error) {
-      setPosts(posts.filter(p => p.id !== postId))
+      setPosts(prev => prev.filter(p => p.id !== postId))
       setPostToDelete(null)
     } else {
       console.error("Error deleting post:", error)
@@ -1551,6 +1548,7 @@ export function Feed({
                   {/* Comment */}
                   <button 
                     onClick={() => toggleComments(post.id)} 
+                    aria-label={`Reply, ${(post as any).comments_count || 0} replies`}
                     className="flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
                   >
                     <ActionTooltip label="Reply">
@@ -1586,6 +1584,8 @@ export function Feed({
                   {/* Bookmark / Save */}
                   <button 
                     onClick={() => toggleBookmark(post.id, post.user_has_bookmarked || false)} 
+                    aria-label={post.user_has_bookmarked ? 'Remove bookmark' : 'Bookmark'}
+                    aria-pressed={!!post.user_has_bookmarked}
                     className={`flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${
                       post.user_has_bookmarked ? 'text-violet-600 dark:text-violet-400' : ''
                     }`}
@@ -1599,7 +1599,8 @@ export function Feed({
 
                   {/* Share */}
                   <button 
-                    onClick={() => handleSharePost(post)} 
+                    onClick={() => handleSharePost(post)}
+                    aria-label="Share post" 
                     className="flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
                   >
                     <ActionTooltip label="Share">

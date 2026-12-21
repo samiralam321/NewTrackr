@@ -51,6 +51,7 @@ export function LikeButton({
       onClick={handleClick}
       disabled={disabled}
       aria-pressed={isLiked}
+      aria-label={isLiked ? "Unlike" : "Like"}
       className={`flex items-center gap-1.5 text-[14px] font-medium transition-colors duration-150 cursor-pointer group/btn select-none ${
         isLiked
           ? 'text-[#F91880]'

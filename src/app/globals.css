@@ -8,6 +8,51 @@ html {
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Phone in Chrome's "Desktop site" mode (html.phone-desktop-mode, set in layout.tsx): Chrome ignores the
+ * viewport tag and lays the page out 980px wide. The head script zooms the page back to the phone's real
+ * width, and these breakpoints treat that zoomed page as the phone it is, so the phone layout shows.
+ */
+@custom-variant sm {
+  @media (width >= 40rem) { &:where(:root:not(.phone-desktop-mode), :root:not(.phone-desktop-mode) *) { @slot; } }
+}
+@custom-variant md {
+  @media (width >= 48rem) { &:where(:root:not(.phone-desktop-mode), :root:not(.phone-desktop-mode) *) { @slot; } }
+}
+@custom-variant lg {
+  @media (width >= 64rem) { &:where(:root:not(.phone-desktop-mode), :root:not(.phone-desktop-mode) *) { @slot; } }
+}
+@custom-variant xl {
+  @media (width >= 80rem) { &:where(:root:not(.phone-desktop-mode), :root:not(.phone-desktop-mode) *) { @slot; } }
+}
+@custom-variant 2xl {
+  @media (width >= 96rem) { &:where(:root:not(.phone-desktop-mode), :root:not(.phone-desktop-mode) *) { @slot; } }
+}
+@custom-variant max-md {
+  @media (width < 48rem) { @slot; }
+  &:where(.phone-desktop-mode *) { @slot; }
+}
+@custom-variant max-lg {
+  @media (width < 64rem) { @slot; }
+  &:where(.phone-desktop-mode *) { @slot; }
+}
+
+/* Viewport units are multiplied by the zoom, so divide them back out */
+html.phone-desktop-mode .h-screen, html.phone-desktop-mode .h-\[100dvh\] { height: calc(100dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .min-h-screen, html.phone-desktop-mode .min-h-\[100dvh\] { min-height: calc(100dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-screen { max-height: calc(100dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[92dvh\] { max-height: calc(92dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[92vh\] { max-height: calc(92vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[90vh\] { max-height: calc(90vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[86vh\] { max-height: calc(86vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[85vh\] { max-height: calc(85vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[80vh\] { max-height: calc(80vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[55vh\] { max-height: calc(55vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .min-h-\[60vh\] { min-height: calc(60vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-w-\[calc\(100vw-24px\)\] { max-width: calc(100vw / var(--pdm-zoom, 1) - 24px); }
+html.phone-desktop-mode .max-w-\[92vw\] { max-width: calc(92vw / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-w-\[60vw\] { max-width: calc(60vw / var(--pdm-zoom, 1)); }
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -381,6 +426,27 @@ body:has([data-arena-live]) [data-compose-fab] {
     opacity: 0.6;
   }
 }
+/* Same chrome behaviour for a phone in Desktop site mode */
+
+  html.phone-desktop-mode .mobile-chrome {
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform;
+    /* A live blur under moving bars repaints every frame on phones and shows as stripes */
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgb(255 255 255 / 0.97) !important;
+  }
+  html.phone-desktop-mode.dark .mobile-chrome {
+    background-color: rgb(0 0 0 / 0.97) !important;
+  }
+  html.phone-desktop-mode[data-chrome-hidden] .mobile-chrome {
+    transform: translate3d(0, -106px, 0);
+  }
+  html.phone-desktop-mode[data-chrome-hidden] .mobile-bottom-nav {
+    opacity: 0.6;
+  }
+
 @media (prefers-reduced-motion: reduce) {
   .mobile-chrome { transition: none; }
 }

@@ -1,9 +1,10 @@
 'use client'
 
+import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Search, Hash, Flame, X, Users, Loader2, MessageCircle, Heart, Compass } from "lucide-react"
+import { Search, Hash, Flame, X, Users, Loader2, MessageCircle, Heart } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { fetchTrendingTags, normaliseTag, type TrendingTag } from "@/lib/explore/trending"
 import { extractCleanPlainText } from "@/lib/utils/text"
@@ -168,9 +169,9 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
     <div className="flex flex-col min-h-full">
       {/* Sticky header with search */}
       <div className="sticky top-0 z-20 bg-white/95 dark:bg-black/95 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] px-4 pt-3 pb-3">
-        <div className="flex items-center gap-2 mb-3">
-          <Compass className="w-5 h-5 text-[#7C3AED]" />
-          <h1 className="text-[20px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Explore</h1>
+        <div className="flex items-center gap-3 mb-3">
+          <PhoneMenuButton />
+          <h1 className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Explore</h1>
         </div>
         <div className="relative">
           <Search className="w-[18px] h-[18px] text-[#536471] dark:text-[#71767b] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />

@@ -61,52 +61,37 @@ export default async function ChallengesPage() {
 
   const challengeDate = dailyChallenge?.date || today
 
-  let attempt = null
-  let isFirstAttempt = false
-  if (dailyChallenge) {
-    const { data: existingAttempt } = await supabase
-      .from('attempts')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('challenge_date', challengeDate)
-      .maybeSingle()
-    attempt = existingAttempt
+  // Independent lookups go out together: each one is a round trip to the database
+  const [attemptRes, solvedRes, questionsRes] = await Promise.all([
+    dailyChallenge
+      ? supabase.from('attempts').select('*').eq('user_id', user.id).eq('challenge_date', challengeDate).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+    dailyChallenge
+      ? supabase.from('questions').select('id, topic, difficulty, question, options').in('id', dailyChallenge.question_ids)
+      : Promise.resolve({ data: [] }),
+  ])
 
-    if (attempt) {
-       const { count } = await supabase
-         .from('attempts')
-         .select('*', { count: 'exact', head: true })
-         .eq('challenge_date', today)
-         .lt('created_at', attempt.created_at)
-       if (count === 0) {
-         isFirstAttempt = true
-       }
-    }
-  }
-
-  // Fetch user total solved attempts count
-  const { count: solvedAttemptsCount } = await supabase
-    .from('attempts')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-
-  const solvedCount = solvedAttemptsCount || 0
-
+  const attempt = attemptRes.data
+  const solvedCount = solvedRes.count || 0
   // Questions never include answers; answers are merged in only after this
   // user has submitted (get_arena_review enforces that in the database).
-  let questions: any[] = []
-  if (dailyChallenge) {
-    const { data: qData } = await supabase
-      .from('questions')
-      .select('id, topic, difficulty, question, options')
-      .in('id', dailyChallenge.question_ids)
-    questions = qData || []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let questions: any[] = questionsRes.data || []
+  let isFirstAttempt = false
 
-    if (attempt && questions.length > 0) {
-      const { data: review, error: reviewError } = await supabase.rpc('get_arena_review', { p_date: challengeDate })
+  if (dailyChallenge && attempt) {
+    const [earlierRes, reviewRes] = await Promise.all([
+      supabase.from('attempts').select('*', { count: 'exact', head: true })
+        .eq('challenge_date', today).lt('created_at', attempt.created_at),
+      questions.length > 0 ? supabase.rpc('get_arena_review', { p_date: challengeDate }) : Promise.resolve({ data: null, error: null }),
+    ])
+    isFirstAttempt = earlierRes.count === 0
+
+    if (questions.length > 0) {
       let answerMap = new Map<string, string>()
-      if (!reviewError && Array.isArray(review)) {
-        answerMap = new Map(review.map((r: { id: string; correct_answer: string }) => [r.id, r.correct_answer]))
+      if (!reviewRes.error && Array.isArray(reviewRes.data)) {
+        answerMap = new Map(reviewRes.data.map((r: { id: string; correct_answer: string }) => [r.id, r.correct_answer]))
       } else {
         // Legacy schema: answers are still column-readable
         const { data: legacy } = await supabase
