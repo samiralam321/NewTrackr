@@ -1,12 +1,13 @@
 'use client'
 
 import React from 'react'
-import { isUserAdmin } from '@/lib/utils/streak'
+import { isUserAdmin, type AdminIdentity } from '@/lib/utils/streak'
 
 export type VerifiedBadgeProps = {
   level?: number | null | undefined
   size?: 'xs' | 'sm' | 'md' | 'lg'
-  nameOrHandle?: string | null
+  /** Profile (id/username) used to recognise the creator account */
+  nameOrHandle?: AdminIdentity
   className?: string
   showTooltip?: boolean
   tooltipAlign?: 'center' | 'left' | 'right'
@@ -42,7 +43,7 @@ export function VerifiedBadge({
     1: {
       title: isAdmin ? 'Verified Admin' : 'Verified Account',
       desc: isAdmin 
-        ? 'Samir Alam (@samCPer) · Trackr Creator & Admin'
+        ? 'Trackr Creator & Admin'
         : 'Earned by posting for 5 consecutive days.',
       rosetteColor: '#1D9BF0', // Official Twitter Verified Blue
       checkColor: '#FFFFFF',

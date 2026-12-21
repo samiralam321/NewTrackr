@@ -95,7 +95,7 @@ export function EmbeddedQuoteCard({
 
   const authorName = localPost.profiles?.full_name || 'Student'
   const handle = getUserHandle(localPost.profiles)
-  const badgeLevel = getBadgeLevel(localPost.profiles?.consistency_score, localPost.profiles?.full_name)
+  const badgeLevel = getBadgeLevel(localPost.profiles?.consistency_score, localPost.profiles)
   const avatarUrl = localPost.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=7C3AED&color=fff&size=80`
   const profileUrl = `/profile/${localPost.profiles?.username ? localPost.profiles.username.replace(/^@/, '') : localPost.user_id}`
 
@@ -164,7 +164,7 @@ export function EmbeddedQuoteCard({
                 {authorName}
               </Link>
               <span className="shrink-0 flex items-center">
-                <VerifiedBadge level={badgeLevel} nameOrHandle={authorName} size="xs" />
+                <VerifiedBadge level={badgeLevel} nameOrHandle={localPost.profiles} size="xs" />
               </span>
               <span className="text-[11px] sm:text-[11.5px] text-gray-400 dark:text-gray-500 font-normal truncate shrink min-w-[15px] max-w-full">
                 {handle}

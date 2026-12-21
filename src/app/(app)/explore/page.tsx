@@ -1,59 +1,33 @@
-'use client'
+import { redirect } from "next/navigation"
+import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
+import { RightSidebar } from "@/components/layout/right-sidebar"
+import { ExploreClient } from "@/components/explore/explore-client"
 
-import React from "react"
-import { Compass, Sparkles, Rocket } from "lucide-react"
-import LiquidChrome from "@/components/ui/LiquidChrome"
+export const dynamic = 'force-dynamic'
+export const metadata = { title: "Explore" }
 
-export default function ExplorePage() {
+export default async function ExplorePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tag?: string | string[]; q?: string | string[] }>
+}) {
+  const { user, profile } = await getAuthenticatedUserAndProfile()
+  if (!user) redirect('/auth?redirectTo=/explore')
+
+  const params = await searchParams
+  const rawTag = Array.isArray(params.tag) ? params.tag[0] : params.tag
+  const initialTag = rawTag ? rawTag.slice(0, 40) : undefined
+  const rawQuery = Array.isArray(params.q) ? params.q[0] : params.q
+  const initialQuery = rawQuery ? rawQuery.slice(0, 80) : undefined
+
   return (
-    <div className="relative flex h-full w-full min-h-full overflow-hidden bg-[#050508] transition-colors duration-300">
-      {/* LiquidChrome Canvas Background */}
-      <div className="absolute inset-0 w-full h-full z-0 overflow-hidden">
-        <LiquidChrome
-          baseColor={[0.1, 0.1, 0.1]}
-          speed={0.15}
-          amplitude={0.4}
-          frequencyX={3}
-          frequencyY={3}
-          interactive={true}
-        />
-        {/* Subtle vignette / ambiance overlay so text stands out crisply */}
-        <div className="absolute inset-0 bg-black/30 pointer-events-none" />
-      </div>
-
-      <main className="relative z-10 flex-1 overflow-y-auto px-4 md:px-10 py-6 md:py-8 flex flex-col items-center justify-center text-center">
-        <div className="max-w-xl mx-auto space-y-8 flex flex-col items-center backdrop-blur-xl bg-black/40 border border-white/10 p-8 md:p-12 rounded-3xl shadow-2xl">
-          {/* Animated Icon Container */}
-          <div className="relative flex items-center justify-center">
-            {/* Background glow */}
-            <div className="absolute inset-0 bg-violet-500/30 blur-3xl rounded-full"></div>
-            
-            <div className="relative w-28 h-28 bg-gradient-to-br from-violet-600/30 to-fuchsia-600/30 rounded-full flex items-center justify-center border border-violet-400/40 shadow-xl shadow-violet-500/20 animate-bounce" style={{ animationDuration: '3s' }}>
-              <Compass className="w-12 h-12 text-violet-300" />
-            </div>
-            
-            {/* Sparkles */}
-            <Sparkles className="absolute -top-2 -right-4 w-6 h-6 text-yellow-300 animate-pulse" />
-            <Sparkles className="absolute bottom-4 -left-6 w-5 h-5 text-fuchsia-300 animate-pulse" style={{ animationDelay: '1s' }} />
-          </div>
-
-          <div className="space-y-4">
-            <h1 className="text-4xl md:text-5xl font-black tracking-tight text-white">
-              Discover <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-fuchsia-300 to-indigo-300">More</span>
-            </h1>
-            <p className="text-lg text-gray-300 leading-relaxed max-w-md mx-auto">
-              We're currently crafting an exciting new way to explore content, discover peers, and learn together. The arena is expanding.
-            </p>
-          </div>
-
-          <div className="pt-2">
-            <div className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/15 backdrop-blur-md rounded-full text-sm font-semibold text-white border border-white/15 shadow-sm transition-colors">
-              <Rocket className="w-4 h-4 text-violet-400" />
-              <span>Coming Soon</span>
-            </div>
-          </div>
-        </div>
+    <div className="flex h-full w-full overflow-hidden bg-white dark:bg-[#000000]">
+      <main className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] shrink-0">
+        <ExploreClient key={`${initialTag || ''}|${initialQuery || ''}`} initialTag={initialTag} initialQuery={initialQuery} currentUserId={user.id} />
       </main>
+      <div className="w-[360px] xl:w-[390px] 2xl:w-[410px] h-full overflow-y-auto no-scrollbar hidden lg:flex flex-col bg-white dark:bg-[#000000] shrink-0">
+        <RightSidebar profile={profile} currentUserId={user.id} />
+      </div>
     </div>
   )
 }

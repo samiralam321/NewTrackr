@@ -21,6 +21,10 @@ function getSigningSecret(): string | null {
   )
 }
 
+function isMissingFunction(err: { code?: string } | null): boolean {
+  return !!err && (err.code === "PGRST202" || err.code === "42883")
+}
+
 function verifyArenaStartCookie(
   rawCookie: string | undefined,
   userId: string,
@@ -71,6 +75,33 @@ export async function POST(req: NextRequest) {
     }
 
     const { challengeDate, answers, clientTimeTaken } = parsed.data
+
+    // Preferred: atomic, server-timed grading inside the database
+    const { data: graded, error: rpcError } = await supabase.rpc("submit_arena_attempt", {
+      p_date: challengeDate,
+      p_answers: answers,
+    })
+    if (!rpcError && graded) {
+      const result = graded as { score: number; accuracy: number; rank: string; streak: number }
+      const response = NextResponse.json({ success: true, ...result })
+      response.cookies.delete("trackr_arena_start")
+      return response
+    }
+    if (rpcError && !isMissingFunction(rpcError)) {
+      const status = rpcError.code === "23505" ? 409 : rpcError.code === "P0002" ? 404 : 400
+      const message =
+        status === 409 ? "Challenge already submitted for this date"
+        : status === 404 ? "Challenge not found"
+        : "This challenge is not open for submissions"
+      return NextResponse.json({ error: message }, { status })
+    }
+
+    // ---- Legacy path (database migration not applied yet) ----
+    const today = new Date()
+    const submitted = new Date(`${challengeDate}T00:00:00Z`)
+    if (Math.abs(today.getTime() - submitted.getTime()) > 2 * 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ error: "This challenge is not open for submissions" }, { status: 400 })
+    }
 
     // Prevent duplicate attempt submission
     const { data: existingAttempt } = await supabase
@@ -130,7 +161,7 @@ export async function POST(req: NextRequest) {
     const authoritativeTimeTaken =
       cookieElapsed !== null
         ? Math.min(600, Math.max(clientTimeTaken, Math.max(0, cookieElapsed - 2)))
-        : Math.min(600, Math.max(0, clientTimeTaken))
+        : 600 // No verifiable start time: charge the full 10 minutes
 
     // Scoring Formula: (Correct * 100) - (Time * 0.5) - (Wrong * 20)
     const rawScore = correctCount * 100 - authoritativeTimeTaken * 0.5 - wrongCount * 20

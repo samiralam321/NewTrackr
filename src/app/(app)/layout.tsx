@@ -6,6 +6,7 @@ import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { PresenceProvider } from "@/components/providers/presence-provider"
 import { CongratulationsModal } from "@/components/ui/congratulations-modal"
 import { redirect } from "next/navigation"
+import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,7 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="w-full h-screen overflow-hidden bg-white dark:bg-[#000000] text-[#0f1419] dark:text-[#e7e9ea] transition-colors duration-300 pb-16 md:pb-0 flex justify-center">
+    <div className="w-full h-screen h-[100dvh] overflow-hidden bg-white dark:bg-[#000000] text-[#0f1419] dark:text-[#e7e9ea] transition-colors duration-300 pb-16 md:pb-0 flex justify-center">
       <PresenceProvider userId={user?.id}>
         <div className="w-full max-w-[1300px] xl:max-w-[1380px] 2xl:max-w-[1450px] flex h-full mx-auto justify-center">
           <div className="hidden md:block shrink-0">
@@ -35,6 +36,7 @@ export default async function AppLayout({
         <MobilePostDrawer profile={profile} />
         <PostModal user={user} profile={profile} />
         <CongratulationsModal />
+        <KeyboardShortcuts />
       </PresenceProvider>
     </div>
   )

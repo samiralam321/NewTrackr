@@ -38,8 +38,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Identify signed-in senders from their session, not from the form body
+    const supabase = await createClient()
+    const user = await supabase.auth
+      .getUser()
+      .then(r => r.data.user)
+      .catch(() => null)
+
     const senderName = sanitizeText(parsed.data.name || 'Trackr User', 100) || 'Trackr User'
-    const senderEmail = (parsed.data.email || '').trim() || 'noreply@trackr.app'
+    const senderEmail = user?.email || (parsed.data.email || '').trim() || 'noreply@trackr.app'
+    const verifiedLabel = user ? 'signed-in account' : 'not signed in, unverified'
     const messageContent = sanitizeText(parsed.data.message, 2000)
     const customSubject = parsed.data.subject ? sanitizeText(parsed.data.subject, 150) : ''
 
@@ -73,7 +81,7 @@ export async function POST(req: NextRequest) {
           "_captcha": "false",
           "_replyto": senderEmail,
           "Sender": senderName,
-          "Email": senderEmail,
+          "Email": `${senderEmail} (${verifiedLabel})`,
           "Message": messageContent,
           "Sent At": new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         }),
@@ -84,10 +92,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Also record in Supabase messages for Creator if authenticated
     try {
-      const supabase = await createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-
-      if (user) {
+      if (user && user.id !== CREATOR_USER_ID) {
         await supabase.from('messages').insert({
           sender_id: user.id,
           receiver_id: CREATOR_USER_ID,

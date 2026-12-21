@@ -18,7 +18,11 @@ function getSigningSecret(): string | null {
   )
 }
 
-export function signArenaStartPayload(payload: string, secret: string): string {
+function isMissingFunction(err: { code?: string } | null): boolean {
+  return !!err && (err.code === "PGRST202" || err.code === "42883")
+}
+
+function signArenaStartPayload(payload: string, secret: string): string {
   return crypto.createHmac("sha256", secret).update(payload).digest("hex")
 }
 
@@ -40,6 +44,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid challengeDate" }, { status: 400 })
     }
 
+    // Preferred: the database records the start time (cannot be forged by the client)
+    const { error: rpcError } = await supabase.rpc("start_arena_attempt", {
+      p_date: parsed.data.challengeDate,
+    })
+    if (!rpcError) {
+      return NextResponse.json({ success: true })
+    }
+    if (!isMissingFunction(rpcError)) {
+      return NextResponse.json({ error: "Challenge is not open" }, { status: 400 })
+    }
+
+    // Legacy fallback: signed cookie timer
     const response = NextResponse.json({ success: true })
     const secret = getSigningSecret()
 

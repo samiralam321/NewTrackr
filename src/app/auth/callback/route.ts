@@ -48,7 +48,8 @@ function getAllowedForwardedOrigin(forwardedHost: string | null, fallbackOrigin:
     allowedHosts.add(process.env.VERCEL_URL.toLowerCase())
   }
 
-  if (allowedHosts.has(candidateHost) || /^[a-z0-9-]+\.vercel\.app$/.test(candidateHost)) {
+  // Only hosts we own: any other *.vercel.app would be an open redirect after login
+  if (allowedHosts.has(candidateHost)) {
     return `https://${candidateHost}`
   }
 

@@ -111,10 +111,11 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
         const sortedOthers = [...notFollowed, ...alreadyFollowed]
 
         // Samir Alam is always placed at the very TOP (#1)
-        const finalList: ProfileUser[] = [samirProfile]
+        // (never suggest people to themselves)
+        const finalList: ProfileUser[] = currentUserId === SAMIR_PINNED_USER_ID ? [] : [samirProfile]
         for (const p of sortedOthers) {
           if (finalList.length >= 5) break
-          if (p.id !== SAMIR_PINNED_USER_ID) {
+          if (p.id !== SAMIR_PINNED_USER_ID && p.id !== currentUserId) {
             finalList.push(p)
           }
         }
@@ -139,7 +140,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
 
   const handleToggleFollow = async (targetUserId: string) => {
     if (!currentUserId) {
-      window.location.href = '/login'
+      window.location.href = '/auth'
       return
     }
 
@@ -239,7 +240,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
           const isFollowing = !!followingMap[user.id]
           const isSelf = currentUserId === user.id
           const handle = getUserHandle(user)
-          const badgeLevel = getBadgeLevel(user.consistency_score, user.full_name)
+          const badgeLevel = getBadgeLevel(user?.consistency_score, user)
           const streak = user.consistency_score || 0
 
           return (
@@ -265,7 +266,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
                     <p className="text-[15px] sm:text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate group-hover:underline">
                       {user.full_name || "Student"}
                     </p>
-                    <VerifiedBadge level={badgeLevel} nameOrHandle={user.full_name} />
+                    <VerifiedBadge level={badgeLevel} nameOrHandle={user} />
                   </div>
                   <div className="flex items-center gap-1.5">
                     <p className="text-[14px] text-[#536471] dark:text-[#71767b] font-normal truncate">

@@ -1,5 +1,6 @@
 'use client'
 
+import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
@@ -8,7 +9,7 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
-import { updateUserStreakAndBadge } from "@/lib/utils/streak"
+import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 
 export function MobilePostDrawer({ profile }: { profile?: any }) {
   const pathname = usePathname()
@@ -128,10 +129,11 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         ? (content.trim() ? `${content.trim()}\n\n${finalSnippetBlock}` : finalSnippetBlock) 
         : content.trim()
 
+      const streakBefore = await getStreakSnapshot(supabase, userData.user.id)
       const { data: insertedPost, error } = await supabase.from('posts').insert({
         user_id: userData.user.id,
         content: finalPostContent,
-        tags: [],
+        tags: extractHashtags(finalPostContent),
         type: null,
         image_url: imageUrl
       }).select(`
@@ -159,7 +161,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
       // Update streak and handle badge achievements
       try {
-        const result = await updateUserStreakAndBadge(supabase, userData.user.id)
+        const result = await updateUserStreakAndBadge(supabase, userData.user.id, streakBefore)
         if (result) {
           window.dispatchEvent(
             new CustomEvent('profile-updated', {

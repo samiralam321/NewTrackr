@@ -482,7 +482,7 @@ export function CarbonCodeBlock({
             <button
               type="button"
               onClick={() => setIsExpanded(!isExpanded)}
-              className="flex items-center gap-1.5 font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
             >
               {isExpanded ? (
                 <>
@@ -496,7 +496,7 @@ export function CarbonCodeBlock({
                 </>
               )}
             </button>
-            <span className="text-[10px] font-mono tracking-wider bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent font-medium">
+            <span className="hidden sm:inline text-[10px] font-mono tracking-wider bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent font-medium">
               Learn. Code. Share. Repeat.
             </span>
           </div>

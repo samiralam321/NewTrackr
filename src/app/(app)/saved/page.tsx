@@ -9,9 +9,9 @@ export default async function SavedPage() {
   const { user, profile } = await getAuthenticatedUserAndProfile()
 
   return (
-    <div className="h-full w-full overflow-y-auto px-4 md:px-10 py-6 md:py-8 bg-[#FCFBFF] dark:bg-[#050505] transition-colors duration-300">
+    <div className="h-full w-full overflow-y-auto px-2 sm:px-4 md:px-10 py-4 sm:py-6 md:py-8 bg-[#FCFBFF] dark:bg-[#050505] transition-colors duration-300">
       <div className="max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-3 mb-5 sm:mb-8 px-2 sm:px-0">
           <Link href="/dashboard" prefetch={true} className="md:hidden p-2 -ml-2 text-gray-900 dark:text-white rounded-full hover:bg-gray-100 dark:hover:bg-[#1A1A24] transition-colors">
             <ChevronLeft className="w-6 h-6" />
           </Link>
@@ -24,7 +24,7 @@ export default async function SavedPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#0B0A10] rounded-3xl border border-gray-100 dark:border-[#2D2B3B] p-6 shadow-sm min-h-[500px] transition-colors duration-300">
+        <div className="bg-white dark:bg-[#0B0A10] rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-[#2D2B3B] p-1 sm:p-6 shadow-sm min-h-[500px] overflow-hidden transition-colors duration-300">
           <Feed savedOnlyFilter={true} currentUserIdProp={user?.id} currentUserProfileProp={profile} />
         </div>
       </div>

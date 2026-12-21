@@ -1,16 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, X } from 'lucide-react'
 
 const APP_BUILD_ID = 'trackr_v2.5_zero_blink_hero'
 
 export function ServiceWorkerRegister() {
   const [updateAvailable, setUpdateAvailable] = useState(false)
-  const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null)
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+      return
+    }
+
+    // In development the worker would cache un-hashed dev chunks and serve the
+    // offline page whenever the dev server restarts. Remove any leftover worker.
+    if (process.env.NODE_ENV !== 'production') {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => regs.forEach((r) => r.unregister()))
+        .catch(() => {})
+      if ('caches' in window) {
+        caches.keys().then((keys) => keys.filter((k) => k.startsWith('trackr-')).forEach((k) => caches.delete(k))).catch(() => {})
+      }
       return
     }
 
@@ -34,9 +46,13 @@ export function ServiceWorkerRegister() {
     }
 
     // 2. Auto-reload when new service worker takes control
+    // Only reload when an *existing* worker is replaced. On a first visit the new
+    // worker calls clients.claim(), which also fires controllerchange; reloading
+    // then would flash the page for every new visitor.
+    const hadController = !!navigator.serviceWorker.controller
     let isRefreshing = false
     const onControllerChange = () => {
-      if (!isRefreshing) {
+      if (hadController && !isRefreshing) {
         isRefreshing = true
         window.location.reload()
       }
@@ -46,7 +62,7 @@ export function ServiceWorkerRegister() {
     const registerSW = async () => {
       try {
         const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
-        setRegistration(reg)
+        registrationRef.current = reg
 
         // Force an immediate check for a new service worker from the server
         reg.update().catch(() => {})
@@ -76,8 +92,8 @@ export function ServiceWorkerRegister() {
 
     // 3. Re-check for updates whenever user switches back into the app on Android
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && registration) {
-        registration.update().catch(() => {})
+      if (document.visibilityState === 'visible' && registrationRef.current) {
+        registrationRef.current.update().catch(() => {})
       }
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -86,11 +102,12 @@ export function ServiceWorkerRegister() {
       navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [registration])
+  }, [])
 
   const handleUpdate = () => {
-    if (registration && registration.waiting) {
-      registration.waiting.postMessage({ type: 'SKIP_WAITING' })
+    const reg = registrationRef.current
+    if (reg && reg.waiting) {
+      reg.waiting.postMessage({ type: 'SKIP_WAITING' })
     }
     window.location.reload()
   }

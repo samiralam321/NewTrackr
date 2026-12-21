@@ -76,12 +76,11 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[], def
     const today = new Date().toISOString().split('T')[0]
     if (dateStr === today) return "Today"
     
-    const date = new Date(dateStr)
-    const yesterday = new Date()
-    yesterday.setDate(yesterday.getDate() - 1)
-    if (date.toISOString().split('T')[0] === yesterday.toISOString().split('T')[0]) return "Yesterday"
-    
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+    if (dateStr === yesterday) return "Yesterday"
+
+    // Arena dates are UTC calendar days; format them in UTC so they never shift a day
+    return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   }
 
   if (!isMounted) return null;
@@ -138,7 +137,7 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[], def
                 <Link href={`/profile/${attempt.profiles?.id}`} prefetch={true} className="inline-flex items-center gap-2 hover:underline decoration-violet-500 decoration-2 underline-offset-2">
                   <h4 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 transition-colors hover:text-violet-600 dark:hover:text-violet-400">
                     <span>{attempt.profiles?.full_name}</span>
-                    <VerifiedBadge level={getBadgeLevel(attempt.profiles?.consistency_score, attempt.profiles?.full_name)} nameOrHandle={attempt.profiles?.full_name} />
+                    <VerifiedBadge level={getBadgeLevel(attempt.profiles?.consistency_score, attempt.profiles)} nameOrHandle={attempt.profiles} />
                     {index === 0 && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
                   </h4>
                 </Link>

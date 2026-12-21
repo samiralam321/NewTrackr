@@ -22,8 +22,8 @@ const playfair = Playfair_Display({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Keep pinch-zoom available (accessibility); maximumScale only stops iOS input auto-zoom
   maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#7C3AED" },
@@ -48,6 +48,22 @@ export const metadata: Metadata = {
     telephone: false,
   },
   manifest: "/manifest.webmanifest",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://trackr-connect.vercel.app"),
+  keywords: ["students", "coding", "streak", "DSA", "learning in public", "hackathons", "accountability"],
+  openGraph: {
+    type: "website",
+    siteName: "Trackr",
+    title: "Trackr - Share Progress & Stay Accountable",
+    description:
+      "A focused space for students to share daily learning progress, build consistency, and become 1% better every day.",
+    images: [{ url: "/icon-512x512.png", width: 512, height: 512, alt: "Trackr" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Trackr - Share Progress & Stay Accountable",
+    description: "Share daily learning progress, build streaks and grow with other students.",
+    images: ["/icon-512x512.png"],
+  },
   icons: {
     icon: [
       { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
@@ -81,7 +97,9 @@ export default function RootLayout({
                 try {
                   var saved = localStorage.getItem('trackr-theme');
                   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  if (saved === 'dark' || (!saved && prefersDark)) {
+                  var p = location.pathname;
+                  var lightOnly = p === '/' || p.indexOf('/auth') === 0 || p === '/privacy' || p === '/terms';
+                  if (!lightOnly && (saved === 'dark' || (!saved && prefersDark))) {
                     document.documentElement.classList.add('dark');
                   } else {
                     document.documentElement.classList.remove('dark');

@@ -2,9 +2,32 @@ import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { InstallButton } from "@/components/pwa/InstallPWA"
+import { getCommunityStats, formatStat } from "@/lib/stats/community-stats"
 import { Flame, Code2, Trophy, Briefcase, AtSign, ShieldCheck, Star, Users, UsersRound, BookOpen, Target, Award, CheckCircle2, Zap, TrendingUp, ArrowRight } from "lucide-react"
 
-export default function LandingPage() {
+// Real community numbers, refreshed at most once an hour
+export const revalidate = 3600
+
+export default async function LandingPage() {
+  const stats = await getCommunityStats()
+  const showCounts = stats.students >= 50
+  const studentsLabel = showCounts ? `Join ${formatStat(stats.students)} students` : 'Built for student developers'
+  const collegesLabel = stats.colleges >= 10 ? `${formatStat(stats.colleges)} colleges connected` : 'Open to every college'
+
+  const statTiles = showCounts
+    ? [
+        { value: formatStat(stats.students), label: 'Students', color: 'text-violet-600' },
+        { value: formatStat(stats.posts), label: 'Progress Logs Shared', color: 'text-emerald-600' },
+        { value: formatStat(stats.colleges), label: 'Colleges', color: 'text-blue-600' },
+        { value: formatStat(stats.activeStreaks), label: 'Active Streaks Today', color: 'text-orange-500' },
+      ]
+    : [
+        { value: 'Free', label: 'For every student', color: 'text-violet-600' },
+        { value: '1 min', label: 'To log your progress', color: 'text-emerald-600' },
+        { value: 'Daily', label: 'Coding arena', color: 'text-blue-600' },
+        { value: '0', label: 'Algorithmic noise', color: 'text-orange-500' },
+      ]
+
   return (
     <div className="flex flex-col min-h-screen bg-white text-gray-900 overflow-x-hidden selection:bg-violet-100 selection:text-violet-900">
       <main className="flex-1">
@@ -67,7 +90,7 @@ export default function LandingPage() {
             
             {/* Centered Pill Badge */}
             <div className="inline-flex items-center gap-1.5 sm:gap-2 px-4 py-1.5 rounded-full bg-white/95 backdrop-blur-xs border border-violet-100 shadow-[0_4px_16px_rgba(107,70,193,0.08)] mb-6 sm:mb-8 animate-hero-badge">
-              <span className="text-xs sm:text-sm font-semibold text-[#2D2459]">Join 25,000+ students</span>
+              <span className="text-xs sm:text-sm font-semibold text-[#2D2459]">{studentsLabel}</span>
               <UsersRound className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#6B46C1] shrink-0" />
             </div>
 
@@ -105,7 +128,7 @@ export default function LandingPage() {
             <div className="mt-6 sm:mt-8 flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2 text-xs sm:text-sm font-medium text-[#4A3E72] animate-hero-subtitle">
               <div className="inline-flex items-center gap-1.5 sm:gap-2">
                 <Users className="w-4 h-4 text-[#6B46C1] shrink-0" />
-                <span>Join 200+ students</span>
+                <span>{showCounts ? `${formatStat(stats.students)} students` : 'Free forever'}</span>
               </div>
               <span className="hidden sm:inline-block h-3.5 w-px bg-violet-300/70" aria-hidden="true" />
               <div className="inline-flex items-center gap-1.5 sm:gap-2">
@@ -350,7 +373,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-gray-200/60 flex items-center text-xs font-semibold text-amber-600">
-                  <span>100+ colleges connected</span>
+                  <span>{collegesLabel}</span>
                 </div>
               </div>
 
@@ -480,12 +503,12 @@ export default function LandingPage() {
                     Supportive Campus Community
                   </h3>
                   <p className="text-sm text-gray-500 leading-relaxed">
-                    Find teammates for hackathons like SIH, ask questions, learn from seniors, and connect with peers across 100+ colleges nationwide.
+                    Find teammates for hackathons like SIH, ask questions, learn from seniors, and connect with peers from colleges nationwide.
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-gray-100 flex items-center gap-1.5 text-xs font-semibold text-pink-600">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>100+ colleges connected</span>
+                  <span>{collegesLabel}</span>
                 </div>
               </div>
             </div>
@@ -509,22 +532,12 @@ export default function LandingPage() {
 
             {/* Impact Metrics Banner */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-16 text-center">
-              <div className="bg-[#FAF9FF] p-6 rounded-2xl border border-gray-100 shadow-sm">
-                <span className="text-3xl sm:text-4xl font-bold text-violet-600">25K+</span>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Active Students</p>
-              </div>
-              <div className="bg-[#FAF9FF] p-6 rounded-2xl border border-gray-100 shadow-sm">
-                <span className="text-3xl sm:text-4xl font-bold text-emerald-600">150K+</span>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Daily Logs Shared</p>
-              </div>
-              <div className="bg-[#FAF9FF] p-6 rounded-2xl border border-gray-100 shadow-sm">
-                <span className="text-3xl sm:text-4xl font-bold text-blue-600">100+</span>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Colleges Connected</p>
-              </div>
-              <div className="bg-[#FAF9FF] p-6 rounded-2xl border border-gray-100 shadow-sm">
-                <span className="text-3xl sm:text-4xl font-bold text-orange-500">98%</span>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">Consistency Rate</p>
-              </div>
+              {statTiles.map(tile => (
+                <div key={tile.label} className="bg-[#FAF9FF] p-6 rounded-2xl border border-gray-100 shadow-sm">
+                  <span className={`text-3xl sm:text-4xl font-bold tabular-nums ${tile.color}`}>{tile.value}</span>
+                  <p className="text-xs sm:text-sm font-medium text-gray-500 mt-1">{tile.label}</p>
+                </div>
+              ))}
             </div>
 
             {/* Student Stories Cards */}
@@ -623,7 +636,7 @@ export default function LandingPage() {
                   Ready to build your future?
                 </h2>
                 <p className="text-base text-[#615C75] mb-8 leading-relaxed">
-                  Join thousands of students who are showing up every single day to master code and land great careers.
+                  Join students who are showing up every single day to master code and land great careers.
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-4">
                   <Link
@@ -659,14 +672,16 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <img src="/logo.png" alt="Trackr" className="w-8 h-8 object-contain" />
             <span className="font-bold text-gray-900 tracking-tight text-lg">Trackr</span>
-            <span className="text-xs text-gray-400 ml-2">© 2026 Trackr. Built for ambitious students.</span>
+            <span className="text-xs text-gray-400 ml-2">© {new Date().getFullYear()} Trackr. Built for ambitious students.</span>
           </div>
 
-          <div className="flex items-center gap-6 text-sm font-medium text-gray-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-medium text-gray-500">
             <a href="#features" className="hover:text-violet-600 transition-colors">Features</a>
             <a href="#how-it-works" className="hover:text-violet-600 transition-colors">How it Works</a>
             <a href="#why-trackr" className="hover:text-violet-600 transition-colors">Why Trackr?</a>
             <a href="#community" className="hover:text-violet-600 transition-colors">Community</a>
+            <Link href="/privacy" className="hover:text-violet-600 transition-colors">Privacy</Link>
+            <Link href="/terms" className="hover:text-violet-600 transition-colors">Terms</Link>
             <Link href="/auth" className="hover:text-violet-600 transition-colors">Log In</Link>
           </div>
         </div>

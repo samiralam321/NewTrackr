@@ -17,7 +17,7 @@ export default async function DashboardPage() {
 
   const displayName = profile?.full_name 
     ? profile.full_name.split(' ')[0] 
-    : (user.user_metadata?.full_name ? user.user_metadata.full_name.split(' ')[0] : 'Samir')
+    : (user.user_metadata?.full_name ? user.user_metadata.full_name.split(' ')[0] : 'there')
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-white dark:bg-[#000000]">

@@ -9,6 +9,15 @@ import { redirect } from "next/navigation"
 
 export const dynamic = 'force-dynamic'
 
+function pickRandom<T>(items: T[], count: number): T[] {
+  const copy = [...items]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy.slice(0, count)
+}
+
 export default async function ChallengesPage() {
   const { user, profile } = await getAuthenticatedUserAndProfile()
 
@@ -19,58 +28,38 @@ export default async function ChallengesPage() {
   const supabase = await createClient()
   const today = new Date().toISOString().split('T')[0]
 
-  let dailyChallenge = null
-  const { data: todayChallenge } = await supabase
-    .from('daily_challenges')
-    .select('question_ids, date')
-    .eq('date', today)
-    .maybeSingle()
-  
-  if (todayChallenge) {
-    dailyChallenge = todayChallenge
+  let dailyChallenge: { question_ids: string[]; date: string } | null = null
+
+  // Preferred path: the database creates today's challenge atomically (see
+  // migrations/20261220_security_hardening_v2.sql). Falls back to a read-only
+  // lookup when that migration has not been applied yet.
+  const { data: ensuredIds, error: ensureError } = await supabase.rpc('ensure_daily_challenge', { p_date: today })
+  if (!ensureError && Array.isArray(ensuredIds) && ensuredIds.length > 0) {
+    dailyChallenge = { question_ids: ensuredIds as string[], date: today }
   } else {
-    // Generate fresh quiz for today (Just-In-Time)
-    const { data: allQuestions } = await supabase
-      .from('questions')
-      .select('id')
-      
-    if (allQuestions && allQuestions.length >= 5) {
-      // Shuffle and pick 5 unique questions
-      const shuffled = allQuestions.sort(() => 0.5 - Math.random())
-      const selectedIds = shuffled.slice(0, 5).map(q => q.id)
-      
-      const { data: newChallenge, error } = await supabase
-        .from('daily_challenges')
-        .insert({
-          date: today,
-          question_ids: selectedIds
-        })
-        .select('question_ids, date')
-        .maybeSingle()
-        
-      if (error) {
-        // If it failed (e.g. concurrent insert from another user), just fetch the newly created one
-        const { data: concurrentChallenge } = await supabase
+    const { data: todayChallenge } = await supabase
+      .from('daily_challenges')
+      .select('question_ids, date')
+      .eq('date', today)
+      .maybeSingle()
+    dailyChallenge = todayChallenge
+
+    // Legacy just-in-time generation for databases without the RPC
+    if (!dailyChallenge) {
+      const { data: pool } = await supabase.from('questions').select('id').limit(500)
+      if (pool && pool.length >= 5) {
+        const selectedIds = pickRandom(pool.map(q => q.id), 5)
+        await supabase.from('daily_challenges').insert({ date: today, question_ids: selectedIds })
+        const { data: created } = await supabase
           .from('daily_challenges')
           .select('question_ids, date')
           .eq('date', today)
           .maybeSingle()
-        dailyChallenge = concurrentChallenge
-      } else {
-        dailyChallenge = newChallenge
+        dailyChallenge = created
       }
-    } else {
-      // Complete fallback if database doesn't have 5 questions (e.g., completely fresh seed)
-      const { data: latest } = await supabase
-        .from('daily_challenges')
-        .select('question_ids, date')
-        .order('date', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      dailyChallenge = latest
     }
   }
-  
+
   const challengeDate = dailyChallenge?.date || today
 
   let attempt = null
@@ -102,29 +91,42 @@ export default async function ChallengesPage() {
     .select('*', { count: 'exact', head: true })
     .eq('user_id', user.id)
 
-  const solvedCount = (solvedAttemptsCount && solvedAttemptsCount > 0) ? solvedAttemptsCount : 12
+  const solvedCount = solvedAttemptsCount || 0
 
-  // Fetch questions: expose correct_answer ONLY after an attempt is already recorded
+  // Questions never include answers; answers are merged in only after this
+  // user has submitted (get_arena_review enforces that in the database).
   let questions: any[] = []
   if (dailyChallenge) {
-    const columns = attempt
-      ? 'id, topic, difficulty, question, options, correct_answer'
-      : 'id, topic, difficulty, question, options'
     const { data: qData } = await supabase
       .from('questions')
-      .select(columns)
+      .select('id, topic, difficulty, question, options')
       .in('id', dailyChallenge.question_ids)
-    
     questions = qData || []
+
+    if (attempt && questions.length > 0) {
+      const { data: review, error: reviewError } = await supabase.rpc('get_arena_review', { p_date: challengeDate })
+      let answerMap = new Map<string, string>()
+      if (!reviewError && Array.isArray(review)) {
+        answerMap = new Map(review.map((r: { id: string; correct_answer: string }) => [r.id, r.correct_answer]))
+      } else {
+        // Legacy schema: answers are still column-readable
+        const { data: legacy } = await supabase
+          .from('questions')
+          .select('id, correct_answer')
+          .in('id', dailyChallenge.question_ids)
+        answerMap = new Map((legacy || []).map((r: { id: string; correct_answer: string }) => [r.id, r.correct_answer]))
+      }
+      questions = questions.map(q => ({ ...q, correct_answer: answerMap.get(q.id) ?? null }))
+    }
   }
 
   const topBarNode = (
     <ArenaTopBar
-      streak={profile?.streak || 3}
-      rank={profile?.challenge_rank || "Silver"}
+      streak={profile?.streak || 0}
+      rank={profile?.challenge_rank || "Unranked"}
       solvedCount={solvedCount}
       userAvatar={profile?.avatar_url}
-      userName={profile?.full_name || "Samir Alam"}
+      userName={profile?.full_name || "Student"}
     />
   )
 
@@ -161,7 +163,7 @@ export default async function ChallengesPage() {
            <div className="flex flex-col items-center justify-center p-12 bg-white rounded-3xl border border-gray-100 shadow-sm my-auto">
               <Clock className="w-16 h-16 text-gray-300 mb-4" />
               <h2 className="text-2xl font-bold text-gray-900 mb-2">No Challenge Yet</h2>
-              <p className="text-gray-500 text-center max-w-md">The arena is currently preparing today's challenge. Check back soon!</p>
+              <p className="text-gray-500 text-center max-w-md">The arena is currently preparing today&apos;s challenge. Check back soon!</p>
            </div>
         ) : attempt ? (
            <div className="space-y-6">

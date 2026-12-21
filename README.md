@@ -351,6 +351,18 @@ ADMIN_SECRET_KEY=generate-a-secure-random-token
 ### 4. Database Setup
 Execute `supabase_schema.sql` in your Supabase SQL Editor to provision all tables, Row Level Security policies, storage buckets, and triggers.
 
+Then run the files in `migrations/` in date order, ending with
+`migrations/20261220_security_hardening_v2.sql`. That last migration:
+
+- hides Daily Arena answers from the public API and grades attempts inside the database
+  (`start_arena_attempt`, `submit_arena_attempt`, `get_arena_review`, `ensure_daily_challenge`),
+- computes posting streaks in a trigger and blocks direct client writes to streak/rank columns,
+- stops message receivers from editing message text, removes the open write policy on `opportunities`,
+- de-duplicates like/follow notifications and adds a `reports` table for the Report button.
+
+It is idempotent, so running it twice is safe. The app keeps working before it is applied
+(legacy fallbacks), but the security fixes only take effect once it runs.
+
 ### 5. Run Development Server
 ```bash
 npm run dev

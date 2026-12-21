@@ -233,7 +233,7 @@ export function PostDetailClient({
 
   const authorName = post.profiles?.full_name || 'User'
   const handle = getUserHandle(post.profiles)
-  const badgeLevel = getBadgeLevel(post.profiles?.consistency_score, post.profiles?.full_name)
+  const badgeLevel = getBadgeLevel(post.profiles?.consistency_score, post.profiles)
   const avatarUrl = post.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=7C3AED&color=fff&size=80`
 
   return (
@@ -270,7 +270,7 @@ export function PostDetailClient({
                 <Link href={`/profile/${post.user_id}`} className="font-bold text-[16px] text-gray-900 dark:text-white hover:underline truncate">
                   {authorName}
                 </Link>
-                <VerifiedBadge level={badgeLevel} nameOrHandle={authorName} />
+                <VerifiedBadge level={badgeLevel} nameOrHandle={post.profiles} />
               </div>
               <p className="text-[13px] text-[#536471] dark:text-[#71767b] font-normal truncate">
                 {handle}
@@ -405,7 +405,7 @@ export function PostDetailClient({
                     {comment.profiles?.full_name}
                   </Link>
                   <span className="shrink-0 flex items-center">
-                    <VerifiedBadge level={getBadgeLevel(comment.profiles?.consistency_score, comment.profiles?.full_name)} size="xs" />
+                    <VerifiedBadge level={getBadgeLevel(comment.profiles?.consistency_score, comment.profiles)} size="xs" />
                   </span>
                   <span className="text-[12px] text-gray-400 dark:text-gray-500 shrink-0 select-none">·</span>
                   <span className="text-[12px] text-gray-400 dark:text-gray-500 shrink-0 whitespace-nowrap">{formatTimeCompact(comment.created_at)}</span>

@@ -1,10 +1,11 @@
 'use client'
 
+import { extractHashtags } from "@/lib/explore/trending"
 import React, { useState, useRef, useEffect } from 'react'
 import { X, Smile, Loader2 } from 'lucide-react'
 import { Post } from '@/lib/supabase/types'
 import { createClient } from '@/lib/supabase/client'
-import { updateUserStreakAndBadge } from '@/lib/utils/streak'
+import { updateUserStreakAndBadge, getStreakSnapshot } from '@/lib/utils/streak'
 import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
 
 interface QuoteModalProps {
@@ -196,7 +197,7 @@ export function QuoteModal({
     if (!commentary.trim() || !targetPost) return
     const currentUid = user?.id || profile?.id || currentUserProfile?.id
     if (!currentUid) {
-      window.location.href = '/login'
+      window.location.href = '/auth'
       return
     }
 
@@ -206,8 +207,7 @@ export function QuoteModal({
       const quoteTag = `quote:${targetPost.id}`
 
       // Auto-extract hashtags
-      const tagRegex = /#[\w-]+/g
-      const extractedTags: string[] = trimmed.match(tagRegex) || []
+      const extractedTags: string[] = extractHashtags(trimmed)
       const finalTags = Array.from(new Set([quoteTag, ...extractedTags]))
 
       const payload: any = {
@@ -219,6 +219,8 @@ export function QuoteModal({
         image_url: null,
         quoted_post_id: targetPost.id
       }
+
+      const streakBefore = await getStreakSnapshot(supabase, currentUid)
 
       let res = await supabase
         .from('posts')
@@ -278,7 +280,7 @@ export function QuoteModal({
 
       // Update user streak
       try {
-        await updateUserStreakAndBadge(supabase, currentUid)
+        await updateUserStreakAndBadge(supabase, currentUid, streakBefore)
       } catch (e) {}
 
       // Dispatch real-time post-created event

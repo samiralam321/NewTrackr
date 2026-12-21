@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, MapPin, Calendar, Edit2, Users, Compass, FileText, MessageCircle, Bookmark, Heart, Award, ArrowLeft, Lock, Link2 } from "lucide-react"
+import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, Edit2, Users, Compass, FileText, MessageCircle, Bookmark, Heart, Award, ArrowLeft, Lock, Link2 } from "lucide-react"
 import { EditProfileDialog } from "@/components/profile/edit-profile-dialog"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -205,7 +205,7 @@ export function ProfileDashboard({
   }
 
   // Verification Progress calculation
-  const currentBadgeLevel = getBadgeLevel(profileState?.consistency_score, profileState?.full_name)
+  const currentBadgeLevel = getBadgeLevel(profileState?.consistency_score, profileState)
   let nextTierName = ""
   let nextTierTarget = 0
   let nextTierBadgeLevel = 0
@@ -324,7 +324,7 @@ export function ProfileDashboard({
             <div className="mt-4">
               <h1 className="text-2xl md:text-3xl font-bold text-[#0f1419] dark:text-[#e7e9ea] flex items-center gap-2">
                 {profileState?.full_name || 'Anonymous User'}
-                <VerifiedBadge level={currentBadgeLevel} nameOrHandle={profileState?.username || profileState?.full_name} size="md" />
+                <VerifiedBadge level={currentBadgeLevel} nameOrHandle={profileState} size="md" />
               </h1>
 
               <p className="text-[15px] text-[#536471] dark:text-[#71767b] font-normal mt-0.5">
@@ -366,10 +366,6 @@ export function ProfileDashboard({
                     <span className="truncate max-w-[220px]">{profileState.website.replace(/^https?:\/\/(www\.)?/, '')}</span>
                   </a>
                 )}
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 shrink-0" />
-                  India
-                </div>
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 shrink-0" />
                   Joined {joinedDate}

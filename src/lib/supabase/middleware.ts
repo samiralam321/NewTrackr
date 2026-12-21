@@ -25,6 +25,10 @@ export async function updateSession(request: NextRequest) {
     pathname === '/manifest.webmanifest' ||
     pathname === '/manifest.json' ||
     pathname === '/offline' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/api') ||
     pathname.startsWith('/icon-') ||
@@ -103,10 +107,13 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  let user = null
+  // getClaims() refreshes an expired session like getUser() does, but verifies the
+  // JWT locally when the project uses asymmetric signing keys, so most requests
+  // skip a round trip to Supabase Auth. Pages still call getUser() before reading data.
+  let user: { id: string } | null = null
   try {
-    const { data } = await supabase.auth.getUser()
-    user = data?.user || null
+    const { data } = await supabase.auth.getClaims()
+    user = data?.claims?.sub ? { id: data.claims.sub } : null
   } catch (err) {
     console.warn("Middleware caught auth session error:", err)
     user = null

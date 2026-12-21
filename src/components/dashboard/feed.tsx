@@ -244,7 +244,7 @@ export function Feed({
   const handleRepost = async (target: Post | string) => {
     const uid = currentUserId || currentUserIdProp
     if (!uid) {
-      window.location.href = '/login'
+      window.location.href = '/auth'
       return
     }
 
@@ -830,7 +830,7 @@ export function Feed({
   const toggleLike = async (postId: string, currentlyLiked: boolean) => {
     const uid = currentUserId || currentUserIdProp
     if (!uid) {
-      window.location.href = '/login'
+      window.location.href = '/auth'
       return
     }
 
@@ -1084,13 +1084,25 @@ export function Feed({
 
   const handleReportSubmit = async () => {
     if (!reportPostId || !reportReason.trim() || !currentUserId) return
-    
-    // Simulate API call for reporting
-    setTimeout(() => {
-      setReportPostId(null)
-      setReportReason("")
-      alert("Post reported successfully. Thank you for keeping Trackr safe.")
-    }, 500)
+
+    const reportedPost = posts.find(p => p.id === reportPostId)
+    const { error } = await supabase.from('reports').insert({
+      reporter_id: currentUserId,
+      post_id: reportPostId,
+      reported_user_id: reportedPost?.user_id ?? null,
+      reason: reportReason.trim().slice(0, 1000),
+    })
+
+    // 23505 = already reported by this user; treat as success
+    if (error && (error as any).code !== '23505') {
+      console.error('Report failed:', error)
+      alert("We couldn't send your report right now. Please try again in a moment.")
+      return
+    }
+
+    setReportPostId(null)
+    setReportReason("")
+    alert("Thanks — your report was sent to the moderators.")
   }
 
   const handleBlockSubmit = async () => {
@@ -1155,7 +1167,17 @@ export function Feed({
       {isLoading ? (
         <FeedListSkeleton count={4} />
       ) : posts.length === 0 ? (
-        <div className="text-center py-16 text-[#536471] dark:text-[#71767b] text-[15px]">No progress shared yet. Be the first to post!</div>
+        <FeedEmptyState
+          kind={
+            followingOnlyFilter ? 'following'
+            : collegeOnlyFilter ? 'college'
+            : eventsOnlyFilter ? 'events'
+            : opportunitiesOnlyFilter ? 'opportunities'
+            : savedOnlyFilter ? 'saved'
+            : userIdFilter ? 'profile'
+            : 'all'
+          }
+        />
       ) : posts
           .filter(p => !hiddenUserIds.includes(p.user_id))
           .filter((post, idx, arr) => {
@@ -1228,7 +1250,7 @@ export function Feed({
                       {post.profiles?.full_name || 'Anonymous User'}
                     </Link>
                     <span className="shrink-0 flex items-center">
-                      <VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles?.full_name)} nameOrHandle={post.profiles?.full_name} size="sm" />
+                      <VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles)} nameOrHandle={post.profiles} size="sm" />
                     </span>
                     <span className="text-[13px] sm:text-[14px] text-[#536471] dark:text-[#71767b] font-normal truncate shrink min-w-[20px] max-w-full">
                       {getUserHandle(post.profiles)}
@@ -1580,7 +1602,7 @@ export function Feed({
                         <div className="bg-gray-50 dark:bg-[#1A1A24] rounded-2xl rounded-tl-none px-4 py-2.5 flex-1 transition-colors">
                           <p className="text-[14px] font-bold text-[#0f1419] dark:text-[#e7e9ea] mb-0.5 flex items-center gap-1.5 flex-wrap">
                             <span>{comment.profiles?.full_name}</span>
-                            <VerifiedBadge level={getBadgeLevel(comment.profiles?.consistency_score, comment.profiles?.full_name)} nameOrHandle={comment.profiles?.full_name} />
+                            <VerifiedBadge level={getBadgeLevel(comment.profiles?.consistency_score, comment.profiles)} nameOrHandle={comment.profiles} />
                             {(comment as any).created_at && (
                               <>
                                 <span className="text-[#536471] dark:text-[#71767b] text-[12px] font-normal">·</span>
@@ -1762,6 +1784,35 @@ export function Feed({
           <Check className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
           <span>{copiedToast}</span>
         </div>
+      )}
+    </div>
+  )
+}
+
+
+const EMPTY_COPY: Record<string, { title: string; body: string; href?: string; cta?: string }> = {
+  following: { title: 'Your Following feed is empty', body: 'Follow a few students and their progress will show up here.', href: '/explore', cta: 'Find students' },
+  college: { title: 'Nothing from your college yet', body: 'Posts from students at your college appear here. Make sure your college is set on your profile.', href: '/profile', cta: 'Edit profile' },
+  events: { title: 'No event posts yet', body: 'Posts about hackathons, workshops and meetups show up here.' },
+  opportunities: { title: 'No opportunity posts yet', body: 'Posts about internships, placements and hackathons show up here.' },
+  saved: { title: 'Nothing saved yet', body: 'Tap the bookmark on any post to keep it here.' },
+  profile: { title: 'No posts yet', body: 'Progress shared here will show on this profile.' },
+  all: { title: 'No progress shared yet', body: 'Be the first to post what you learned today.' },
+}
+
+function FeedEmptyState({ kind }: { kind: keyof typeof EMPTY_COPY }) {
+  const copy = EMPTY_COPY[kind] || EMPTY_COPY.all
+  return (
+    <div className="text-center px-6 py-16">
+      <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{copy.title}</p>
+      <p className="mt-1.5 text-[15px] text-[#536471] dark:text-[#71767b] max-w-sm mx-auto">{copy.body}</p>
+      {copy.href && copy.cta && (
+        <Link
+          href={copy.href}
+          className="mt-5 inline-flex items-center h-10 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold transition-colors"
+        >
+          {copy.cta}
+        </Link>
       )}
     </div>
   )

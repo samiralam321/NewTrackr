@@ -207,6 +207,8 @@ export function SearchBar({ userProfile }: SearchBarProps) {
           onKeyDown={handleKeyDown}
           onFocus={() => query.trim() && setShowDropdown(true)}
           placeholder="Search"
+          aria-label="Search people and posts"
+          data-global-search
           className="w-full h-[44px] pl-11 pr-8 text-[15px] font-normal rounded-full bg-[#eff3f4] dark:bg-[#202327] border border-transparent text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder-[#536471] dark:placeholder-[#71767b] focus:bg-white dark:focus:bg-black focus:border-[#7C3AED] focus:outline-none transition-all"
         />
         {query && (
@@ -295,7 +297,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
           src={
             (!imageError && (profileState?.avatar_url || userProfile?.avatar_url))
               ? (profileState?.avatar_url || userProfile?.avatar_url)!
-              : `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || userProfile?.full_name || 'Samir')}&background=7C3AED&color=fff&size=80`
+              : `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || userProfile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`
           }
           alt={profileState?.full_name || userProfile?.full_name || "Profile"}
           width={36}

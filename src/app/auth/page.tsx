@@ -103,7 +103,7 @@ export default function AuthPage() {
               Welcome to <span className="text-violet-600">Trackr</span>
             </h1>
             <p className="mb-4 text-xs text-gray-500 max-w-[320px] mx-auto leading-relaxed">
-              Track daily learning progress, build streaks, and grow with 25,000+ student developers.
+              Track daily learning progress, build streaks, and grow with fellow student developers.
             </p>
 
             {/* Auth Form Component */}

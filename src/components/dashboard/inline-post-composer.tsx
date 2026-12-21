@@ -1,5 +1,6 @@
 'use client'
 
+import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect } from "react"
 import { 
   Image as ImageIcon, 
@@ -14,7 +15,7 @@ import {
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
 import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
-import { updateUserStreakAndBadge } from "@/lib/utils/streak"
+import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
@@ -419,7 +420,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
     if (!content.trim() && !imageFile && !attachedSnippet) return
 
     if (!user) {
-      window.location.href = '/login'
+      window.location.href = '/auth'
       return
     }
 
@@ -463,8 +464,9 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       }
 
       // 3. Auto-extract hashtags from content
-      const tagRegex = /#[\w-]+/g
-      const extractedTags: string[] = finalContent.match(tagRegex) || []
+      const extractedTags: string[] = extractHashtags(finalContent)
+
+      const streakBefore = await getStreakSnapshot(supabase, user.id)
 
       // 4. Insert post into Supabase posts table
       const { data: newPost, error: postError } = await supabase
@@ -531,7 +533,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       }
 
       // 5. Update user streak and consistency score
-      const streakResult = await updateUserStreakAndBadge(supabase, user.id)
+      const streakResult = await updateUserStreakAndBadge(supabase, user.id, streakBefore)
 
       // 6. Dispatch post-created event so feed updates immediately without page refresh
       window.dispatchEvent(new CustomEvent('post-created', { detail: newPost }))
@@ -566,7 +568,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
     }
   }
 
-  const firstName = profile?.full_name ? profile.full_name.split(' ')[0] : 'Samir'
+  const firstName = profile?.full_name ? profile.full_name.split(' ')[0] : 'there'
 
   return (
     <div 
@@ -581,7 +583,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       {/* Main Composer Row: Avatar + Text Input */}
       <div className="flex items-start gap-2.5 sm:gap-3">
         <img
-          src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Samir')}&background=7C3AED&color=fff&size=80`}
+          src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
           alt="You"
           width={40}
           height={40}
@@ -620,7 +622,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                   const handle = u.username 
                     ? `@${u.username.replace(/^@/, '')}` 
                     : getUserHandle(u)
-                  const badgeLevel = getBadgeLevel(u.consistency_score, u.full_name)
+                  const badgeLevel = getBadgeLevel(u?.consistency_score, u)
                   return (
                     <button
                       key={u.id}
@@ -638,7 +640,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                           <span className="text-xs font-bold text-gray-900 dark:text-gray-100 truncate group-hover:text-violet-600 dark:group-hover:text-violet-400">
                             {u.full_name}
                           </span>
-                          <VerifiedBadge level={badgeLevel} nameOrHandle={u.full_name} size="sm" />
+                          <VerifiedBadge level={badgeLevel} nameOrHandle={u} size="sm" />
                         </div>
                         <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
                           {handle}

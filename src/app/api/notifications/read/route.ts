@@ -14,9 +14,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}))
-    const { notificationIds, all } = body
+    const all = body?.all === true
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const notificationIds: string[] = Array.isArray(body?.notificationIds)
+      ? body.notificationIds.filter((id: unknown) => typeof id === 'string' && uuidRe.test(id)).slice(0, 500)
+      : []
 
-    if (all === true) {
+    if (all) {
       const { error } = await supabase
         .from('notifications')
         .update({ is_read: true })
@@ -24,7 +28,7 @@ export async function POST(req: NextRequest) {
         .eq('is_read', false)
 
       if (error) throw error
-    } else if (Array.isArray(notificationIds) && notificationIds.length > 0) {
+    } else if (notificationIds.length > 0) {
       const { error } = await supabase
         .from('notifications')
         .update({ is_read: true })

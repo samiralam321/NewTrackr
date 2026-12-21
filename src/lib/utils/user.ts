@@ -48,9 +48,6 @@ export function getUserHandle(
   if (!userOrFullName || typeof userOrFullName !== 'string') return '@student'
   const clean = userOrFullName.trim()
 
-  // Admin Samir Alam defaults to @samCPer (Twitter handle)
-  if (clean.toLowerCase().includes('samir')) return '@samCPer'
-
   // Clean fallback handle: lowercase alphanumeric and underscore without duplicates
   const handle = clean.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '')
   return `@${handle || 'student'}`

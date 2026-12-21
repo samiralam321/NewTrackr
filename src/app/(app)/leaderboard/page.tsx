@@ -3,42 +3,35 @@ import { Medal, ChevronLeft } from "lucide-react"
 import Link from "next/link"
 import { LeaderboardClient } from "@/components/leaderboard/leaderboard-client"
 
+/** The last `count` UTC calendar days, oldest first, ending today */
+function recentUtcDays(count: number): string[] {
+  const now = Date.now()
+  return Array.from({ length: count }, (_, i) =>
+    new Date(now - (count - 1 - i) * 86400000).toISOString().split('T')[0]
+  )
+}
+
 export default async function LeaderboardPage() {
   const supabase = await createClient()
 
-  const todayObj = new Date()
-  const dates = []
-  
-  // 1. Yesterday
-  const yesterday = new Date(todayObj)
-  yesterday.setDate(todayObj.getDate() - 1)
-  dates.push(yesterday.toISOString().split('T')[0])
-  
-  // 2. Today
-  const todayStr = todayObj.toISOString().split('T')[0]
-  dates.push(todayStr)
-  
-  // 3. Next 3 dates (chronological order)
-  for (let i = 1; i <= 3; i++) {
-    const d = new Date(todayObj)
-    d.setDate(todayObj.getDate() + i)
-    dates.push(d.toISOString().split('T')[0])
-  }
+  // Arena days are UTC. Only past days and today can have results, so no future tabs.
+  const recentDays = recentUtcDays(3)
+  const todayStr = recentDays[recentDays.length - 1]
 
-  // Fetch the most recent challenge date to use as default, fallback to today
-  const { data: latestChallenge } = await supabase
+  // Days that actually had a challenge, newest first
+  const { data: challengeRows } = await supabase
     .from('daily_challenges')
     .select('date')
+    .lte('date', todayStr)
     .order('date', { ascending: false })
-    .limit(1)
-    .single()
-  
-  const defaultDate = latestChallenge?.date || todayStr
-  
-  // Ensure defaultDate is in the tabs if it's older than yesterday
-  if (!dates.includes(defaultDate)) {
-    dates.unshift(defaultDate)
-  }
+    .limit(5)
+
+  const challengeDates = (challengeRows || []).map((r: { date: string }) => r.date)
+  const dates = Array.from(new Set([...challengeDates, ...recentDays]))
+    .sort()
+    .slice(-6)
+
+  const defaultDate = challengeDates.includes(todayStr) ? todayStr : (challengeDates[0] || todayStr)
 
   return (
     <div className="flex h-full w-full bg-[#FCFBFF] dark:bg-[#050505] transition-colors duration-300">

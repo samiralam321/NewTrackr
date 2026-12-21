@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { 
   Timer, 
   AlertTriangle, 
@@ -55,21 +55,22 @@ export function QuizScreen({
   }, [questions])
 
   // 2. Anti-Cheat: Detect Tab Switching
+  // Uses a ref to the latest submit handler so an auto-submit always sends the
+  // answers selected so far (not the empty set captured when the quiz started).
+  const submitRef = useRef<() => void>(() => {})
+  const warningRef = useRef(0)
   useEffect(() => {
     if (!started || submitting) return
 
     const handleVisibilityChange = () => {
-      if (document.hidden) {
-        setWarningCount(prev => {
-          const newCount = prev + 1
-          if (newCount >= 2) {
-            alert("Anti-Cheat Triggered: You left the tab multiple times. Your quiz is being auto-submitted.")
-            handleSubmit()
-          } else {
-            alert("Warning: Please do not leave this tab. If you leave again, your quiz will be auto-submitted!")
-          }
-          return newCount
-        })
+      if (!document.hidden) return
+      warningRef.current += 1
+      setWarningCount(warningRef.current)
+      if (warningRef.current >= 2) {
+        alert("Anti-Cheat Triggered: You left the tab multiple times. Your quiz is being auto-submitted.")
+        submitRef.current()
+      } else {
+        alert("Warning: Please do not leave this tab. If you leave again, your quiz will be auto-submitted!")
       }
     }
 
@@ -81,7 +82,7 @@ export function QuizScreen({
   useEffect(() => {
     if (!started || submitting || timeLeft <= 0) {
       if (timeLeft === 0 && started && !submitting) {
-        handleSubmit() // Auto submit on timeout
+        submitRef.current() // Auto submit on timeout
       }
       return
     }
@@ -141,6 +142,10 @@ export function QuizScreen({
       setSubmitting(false)
     }
   }, [selectedAnswers, timeLeft, challengeDate, submitting])
+
+  useEffect(() => {
+    submitRef.current = handleSubmit
+  }, [handleSubmit])
 
   // ================= PRE-QUIZ LANDING VIEW (EXACT MATCH TO REFERENCE IMAGE) =================
   if (!started) {

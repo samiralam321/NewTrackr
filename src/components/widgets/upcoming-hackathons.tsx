@@ -1,66 +1,63 @@
 'use client'
 
+import { VERIFIED_OPPORTUNITIES } from "@/lib/opportunities/data/verified-opportunities"
+import { OpportunityLogo } from "@/components/opportunities/opportunity-logo"
 
-
-interface HackathonItem {
+type UpcomingItem = {
   id: string
   name: string
-  dates: string
-  prize: string
+  organizer: string
+  category: string
+  logo?: string
   url: string
-  logoType: 'sih' | 'amazon' | 'flipkart'
+  prize: string | null
+  deadlineLabel: string
+  closingSoon: boolean
 }
 
-const HACKATHONS: HackathonItem[] = [
-  {
-    id: "sih-2026",
-    name: "SIH 2026",
-    dates: "Mar 1 - Apr 30, 2026",
-    prize: "₹1.5 Cr+",
-    url: "https://www.sih.gov.in/",
-    logoType: "sih"
-  },
-  {
-    id: "amazon-ml-2026",
-    name: "Amazon ML Challenge",
-    dates: "Jan 12 - Feb 20, 2026",
-    prize: "₹50 Lakh",
-    url: "https://www.hackerearth.com/challenges/hackathon/amazon-ml-challenge-2026/",
-    logoType: "amazon"
-  },
-  {
-    id: "flipkart-grid-6",
-    name: "Flipkart Grid 6.0",
-    dates: "Feb 5 - Mar 5, 2026",
-    prize: "₹30 Lakh",
-    url: "https://www.flipkartcareers.com/students",
-    logoType: "flipkart"
+function shortPrize(prize?: string | null): string | null {
+  if (!prize) return null
+  const match = prize.replace(/,/g, '').match(/(₹|\$|USD|INR)?\s*(\d+(?:\.\d+)?)/)
+  if (!match) return prize.split(/[(/+]/)[0].trim().slice(0, 14) || null
+  const symbol = match[1] === '$' || match[1] === 'USD' ? '$' : '₹'
+  const n = parseFloat(match[2])
+  let text: string
+  if (symbol === '₹') {
+    text = n >= 1e7 ? `${+(n / 1e7).toFixed(1)} Cr` : n >= 1e5 ? `${+(n / 1e5).toFixed(1)} L` : n >= 1e3 ? `${+(n / 1e3).toFixed(0)}K` : `${n}`
+  } else {
+    text = n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(0)}K` : `${n}`
   }
-]
+  return `${symbol}${text}${/\+/.test(prize) ? '+' : ''}`
+}
 
-function HackathonLogo({ type }: { type: HackathonItem['logoType'] }) {
-  if (type === 'sih') {
-    return (
-      <div className="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-        <span className="text-base select-none">💡</span>
-      </div>
-    )
-  }
-  if (type === 'amazon') {
-    return (
-      <div className="w-9 h-9 rounded-full bg-slate-900 text-white font-black text-xs flex items-center justify-center shrink-0">
-        <span className="tracking-tighter">amzn</span>
-      </div>
-    )
-  }
-  return (
-    <div className="w-9 h-9 rounded-full bg-amber-400 text-blue-950 font-bold text-xs flex items-center justify-center shrink-0">
-      <span>🛍️</span>
-    </div>
-  )
+/** Open hackathons and coding contests, soonest deadline first (expired ones hidden) */
+function getUpcomingHackathons(limit = 3): UpcomingItem[] {
+  const today = new Date().toISOString().split('T')[0]
+  return VERIFIED_OPPORTUNITIES
+    .filter(o => (o.category === 'Hackathons' || o.category === 'Coding Competitions') && o.status !== 'Expired')
+    .filter(o => (o.registration_deadline || '').slice(0, 10) >= today)
+    .sort((a, b) => a.registration_deadline.localeCompare(b.registration_deadline))
+    .slice(0, limit)
+    .map(o => {
+      const deadline = new Date(`${o.registration_deadline.slice(0, 10)}T00:00:00Z`)
+      const daysLeft = Math.round((deadline.getTime() - Date.parse(`${today}T00:00:00Z`)) / 86400000)
+      const dateText = deadline.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+      return {
+        id: o.id,
+        name: o.title,
+        organizer: o.organizer,
+        category: o.category,
+        logo: o.organizer_logo,
+        url: o.application_url || o.official_url,
+        prize: shortPrize(o.prize_pool),
+        closingSoon: daysLeft <= 7,
+        deadlineLabel: daysLeft === 0 ? 'Registration closes today' : daysLeft <= 7 ? `Closes in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `Register by ${dateText}`,
+      }
+    })
 }
 
 export function UpcomingHackathons() {
+  const items = getUpcomingHackathons()
   return (
     <div className="bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] rounded-2xl overflow-hidden transition-colors">
       {/* Header */}
@@ -72,29 +69,36 @@ export function UpcomingHackathons() {
 
       {/* List */}
       <div>
-        {HACKATHONS.map((hackathon) => (
+        {items.length === 0 && (
+          <p className="px-4 py-3 text-[14px] text-[#536471] dark:text-[#71767b]">
+            No open hackathons right now. Check the Opportunities tab for internships and more.
+          </p>
+        )}
+        {items.map((h) => (
           <a
-            key={hackathon.id}
-            href={hackathon.url}
+            key={h.id}
+            href={h.url}
             target="_blank"
             rel="noopener noreferrer"
             className="px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0 pr-2">
-              <HackathonLogo type={hackathon.logoType} />
+              <OpportunityLogo src={h.logo} alt={h.organizer} category={h.category} size="sm" />
               <div className="min-w-0">
                 <p className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate group-hover:underline">
-                  {hackathon.name}
+                  {h.name}
                 </p>
-                <p className="text-[13px] text-[#536471] dark:text-[#71767b] font-normal">
-                  {hackathon.dates}
+                <p className={`text-[13px] font-normal ${h.closingSoon ? 'text-orange-600 dark:text-orange-400' : 'text-[#536471] dark:text-[#71767b]'}`}>
+                  {h.deadlineLabel}
                 </p>
               </div>
             </div>
 
-            <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-md bg-purple-50 text-[#7C3AED] dark:bg-purple-950/40 dark:text-purple-300 border border-purple-100 dark:border-purple-800/40 shrink-0">
-              {hackathon.prize}
-            </span>
+            {h.prize && (
+              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-md bg-purple-50 text-[#7C3AED] dark:bg-purple-950/40 dark:text-purple-300 border border-purple-100 dark:border-purple-800/40 shrink-0 max-w-[110px] truncate">
+                {h.prize}
+              </span>
+            )}
           </a>
         ))}
       </div>

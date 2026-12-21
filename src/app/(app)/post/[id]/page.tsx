@@ -72,7 +72,9 @@ export default async function PostDetailPage({
           currentUserProfile={profile}
         />
       </main>
-      <RightSidebar profile={profile} currentUserId={user.id} />
+      <div className="w-[360px] xl:w-[390px] 2xl:w-[410px] h-full overflow-y-auto no-scrollbar hidden lg:flex flex-col bg-white dark:bg-[#000000] shrink-0">
+        <RightSidebar profile={profile} currentUserId={user.id} />
+      </div>
     </div>
   )
 }

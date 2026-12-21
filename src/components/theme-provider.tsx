@@ -1,6 +1,27 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
+
+/**
+ * Marketing, auth and legal pages are designed light-only; forcing dark mode
+ * on them produced grey inputs on white cards. The app itself follows the
+ * user's saved choice, or the system preference when nothing is saved.
+ */
+export function isLightOnlyPath(pathname: string | null): boolean {
+  if (!pathname) return false
+  return pathname === '/' || pathname.startsWith('/auth') || pathname === '/privacy' || pathname === '/terms'
+}
+
+function readPreferredTheme(): Theme {
+  try {
+    const saved = localStorage.getItem('trackr-theme')
+    if (saved === 'dark' || saved === 'light') return saved
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
 
 type Theme = 'dark' | 'light'
 
@@ -26,33 +47,31 @@ export function ThemeProvider({
   defaultTheme = 'light',
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(defaultTheme)
+  // null until the saved/system theme is read, so we never flash the wrong theme
+  const [resolvedTheme, setTheme] = useState<Theme | null>(null)
+  const theme: Theme = resolvedTheme ?? defaultTheme
+  const pathname = usePathname()
+  const lightOnly = isLightOnlyPath(pathname)
 
+  // Pick up the saved/system theme once on mount
   useEffect(() => {
+    setTheme(readPreferredTheme())
+  }, [])
+
+  // Keep the <html> class in sync with the theme and the current route
+  useEffect(() => {
+    if (resolvedTheme === null) return
     const root = window.document.documentElement
-    
-    // Check local storage first
-    const savedTheme = localStorage.getItem('trackr-theme') as Theme | null
-    if (savedTheme) {
-      setTheme(savedTheme)
-      if (savedTheme === 'dark') {
-        root.classList.add('dark')
-      } else {
-        root.classList.remove('dark')
-      }
-    } else {
-      if (defaultTheme === 'dark') {
-        root.classList.add('dark')
-      }
-    }
-  }, [defaultTheme])
+    if (resolvedTheme === 'dark' && !lightOnly) root.classList.add('dark')
+    else root.classList.remove('dark')
+  }, [resolvedTheme, lightOnly])
 
   const setThemeHandler = (newTheme: Theme) => {
     localStorage.setItem('trackr-theme', newTheme)
     
     const applyTheme = () => {
       const root = window.document.documentElement
-      if (newTheme === 'dark') {
+      if (newTheme === 'dark' && !lightOnly) {
         root.classList.add('dark')
       } else {
         root.classList.remove('dark')

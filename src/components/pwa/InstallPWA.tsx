@@ -7,7 +7,10 @@ import { Download, Share, PlusSquare, X, Smartphone, Sparkles, MoreVertical } fr
 const PWA_PROMPT_COUNT_KEY = 'trackr_pwa_prompt_count'
 const PWA_INSTALLED_KEY = 'trackr_pwa_installed'
 const PWA_SESSION_DISMISSED_KEY = 'trackr_pwa_dismissed_session'
+const PWA_SNOOZE_UNTIL_KEY = 'trackr_pwa_snooze_until'
 const MAX_PROMPT_COUNT = 3
+const SHOW_DELAY_MS = 12000 // let people read the page before asking
+const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 
 export function InstallPWA() {
   const { isMounted, isStandalone, isIOS, isAndroid, canInstall, promptInstall } = usePWA()
@@ -45,17 +48,36 @@ export function InstallPWA() {
         return
       }
 
-      // Increment count (max 3 times) and show banner
-      localStorage.setItem(PWA_PROMPT_COUNT_KEY, String(promptCount + 1))
-      setIsVisible(true)
+      // 4. "Later" snoozes the banner for a week
+      const snoozeUntil = parseInt(localStorage.getItem(PWA_SNOOZE_UNTIL_KEY) || '0', 10)
+      if (snoozeUntil > Date.now()) {
+        setIsVisible(false)
+        return
+      }
+
+      // 5. Only offer installation where it can actually happen
+      if (!canInstall && !isIOS && !isAndroid) {
+        setIsVisible(false)
+        return
+      }
+
+      // Show after a short delay, counting only prompts that were really shown
+      const timer = window.setTimeout(() => {
+        try {
+          localStorage.setItem(PWA_PROMPT_COUNT_KEY, String(promptCount + 1))
+        } catch {}
+        setIsVisible(true)
+      }, SHOW_DELAY_MS)
+      return () => window.clearTimeout(timer)
     } catch {
       setIsVisible(false)
     }
-  }, [isMounted, isStandalone])
+  }, [isMounted, isStandalone, canInstall, isIOS, isAndroid])
 
   const handleDismiss = () => {
     try {
       sessionStorage.setItem(PWA_SESSION_DISMISSED_KEY, 'true')
+      localStorage.setItem(PWA_SNOOZE_UNTIL_KEY, String(Date.now() + SNOOZE_MS))
     } catch {}
     setIsVisible(false)
     setShowIOSGuide(false)
