@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Copy, Check, Terminal, ChevronDown, ChevronUp } from 'lucide-react'
+import { Copy, Check, ChevronDown } from 'lucide-react'
 
 export type CarbonTheme = 'trackr' | 'dracula' | 'sunset' | 'midnight' | 'cyberpunk' | 'minimal'
 
@@ -16,339 +16,219 @@ export interface CarbonCodeBlockProps {
 
 // Language display labels
 export const LANGUAGE_LABELS: Record<string, string> = {
-  cpp: 'C++',
-  'c++': 'C++',
-  c: 'C',
-  python: 'Python',
-  py: 'Python',
-  java: 'Java',
-  javascript: 'JavaScript',
-  js: 'JavaScript',
-  typescript: 'TypeScript',
-  ts: 'TypeScript',
-  csharp: 'C#',
-  cs: 'C#',
-  go: 'Go',
-  golang: 'Go',
-  rust: 'Rust',
-  rs: 'Rust',
-  sql: 'SQL',
-  html: 'HTML',
-  css: 'CSS',
+  cpp: 'C++', 'c++': 'C++', c: 'C', python: 'Python', py: 'Python', java: 'Java',
+  javascript: 'JavaScript', js: 'JavaScript', typescript: 'TypeScript', ts: 'TypeScript',
+  csharp: 'C#', cs: 'C#', go: 'Go', golang: 'Go', rust: 'Rust', rs: 'Rust',
+  sql: 'SQL', html: 'HTML', css: 'CSS',
+}
+
+// Short tag + the colour each language is known by
+const LANG_BADGES: Record<string, { tag: string; color: string }> = {
+  cpp: { tag: 'C++', color: '#6CA6E0' },
+  c: { tag: 'C', color: '#A8B9CC' },
+  python: { tag: 'PY', color: '#FFD43B' },
+  java: { tag: 'JAVA', color: '#F89820' },
+  javascript: { tag: 'JS', color: '#F7DF1E' },
+  typescript: { tag: 'TS', color: '#4A9BE8' },
+  csharp: { tag: 'C#', color: '#B07CD8' },
+  go: { tag: 'GO', color: '#00ADD8' },
+  rust: { tag: 'RS', color: '#E8A878' },
+  sql: { tag: 'SQL', color: '#F0A030' },
+  html: { tag: 'HTML', color: '#F06A3C' },
+  css: { tag: 'CSS', color: '#4C9BE8' },
+}
+
+const LANG_ALIASES: Record<string, string> = {
+  'c++': 'cpp', py: 'python', js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
+  cs: 'csharp', golang: 'go', rs: 'rust',
+}
+
+export function normalizeLang(lang?: string) {
+  const l = (lang || '').toLowerCase()
+  return LANG_ALIASES[l] || l
+}
+
+export function langBadge(lang?: string) {
+  const key = normalizeLang(lang)
+  return LANG_BADGES[key] || { tag: (key || 'code').slice(0, 4).toUpperCase(), color: '#A1A1AA' }
 }
 
 // Language keywords definition
 const KEYWORDS: Record<string, Set<string>> = {
   cpp: new Set([
-    'include', 'namespace', 'using', 'std', 'int', 'float', 'double', 'char', 'void', 'bool',
+    'include', 'namespace', 'using', 'std', 'int', 'float', 'double', 'char', 'void', 'bool', 'long', 'unsigned',
     'auto', 'const', 'static', 'struct', 'class', 'public', 'private', 'protected', 'template',
     'typename', 'vector', 'string', 'cout', 'cin', 'endl', 'return', 'if', 'else', 'for', 'while',
-    'switch', 'case', 'break', 'continue', 'new', 'delete', 'nullptr', 'true', 'false', 'sizeof'
+    'switch', 'case', 'break', 'continue', 'new', 'delete', 'nullptr', 'true', 'false', 'sizeof', 'define',
   ]),
   python: new Set([
     'def', 'class', 'return', 'if', 'elif', 'else', 'for', 'while', 'break', 'continue',
     'import', 'from', 'as', 'try', 'except', 'finally', 'raise', 'with', 'lambda', 'yield',
     'async', 'await', 'pass', 'global', 'nonlocal', 'assert', 'None', 'True', 'False', 'in',
-    'is', 'not', 'and', 'or', 'print', 'len', 'range', 'self'
+    'is', 'not', 'and', 'or', 'self',
   ]),
   java: new Set([
-    'public', 'private', 'protected', 'static', 'final', 'void', 'int', 'double', 'float',
+    'public', 'private', 'protected', 'static', 'final', 'void', 'int', 'double', 'float', 'long',
     'char', 'boolean', 'class', 'interface', 'extends', 'implements', 'new', 'return', 'if',
     'else', 'for', 'while', 'switch', 'case', 'break', 'continue', 'try', 'catch', 'finally',
-    'throw', 'throws', 'import', 'package', 'null', 'true', 'false', 'this', 'super'
+    'throw', 'throws', 'import', 'package', 'null', 'true', 'false', 'this', 'super',
+    'using', 'namespace', 'var', 'string', 'bool', 'readonly', 'override', 'virtual',
   ]),
   javascript: new Set([
     'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do',
     'switch', 'case', 'break', 'continue', 'default', 'new', 'this', 'class', 'extends',
     'super', 'import', 'export', 'from', 'as', 'try', 'catch', 'finally', 'throw',
-    'async', 'await', 'yield', 'typeof', 'instanceof', 'in', 'of', 'null', 'undefined', 'true', 'false'
+    'async', 'await', 'yield', 'typeof', 'instanceof', 'in', 'of', 'null', 'undefined', 'true', 'false',
   ]),
   typescript: new Set([
     'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do',
     'switch', 'case', 'break', 'continue', 'default', 'new', 'this', 'class', 'extends',
     'super', 'import', 'export', 'from', 'as', 'try', 'catch', 'finally', 'throw',
     'async', 'await', 'yield', 'typeof', 'instanceof', 'in', 'of', 'null', 'undefined', 'true', 'false',
-    'type', 'interface', 'enum', 'any', 'string', 'number', 'boolean', 'void', 'never', 'unknown'
+    'type', 'interface', 'enum', 'any', 'string', 'number', 'boolean', 'void', 'never', 'unknown', 'readonly',
   ]),
   go: new Set([
     'func', 'package', 'import', 'var', 'const', 'type', 'struct', 'interface', 'return',
     'if', 'else', 'for', 'range', 'switch', 'case', 'break', 'continue', 'go', 'chan',
-    'select', 'defer', 'nil', 'true', 'false', 'string', 'int', 'bool'
+    'select', 'defer', 'nil', 'true', 'false', 'string', 'int', 'bool', 'map', 'make',
   ]),
   rust: new Set([
     'fn', 'let', 'mut', 'pub', 'struct', 'enum', 'impl', 'trait', 'match', 'if', 'else',
     'for', 'while', 'loop', 'return', 'break', 'continue', 'use', 'mod', 'crate', 'self',
-    'Self', 'true', 'false', 'None', 'Some', 'Ok', 'Err'
+    'Self', 'true', 'false', 'None', 'Some', 'Ok', 'Err', 'in', 'as', 'const', 'static',
   ]),
   sql: new Set([
-    'SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'UPDATE', 'DELETE', 'CREATE', 'TABLE',
+    'SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'UPDATE', 'DELETE', 'CREATE', 'TABLE', 'VALUES', 'SET',
     'ALTER', 'DROP', 'JOIN', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'ON', 'GROUP', 'BY',
     'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'AND', 'OR', 'NOT', 'NULL', 'PRIMARY', 'KEY',
-    'FOREIGN', 'REFERENCES', 'AS', 'DISTINCT', 'UNION', 'ALL', 'select', 'from', 'where',
-    'insert', 'into', 'update', 'delete', 'create', 'table', 'alter', 'drop', 'join',
-    'on', 'and', 'or', 'not', 'null', 'as'
-  ])
+    'FOREIGN', 'REFERENCES', 'AS', 'DISTINCT', 'UNION', 'ALL', 'COUNT', 'IN', 'IS', 'DESC', 'ASC',
+  ]),
+}
+KEYWORDS.c = KEYWORDS.cpp
+KEYWORDS.csharp = KEYWORDS.java
+
+type TokenKind = 'keyword' | 'string' | 'number' | 'comment' | 'function' | 'type' | 'operator' | 'variable' | 'plain'
+
+export interface ThemeConfig {
+  name: string
+  light?: boolean
+  bg: string
+  bar: string
+  border: string
+  gutter: string
+  accent: string
+  tokens: Record<TokenKind, string>
 }
 
-// Theme color definitions
-export const THEME_CONFIGS: Record<CarbonTheme, {
-  name: string
-  dot: string
-  outerBg: string
-  windowBg: string
-  tokens: {
-    keyword: string
-    string: string
-    number: string
-    comment: string
-    function: string
-    type: string
-    operator: string
-    variable: string
-  }
-}> = {
+// Each theme is a complete, hand-tuned editor palette
+export const THEME_CONFIGS: Record<CarbonTheme, ThemeConfig> = {
   trackr: {
-    name: 'Trackr Violet',
-    dot: 'bg-violet-500',
-    outerBg: 'bg-gradient-to-br from-violet-600/35 via-purple-900/30 to-fuchsia-600/35 border border-violet-500/30',
-    windowBg: 'bg-[#0D0B14]/95 border border-violet-500/25',
-    tokens: {
-      keyword: 'text-[#C084FC] font-semibold',
-      string: 'text-[#6EE7B7]',
-      number: 'text-[#FDE047]',
-      comment: 'text-[#94A3B8] italic',
-      function: 'text-[#38BDF8]',
-      type: 'text-[#F472B6]',
-      operator: 'text-[#CBD5E1]',
-      variable: 'text-[#F8FAFC]',
-    }
-  },
-  dracula: {
-    name: 'Dracula',
-    dot: 'bg-[#BD93F9]',
-    outerBg: 'bg-gradient-to-br from-[#282a36] via-[#44475a] to-[#6272a4] border border-[#6272a4]/40',
-    windowBg: 'bg-[#1E1F29]/95 border border-[#6272A4]/40',
-    tokens: {
-      keyword: 'text-[#FF79C6] font-semibold',
-      string: 'text-[#F1FA8C]',
-      number: 'text-[#BD93F9]',
-      comment: 'text-[#6272A4] italic',
-      function: 'text-[#50FA7B]',
-      type: 'text-[#8BE9FD]',
-      operator: 'text-[#FF79C6]',
-      variable: 'text-[#F8F8F2]',
-    }
-  },
-  sunset: {
-    name: 'Sunset',
-    dot: 'bg-rose-500',
-    outerBg: 'bg-gradient-to-br from-rose-500/35 via-orange-500/30 to-amber-500/35 border border-rose-500/30',
-    windowBg: 'bg-[#18131A]/95 border border-rose-500/25',
-    tokens: {
-      keyword: 'text-[#FB7185] font-semibold',
-      string: 'text-[#FBBF24]',
-      number: 'text-[#F472B6]',
-      comment: 'text-[#9CA3AF] italic',
-      function: 'text-[#38BDF8]',
-      type: 'text-[#34D399]',
-      operator: 'text-[#E2E8F0]',
-      variable: 'text-white',
-    }
+    name: 'Violet', bg: '#14121C', bar: '#100E17', border: 'rgba(196,181,253,0.12)', gutter: '#4A4560', accent: '#A78BFA',
+    tokens: { keyword: '#C4A7FF', string: '#9DE5B5', number: '#FFC27A', comment: '#6E6886', function: '#7DD3FC', type: '#F9A8D4', operator: '#9D97B5', variable: '#ECEAF4', plain: '#C9C5D8' },
   },
   midnight: {
-    name: 'Midnight',
-    dot: 'bg-blue-600',
-    outerBg: 'bg-gradient-to-br from-blue-900/40 via-indigo-950/45 to-slate-900/50 border border-blue-500/30',
-    windowBg: 'bg-[#0B0F19]/95 border border-blue-500/25',
-    tokens: {
-      keyword: 'text-[#60A5FA] font-semibold',
-      string: 'text-[#F87171]',
-      number: 'text-[#4ADE80]',
-      comment: 'text-[#64748B] italic',
-      function: 'text-[#FBBF24]',
-      type: 'text-[#2DD4BF]',
-      operator: 'text-[#94A3B8]',
-      variable: 'text-[#F1F5F9]',
-    }
+    name: 'Midnight', bg: '#0F1521', bar: '#0B101A', border: 'rgba(130,170,255,0.12)', gutter: '#3B4660', accent: '#82AAFF',
+    tokens: { keyword: '#82AAFF', string: '#C3E88D', number: '#F78C6C', comment: '#5A6782', function: '#FFCB6B', type: '#89DDFF', operator: '#89DDFF', variable: '#E2E8F0', plain: '#A9B4C8' },
+  },
+  dracula: {
+    name: 'Dracula', bg: '#1E1F29', bar: '#191A22', border: 'rgba(189,147,249,0.14)', gutter: '#4D5068', accent: '#BD93F9',
+    tokens: { keyword: '#FF79C6', string: '#F1FA8C', number: '#BD93F9', comment: '#6A76A8', function: '#50FA7B', type: '#8BE9FD', operator: '#FF79C6', variable: '#F8F8F2', plain: '#D6D6E0' },
+  },
+  sunset: {
+    name: 'Ember', bg: '#1B1412', bar: '#16100E', border: 'rgba(255,138,101,0.13)', gutter: '#5A4840', accent: '#FF8A65',
+    tokens: { keyword: '#FF8A65', string: '#FFD180', number: '#F48FB1', comment: '#7E6C64', function: '#80CBC4', type: '#FFAB91', operator: '#BCAAA4', variable: '#F5EDE8', plain: '#D7CCC8' },
   },
   cyberpunk: {
-    name: 'Cyberpunk',
-    dot: 'bg-cyan-400',
-    outerBg: 'bg-gradient-to-br from-cyan-500/35 via-emerald-600/25 to-teal-900/40 border border-cyan-500/30',
-    windowBg: 'bg-[#061214]/95 border border-cyan-500/25',
-    tokens: {
-      keyword: 'text-[#22D3EE] font-semibold',
-      string: 'text-[#4ADE80]',
-      number: 'text-[#FACC15]',
-      comment: 'text-[#4B5563] italic',
-      function: 'text-[#A855F7]',
-      type: 'text-[#F43F5E]',
-      operator: 'text-[#E0F2FE]',
-      variable: 'text-[#ECFDF5]',
-    }
+    name: 'Neon', bg: '#0A1315', bar: '#070F11', border: 'rgba(46,230,214,0.13)', gutter: '#2F4A4E', accent: '#2EE6D6',
+    tokens: { keyword: '#2EE6D6', string: '#B5F26B', number: '#FFE066', comment: '#4B6A6E', function: '#D59BFF', type: '#FF6B9A', operator: '#8FD9D1', variable: '#E6FFFB', plain: '#B8D8D4' },
   },
   minimal: {
-    name: 'Minimal',
-    dot: 'bg-slate-400',
-    outerBg: 'bg-slate-900/40 border border-white/10',
-    windowBg: 'bg-[#18181B]/95 border border-white/10',
-    tokens: {
-      keyword: 'text-white font-semibold',
-      string: 'text-[#94A3B8]',
-      number: 'text-[#CBD5E1]',
-      comment: 'text-[#64748B] italic',
-      function: 'text-white',
-      type: 'text-[#E2E8F0]',
-      operator: 'text-[#94A3B8]',
-      variable: 'text-[#F8FAFC]',
-    }
-  }
+    name: 'Paper', light: true, bg: '#FBFAF7', bar: '#F3F1EC', border: 'rgba(15,20,25,0.09)', gutter: '#B8B4AA', accent: '#7C3AED',
+    tokens: { keyword: '#7C3AED', string: '#0E7A4A', number: '#B45309', comment: '#9A968C', function: '#1D4ED8', type: '#BE185D', operator: '#6B6860', variable: '#1F2328', plain: '#3D3B36' },
+  },
 }
 
-// Tokenize a single line of code into highlighted pieces
-function tokenizeLine(line: string, lang: string, tokenStyles: Record<string, string>): React.ReactNode[] {
-  const normLang = lang.toLowerCase()
-  const isPython = normLang === 'python' || normLang === 'py'
+export function resolveTheme(theme?: string): ThemeConfig {
+  return THEME_CONFIGS[(theme && theme in THEME_CONFIGS ? theme : 'trackr') as CarbonTheme]
+}
+
+// Tokenize one line of code into coloured spans
+export function tokenizeLine(line: string, lang: string, colors: Record<TokenKind, string>): React.ReactNode[] {
+  const normLang = normalizeLang(lang)
+  const isPython = normLang === 'python'
   const isSql = normLang === 'sql'
   const commentPrefix = isPython ? '#' : (isSql ? '--' : '//')
+  const langMap = KEYWORDS[normLang] || KEYWORDS.javascript
 
   const nodes: React.ReactNode[] = []
+  const push = (kind: TokenKind, text: string, key: number) =>
+    nodes.push(
+      <span key={`${kind}-${key}`} style={{ color: colors[kind], fontStyle: kind === 'comment' ? 'italic' : undefined }}>
+        {text}
+      </span>
+    )
   let i = 0
 
   while (i < line.length) {
-    // Single line comments
-    if (line.substr(i, commentPrefix.length) === commentPrefix) {
-      nodes.push(
-        <span key={`comment-${i}`} className={tokenStyles.comment}>
-          {line.slice(i)}
-        </span>
-      )
-      break
-    }
-
-    // Block comments
-    if (line.substr(i, 2) === '/*') {
+    if (line.startsWith(commentPrefix, i)) { push('comment', line.slice(i), i); break }
+    if (line.startsWith('/*', i)) {
       const end = line.indexOf('*/', i + 2)
-      if (end !== -1) {
-        nodes.push(
-          <span key={`bcomment-${i}`} className={tokenStyles.comment}>
-            {line.slice(i, end + 2)}
-          </span>
-        )
-        i = end + 2
-        continue
-      } else {
-        nodes.push(
-          <span key={`bcomment-${i}`} className={tokenStyles.comment}>
-            {line.slice(i)}
-          </span>
-        )
-        break
-      }
+      if (end !== -1) { push('comment', line.slice(i, end + 2), i); i = end + 2; continue }
+      push('comment', line.slice(i), i); break
     }
 
-    // Strings
     const char = line[i]
     if (char === '"' || char === "'" || char === '`') {
-      let str = char
+      const start = i
       i++
-      while (i < line.length && line[i] !== char) {
-        if (line[i] === '\\' && i + 1 < line.length) {
-          str += line[i] + line[i + 1]
-          i += 2
-        } else {
-          str += line[i]
-          i++
-        }
-      }
-      if (i < line.length) {
-        str += line[i]
-        i++
-      }
-      nodes.push(
-        <span key={`str-${i}`} className={tokenStyles.string}>
-          {str}
-        </span>
-      )
+      while (i < line.length && line[i] !== char) i += line[i] === '\\' ? 2 : 1
+      i = Math.min(i + 1, line.length)
+      push('string', line.slice(start, i), start)
       continue
     }
 
-    // Numbers
     if (/\d/.test(char) && (i === 0 || /[^a-zA-Z0-9_]/.test(line[i - 1]))) {
-      let num = ''
-      while (i < line.length && /[0-9.xXbBoOfFlL]/.test(line[i])) {
-        num += line[i]
-        i++
-      }
-      nodes.push(
-        <span key={`num-${i}`} className={tokenStyles.number}>
-          {num}
-        </span>
-      )
+      const start = i
+      while (i < line.length && /[0-9.xXbBoOfFlL_]/.test(line[i])) i++
+      push('number', line.slice(start, i), start)
       continue
     }
 
-    // Words / Keywords / Functions / Types
     if (/[a-zA-Z_$]/.test(char)) {
-      let word = ''
-      while (i < line.length && /[a-zA-Z0-9_$]/.test(line[i])) {
-        word += line[i]
-        i++
-      }
-
-      const langMap = KEYWORDS[normLang] || KEYWORDS.javascript
-      const isKeyword = langMap.has(word) || (isSql && langMap.has(word.toUpperCase()))
-
-      if (isKeyword) {
-        nodes.push(
-          <span key={`kw-${i}`} className={tokenStyles.keyword}>
-            {word}
-          </span>
-        )
-      } else if (i < line.length && line.slice(i).trimStart().startsWith('(')) {
-        nodes.push(
-          <span key={`fn-${i}`} className={tokenStyles.function}>
-            {word}
-          </span>
-        )
-      } else if (/^[A-Z][a-zA-Z0-9_]*$/.test(word)) {
-        nodes.push(
-          <span key={`type-${i}`} className={tokenStyles.type}>
-            {word}
-          </span>
-        )
-      } else {
-        nodes.push(
-          <span key={`var-${i}`} className={tokenStyles.variable}>
-            {word}
-          </span>
-        )
-      }
+      const start = i
+      while (i < line.length && /[a-zA-Z0-9_$]/.test(line[i])) i++
+      const word = line.slice(start, i)
+      if (langMap.has(word) || (isSql && langMap.has(word.toUpperCase()))) push('keyword', word, start)
+      else if (line.slice(i).trimStart().startsWith('(')) push('function', word, start)
+      else if (/^[A-Z][a-zA-Z0-9_]*$/.test(word)) push('type', word, start)
+      else push('variable', word, start)
       continue
     }
 
-    // Operators
-    if (/[+\-*/%=<>!&|^~?:;]/.test(char)) {
-      nodes.push(
-        <span key={`op-${i}`} className={tokenStyles.operator}>
-          {char}
-        </span>
-      )
-      i++
-      continue
-    }
+    if (/[+\-*/%=<>!&|^~?:]/.test(char)) { push('operator', char, i); i++; continue }
 
-    // Default character
-    nodes.push(
-      <span key={`plain-${i}`} className="text-gray-300">
-        {char}
-      </span>
-    )
+    push('plain', char, i)
     i++
   }
 
   return nodes
 }
+
+export function LangBadge({ language, light = false, className = '' }: { language?: string; light?: boolean; className?: string }) {
+  const { tag, color: base } = langBadge(language)
+  // Bright language colours (Python yellow, JS yellow) need a darker shade on light themes
+  const color = light ? `color-mix(in srgb, ${base} 62%, #000)` : base
+  return (
+    <span
+      className={`inline-flex h-[20px] items-center rounded-[5px] px-1.5 font-mono text-[10px] font-bold tracking-[0.04em] ${className}`}
+      style={{ color, backgroundColor: `color-mix(in srgb, ${base} ${light ? 20 : 12}%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${base} ${light ? 40 : 20}%, transparent)` }}
+    >
+      {tag}
+    </span>
+  )
+}
+
+const COLLAPSE_AFTER = 12
 
 export function CarbonCodeBlock({
   code,
@@ -356,159 +236,176 @@ export function CarbonCodeBlock({
   theme = 'trackr',
   title,
   showLineNumbers = true,
-  className = ''
+  className = '',
 }: CarbonCodeBlockProps) {
   const [copied, setCopied] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
 
-  const activeThemeKey: CarbonTheme = (theme in THEME_CONFIGS) 
-    ? (theme as CarbonTheme) 
-    : 'trackr'
-  const currentTheme = THEME_CONFIGS[activeThemeKey]
-
-  const cleanCode = (code || '').trimEnd()
+  const t = resolveTheme(theme)
+  const cleanCode = (code || '').replace(/\s+$/, '')
   const lines = cleanCode.split('\n')
-  const langKey = language.toLowerCase()
-  const displayLang = LANGUAGE_LABELS[langKey] || language.toUpperCase() || 'CODE'
-
-  const isCollapsible = lines.length > 9
+  const isCollapsible = lines.length > COLLAPSE_AFTER + 2
+  const collapsed = isCollapsible && !isExpanded
+  const gutterWidth = `${String(lines.length).length + 1.5}ch`
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
       await navigator.clipboard.writeText(cleanCode)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), 1800)
     } catch (err) {
       console.warn('Failed to copy code:', err)
     }
   }
 
   return (
-    <div 
-      className={`my-2 rounded-xl p-1.5 sm:p-2 shadow-md select-none ${currentTheme.outerBg} ${className}`}
+    <figure
+      className={`my-2 w-full overflow-hidden rounded-[14px] text-left [contain:inline-size] ${className}`}
+      style={{ backgroundColor: t.bg, boxShadow: `inset 0 0 0 1px ${t.border}${t.light ? '' : ', 0 1px 2px rgba(0,0,0,0.25)'}` }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Carbon Window */}
-      <div className={`rounded-lg shadow-lg overflow-hidden backdrop-blur-md ${currentTheme.windowBg}`}>
-        {/* macOS Style Window Header */}
-        <div className="flex items-center justify-between px-3 py-1.5 sm:py-2 border-b border-white/10 bg-black/25 select-none">
-          {/* Traffic Light Buttons */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] shadow-xs inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] shadow-xs inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F] shadow-xs inline-block" />
-          </div>
+      {/* File bar */}
+      <figcaption
+        className="flex h-10 items-center gap-2.5 pl-3 pr-1.5 select-none"
+        style={{ backgroundColor: t.bar, borderBottom: `1px solid ${t.border}` }}
+      >
+        <LangBadge language={language} light={t.light} />
+        {title && (
+          <span className="min-w-0 truncate font-mono text-[12.5px] font-medium" style={{ color: t.tokens.variable }}>
+            {title}
+          </span>
+        )}
+        <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums" style={{ color: t.tokens.comment }}>
+          {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label={copied ? 'Copied' : 'Copy code'}
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11.5px] font-semibold transition-colors duration-150 active:scale-95 cursor-pointer"
+          style={{ color: copied ? t.accent : t.tokens.plain, backgroundColor: copied ? `${t.accent}1A` : 'transparent' }}
+          onMouseEnter={(e) => { if (!copied) e.currentTarget.style.backgroundColor = t.light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)' }}
+          onMouseLeave={(e) => { if (!copied) e.currentTarget.style.backgroundColor = 'transparent' }}
+        >
+          {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> : <Copy className="h-3.5 w-3.5" />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </figcaption>
 
-          {/* Window Title / Filename */}
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-300 dark:text-gray-300 truncate max-w-[180px] sm:max-w-[280px]">
-            {title ? (
-              <span>{title}</span>
-            ) : (
-              <span className="flex items-center gap-1 text-gray-400">
-                <Terminal className="w-3 h-3" />
-                <span>{displayLang}</span>
-              </span>
-            )}
-          </div>
-
-          {/* Right Action: Language Badge & One-Click Copy */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/10 text-gray-300 border border-white/10">
-              {displayLang}
-            </span>
-
-            <button
-              type="button"
-              onClick={handleCopy}
-              className={`w-[70px] h-[22px] flex items-center justify-center gap-1 text-[10px] font-semibold rounded border transition-colors duration-150 cursor-pointer whitespace-nowrap select-none shrink-0 ${
-                copied 
-                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' 
-                  : 'bg-white/10 hover:bg-white/20 text-gray-200 border-white/10 active:scale-95'
-              }`}
-              aria-label="Copy code"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3 h-3 stroke-[2.5] shrink-0" />
-                  <span className="leading-none">Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3 h-3 shrink-0" />
-                  <span className="leading-none">Copy</span>
-                </>
-              )}
-            </button>
+      {/* Code */}
+      <div className="relative">
+        <div
+          className={`overflow-x-auto py-3 font-mono text-[12.5px] leading-[1.7] sm:text-[13px] select-text no-scrollbar ${
+            collapsed ? 'overflow-y-hidden' : 'max-h-[560px] overflow-y-auto'
+          }`}
+          style={collapsed ? { maxHeight: `calc(${COLLAPSE_AFTER} * 1.7em + 0.75rem)` } : undefined}
+        >
+          <div className="min-w-max">
+            {lines.map((line, idx) => (
+              <div key={idx} className="flex pr-4">
+                {showLineNumbers ? (
+                  <span
+                    className="sticky left-0 shrink-0 select-none pr-3 text-right tabular-nums"
+                    style={{ width: gutterWidth, color: t.gutter, backgroundColor: t.bg, boxSizing: 'content-box', paddingLeft: '0.75rem' }}
+                  >
+                    {idx + 1}
+                  </span>
+                ) : (
+                  <span className="w-4 shrink-0" />
+                )}
+                <code className="whitespace-pre" style={{ color: t.tokens.plain }}>
+                  {line ? tokenizeLine(line, language, t.tokens) : ' '}
+                </code>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Code Viewport with Horizontal Scroll & Optimistic Max Height */}
-        <div className="relative">
-          <div 
-            className={`p-2.5 sm:p-3 overflow-x-auto text-[12px] sm:text-[12.5px] font-mono leading-[1.48] select-text no-scrollbar transition-all duration-200 ${
-              isCollapsible && !isExpanded 
-                ? 'max-h-[220px] overflow-hidden' 
-                : 'max-h-[500px] overflow-y-auto'
-            }`}
+        {collapsed && (
+          <div
+            className="absolute inset-x-0 bottom-0 flex h-20 items-end justify-center pb-2.5"
+            style={{ background: `linear-gradient(to bottom, ${t.bg}00, ${t.bg}E6 55%, ${t.bg})` }}
           >
-            <table className="border-collapse w-full">
-              <tbody>
-                {lines.map((line, idx) => (
-                  <tr key={`line-${idx}`} className="hover:bg-white/[0.03] transition-colors">
-                    {showLineNumbers && (
-                      <td className="pr-2.5 pl-0.5 py-[1px] text-right select-none text-gray-500/50 text-[10px] w-[26px] font-mono align-top">
-                        {idx + 1}
-                      </td>
-                    )}
-                    <td className="py-[1px] whitespace-pre font-mono text-gray-200 break-normal">
-                      {tokenizeLine(line, langKey, currentTheme.tokens)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Fade mask when collapsed */}
-          {isCollapsible && !isExpanded && (
-            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
-          )}
-        </div>
-
-        {/* Card Footer: Toggle & Aesthetic Slogan */}
-        {isCollapsible ? (
-          <div className="w-full py-1.5 px-3 flex items-center justify-between text-[11px] bg-black/35 border-t border-white/5 select-none">
             <button
               type="button"
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="flex items-center gap-1.5 font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => setIsExpanded(true)}
+              className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-transform active:scale-95 cursor-pointer"
+              style={{ color: t.tokens.variable, backgroundColor: t.bar, boxShadow: `inset 0 0 0 1px ${t.border}, 0 4px 14px rgba(0,0,0,${t.light ? 0.08 : 0.35})` }}
             >
-              {isExpanded ? (
-                <>
-                  <ChevronUp className="w-3.5 h-3.5" />
-                  <span>Collapse snippet</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="w-3.5 h-3.5" />
-                  <span>Show more ({lines.length} lines)</span>
-                </>
-              )}
+              Show all {lines.length} lines
+              <ChevronDown className="h-3.5 w-3.5" />
             </button>
-            <span className="hidden sm:inline text-[10px] font-mono tracking-wider bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent font-medium">
-              Learn. Code. Share. Repeat.
-            </span>
-          </div>
-        ) : (
-          <div className="w-full py-1.5 px-3 flex items-center justify-between text-[10px] bg-black/25 border-t border-white/5 select-none">
-            <span className="text-gray-500 font-mono tracking-wider text-[9.5px]">Trackr</span>
-            <span className="font-mono tracking-wider bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent font-medium">
-              Learn. Code. Share. Repeat.
-            </span>
           </div>
         )}
       </div>
+
+      {isCollapsible && isExpanded && (
+        <button
+          type="button"
+          onClick={() => setIsExpanded(false)}
+          className="flex w-full items-center justify-center gap-1.5 py-2 text-[11.5px] font-semibold cursor-pointer"
+          style={{ color: t.tokens.comment, borderTop: `1px solid ${t.border}` }}
+        >
+          <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+          Collapse
+        </button>
+      )}
+    </figure>
+  )
+}
+
+// Compact preview of a snippet attached to a post that is still being written
+export function SnippetAttachment({
+  snippet, onEdit, onRemove, className = '',
+}: {
+  snippet: { code: string; language: string; theme?: string; title?: string }
+  onEdit: () => void
+  onRemove: () => void
+  className?: string
+}) {
+  const t = resolveTheme(snippet.theme)
+  const lines = snippet.code.split('\n')
+  const shown = lines.slice(0, 3)
+  return (
+    <div
+      className={`group relative w-full overflow-hidden rounded-[14px] text-left [contain:inline-size] ${className}`}
+      style={{ backgroundColor: t.bg, boxShadow: `inset 0 0 0 1px ${t.border}` }}
+    >
+      <div className="flex h-9 items-center gap-2 pl-3 pr-1" style={{ backgroundColor: t.bar, borderBottom: `1px solid ${t.border}` }}>
+        <LangBadge language={snippet.language} light={t.light} />
+        {snippet.title && (
+          <span className="min-w-0 truncate font-mono text-[12px] font-medium" style={{ color: t.tokens.variable }}>{snippet.title}</span>
+        )}
+        <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums" style={{ color: t.tokens.comment }}>
+          {lines.length} {lines.length === 1 ? 'line' : 'lines'}
+        </span>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-semibold cursor-pointer"
+          style={{ color: t.accent }}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Remove code snippet"
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg cursor-pointer"
+          style={{ color: t.tokens.comment }}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <button type="button" onClick={onEdit} className="block w-full cursor-pointer overflow-hidden px-3 py-2 text-left font-mono text-[12px] leading-[1.65]">
+        {shown.map((line, i) => (
+          <div key={i} className="truncate whitespace-pre" style={{ color: t.tokens.plain }}>
+            {line ? tokenizeLine(line, snippet.language, t.tokens) : ' '}
+          </div>
+        ))}
+        {lines.length > 3 && <div style={{ color: t.tokens.comment }}>…</div>}
+      </button>
     </div>
   )
 }

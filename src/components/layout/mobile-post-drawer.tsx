@@ -7,7 +7,7 @@ import { useState, useRef, useEffect, useMemo } from "react"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold, Flame } from "lucide-react"
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
-import { LANGUAGE_LABELS } from "@/components/ui/carbon-code-block"
+import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
 import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
@@ -532,27 +532,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               )}
 
               {attachedSnippet && (
-                <div className="mt-3 rounded-2xl border border-[#cfd9de] dark:border-[#333639] px-3 py-2.5 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#0f1419] dark:bg-[#16181c] text-white flex items-center justify-center shrink-0">
-                    <Code2 className="w-[18px] h-[18px]" />
-                  </div>
-                  <button type="button" onClick={() => setIsCodeModalOpen(true)} className="min-w-0 flex-1 text-left">
-                    <div className="text-[15px] font-semibold text-[#0f1419] dark:text-[#e7e9ea] truncate">
-                      {attachedSnippet.title || `${LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language} snippet`}
-                    </div>
-                    <div className="text-[13px] text-[#536471] dark:text-[#71767b]">
-                      {LANGUAGE_LABELS[attachedSnippet.language] || attachedSnippet.language} · {attachedSnippet.code.split('\n').length} lines · tap to edit
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAttachedSnippet(null)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#536471] active:bg-black/5 dark:active:bg-white/10"
-                    aria-label="Remove code snippet"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                <SnippetAttachment snippet={attachedSnippet} onEdit={() => setIsCodeModalOpen(true)} onRemove={() => setAttachedSnippet(null)} className="mt-3" />
               )}
 
               {previewUrl && (
