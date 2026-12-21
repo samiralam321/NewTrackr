@@ -1,7 +1,10 @@
 'use client'
 
-import { useState } from "react"
-import { MoreVertical, Share2, Settings, HelpCircle, LogOut } from "lucide-react"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
+import { AnimatePresence, motion } from "framer-motion"
+import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check } from "lucide-react"
+import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { LogoutModal } from "@/components/auth/logout-modal"
@@ -18,6 +21,24 @@ export function ProfileMenu() {
   const [supportSent, setSupportSent] = useState(false)
   
   const router = useRouter()
+  const { theme, setTheme } = useTheme()
+  const isDark = theme === 'dark'
+  const [copied, setCopied] = useState(false)
+  const isPhone = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia('(max-width: 767px)'); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) },
+    () => window.matchMedia('(max-width: 767px)').matches,
+    () => false
+  )
+
+  // Escape closes; the page behind does not scroll while the phone sheet is up
+  useEffect(() => {
+    if (!isSheetOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsSheetOpen(false) }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    if (isPhone) document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [isSheetOpen, isPhone])
   const supabase = createClient()
 
   const handleLogout = async () => {
@@ -30,15 +51,23 @@ export function ProfileMenu() {
   }
 
   const handleShare = async () => {
+    const url = window.location.href
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: 'Trackr Profile',
-          url: window.location.href
-        })
-      } catch (err) {}
+        await navigator.share({ title: 'Trackr Profile', url })
+        setIsSheetOpen(false)
+        return
+      } catch {
+        // cancelled or unsupported: fall through to copying the link
+      }
     }
-    setIsSheetOpen(false)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => { setCopied(false); setIsSheetOpen(false) }, 900)
+    } catch {
+      setIsSheetOpen(false)
+    }
   }
 
   const handleSupportSubmit = async (e: React.FormEvent) => {
@@ -77,63 +106,94 @@ export function ProfileMenu() {
 
   return (
     <>
-      <button 
+      <button
         onClick={() => setIsSheetOpen(!isSheetOpen)}
-        className="absolute top-4 right-4 z-20 flex items-center justify-center w-10 h-10 bg-white/60 dark:bg-black/40 backdrop-blur-md rounded-full shadow-sm border border-white/20 dark:border-white/10 hover:bg-white/80 dark:hover:bg-black/60 transition-all duration-200 active:scale-95"
+        aria-label="Profile options"
+        aria-expanded={isSheetOpen}
+        className="absolute top-3 right-3 z-20 flex items-center justify-center w-9 h-9 bg-black/40 hover:bg-black/55 rounded-full transition-colors active:scale-95 cursor-pointer"
       >
-        <MoreVertical className="w-5 h-5 text-gray-800 dark:text-gray-200" strokeWidth={2} />
+        <MoreVertical className="w-[18px] h-[18px] text-white" strokeWidth={2.2} />
       </button>
 
-      {/* Menu Overlay / Dropdown */}
-      {isSheetOpen && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/10 dark:bg-black/40 md:bg-transparent md:dark:bg-transparent backdrop-blur-[2px] md:backdrop-blur-none z-50 animate-in fade-in duration-200"
-            onClick={() => setIsSheetOpen(false)}
-          />
-          
-          <div className="fixed md:absolute inset-x-0 bottom-0 md:inset-auto md:right-0 md:top-12 z-50 bg-white dark:bg-[#12121A] rounded-t-[32px] md:rounded-2xl shadow-2xl md:shadow-lg md:border md:border-gray-100 md:dark:border-[#2D2B3B] animate-in slide-in-from-bottom md:slide-in-from-top-2 duration-300 ease-out pb-8 md:pb-2 md:w-64">
-            
-            {/* Drag Handle (Mobile Only) */}
-            <div className="w-full flex justify-center pt-4 pb-2 md:hidden">
-              <div className="w-10 h-1 bg-gray-200 dark:bg-gray-800 rounded-full" />
-            </div>
-
-            <div className="px-4 md:px-2 py-2 flex flex-col gap-1">
-              
-              <button onClick={handleShare} className="flex items-center gap-4 px-4 h-14 md:h-12 rounded-xl md:rounded-lg hover:bg-gray-50 dark:hover:bg-[#1A1A24] transition-colors">
-                <Share2 className="w-5 h-5 text-gray-700 dark:text-gray-300" strokeWidth={1.5} />
-                <span className="text-[16px] md:text-sm font-medium text-gray-900 dark:text-white">Share Profile</span>
-              </button>
-
-              <button className="flex items-center gap-4 px-4 h-14 md:h-12 rounded-xl md:rounded-lg hover:bg-gray-50 dark:hover:bg-[#1A1A24] transition-colors">
-                <Settings className="w-5 h-5 text-gray-700 dark:text-gray-300" strokeWidth={1.5} />
-                <span className="text-[16px] md:text-sm font-medium text-gray-900 dark:text-white">Settings</span>
-              </button>
-
-              <button onClick={() => { setIsSheetOpen(false); setIsHelpOpen(true); }} className="flex items-center gap-4 px-4 h-14 md:h-12 rounded-xl md:rounded-lg hover:bg-gray-50 dark:hover:bg-[#1A1A24] transition-colors">
-                <HelpCircle className="w-5 h-5 text-gray-700 dark:text-gray-300" strokeWidth={1.5} />
-                <span className="text-[16px] md:text-sm font-medium text-gray-900 dark:text-white">Help & Support</span>
-              </button>
-
-              <div className="h-px bg-gray-100 dark:bg-[#2D2B3B] my-2 mx-2"></div>
-
-              {/* Logout Button */}
-              <button 
-                onClick={() => {
-                  setIsSheetOpen(false)
-                  setTimeout(() => setIsConfirmOpen(true), 200)
-                }} 
-                className="flex items-center gap-4 px-4 h-14 md:h-12 rounded-xl md:rounded-lg hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors"
-              >
-                <LogOut className="w-5 h-5 text-[#EF4444]" strokeWidth={1.5} />
-                <span className="text-[16px] md:text-sm font-medium text-[#EF4444]">Logout</span>
-              </button>
-
-            </div>
+      {(() => {
+        const row = "w-full flex items-center gap-4 px-5 md:px-4 h-[52px] md:h-11 text-left active:bg-black/[0.04] dark:active:bg-white/[0.06] md:hover:bg-black/[0.03] md:dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+        const label = "text-[16px] md:text-[15px] font-semibold text-[#0f1419] dark:text-[#e7e9ea]"
+        const icon = "w-5 h-5 text-[#0f1419] dark:text-[#e7e9ea]"
+        const items = (
+          <div className="py-1">
+            <button onClick={handleShare} className={row}>
+              {copied ? <Check className="w-5 h-5 text-[#00ba7c]" /> : <Share2 className={icon} strokeWidth={1.9} />}
+              <span className={label}>{copied ? 'Link copied' : 'Share profile'}</span>
+            </button>
+            <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className={`${row} justify-between`} role="switch" aria-checked={isDark}>
+              <span className="flex items-center gap-4">
+                {isDark ? <Sun className={icon} strokeWidth={1.9} /> : <Moon className={icon} strokeWidth={1.9} />}
+                <span className={label}>Dark mode</span>
+              </span>
+              <span className={`relative w-10 h-6 rounded-full transition-colors ${isDark ? 'bg-[#7C3AED]' : 'bg-[#cfd9de]'}`}>
+                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isDark ? 'left-[18px]' : 'left-0.5'}`} />
+              </span>
+            </button>
+            <button onClick={() => { setIsSheetOpen(false); setIsHelpOpen(true) }} className={row}>
+              <HelpCircle className={icon} strokeWidth={1.9} />
+              <span className={label}>Help & support</span>
+            </button>
+            <div className="my-1 mx-5 md:mx-4 border-t border-[#eff3f4] dark:border-[#2f3336]" />
+            <button onClick={() => { setIsSheetOpen(false); setTimeout(() => setIsConfirmOpen(true), 180) }} className={row}>
+              <LogOut className="w-5 h-5 text-[#f4212e]" strokeWidth={1.9} />
+              <span className="text-[16px] md:text-[15px] font-semibold text-[#f4212e]">Log out</span>
+            </button>
           </div>
-        </>
-      )}
+        )
+
+        if (!isPhone) {
+          // Desktop: small dropdown anchored to the button
+          return isSheetOpen ? (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsSheetOpen(false)} />
+              <div className="absolute right-3 top-14 z-50 w-64 overflow-hidden rounded-2xl bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] shadow-[0_8px_30px_rgba(15,20,25,0.15)] animate-in fade-in zoom-in-95 duration-150 origin-top-right">
+                {items}
+              </div>
+            </>
+          ) : null
+        }
+
+        // Phone: action sheet on <body>, above the tab bar, swipe down to close
+        return createPortal(
+          <AnimatePresence>
+            {isSheetOpen && (
+              <div className="fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label="Profile options">
+                <motion.div
+                  className="absolute inset-0 bg-[#0f1419]/40 dark:bg-[#5b7083]/30"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
+                  onClick={() => setIsSheetOpen(false)}
+                />
+                <motion.div
+                  className="absolute inset-x-0 bottom-0 bg-white dark:bg-black rounded-t-[20px] shadow-[0_-8px_40px_rgba(0,0,0,0.12)] pb-[env(safe-area-inset-bottom,0px)]"
+                  initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 42 }}
+                  drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.7 }}
+                  onDragEnd={(_, info) => { if (info.offset.y > 70 || info.velocity.y > 450) setIsSheetOpen(false) }}
+                >
+                  <div className="flex justify-center pt-2.5 pb-1.5" aria-hidden="true">
+                    <div className="w-10 h-1 rounded-full bg-[#cfd9de] dark:bg-[#333639]" />
+                  </div>
+                  {items}
+                  <div className="px-4 pt-1 pb-3">
+                    <button
+                      onClick={() => setIsSheetOpen(false)}
+                      className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      })()}
 
       {/* Logout Confirmation Modal */}
       <LogoutModal

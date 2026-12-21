@@ -360,14 +360,22 @@ body:has([data-arena-live]) [data-compose-fab] {
   display: none;
 }
 
-/* X-style phone chrome: the Home top bar and feed tabs move with the scroll (see dashboard-tabs) */
+/* X-style phone chrome: the Home top bar and feed tabs slide away while reading (see dashboard-tabs) */
 @media (max-width: 767px) {
   .mobile-chrome {
-    transform: translate3d(0, var(--chrome-y, 0px), 0);
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
     will-change: transform;
+    /* A live blur under moving bars repaints every frame on phones and shows as stripes */
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgb(255 255 255 / 0.97) !important;
   }
-  html[data-chrome-snap] .mobile-chrome {
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+  .dark .mobile-chrome {
+    background-color: rgb(0 0 0 / 0.97) !important;
+  }
+  html[data-chrome-hidden] .mobile-chrome {
+    transform: translate3d(0, -106px, 0);
   }
   html[data-chrome-hidden] .mobile-bottom-nav {
     opacity: 0.6;

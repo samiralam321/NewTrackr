@@ -78,41 +78,44 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
     }
   }, [])
 
-  // Phone: the top bar and tabs move with your finger (X behaviour). Scrolling down pushes them
-  // up by exactly the distance scrolled, scrolling up pulls them back; when scrolling stops they
-  // settle fully shown or fully hidden, so they are never left half over a post.
+  // Phone: hide the top bar and tabs once you have clearly scrolled down, bring them back as soon
+  // as you clearly scroll up. The slide itself is a CSS transition, so it runs on the compositor
+  // and stays smooth during Android's fling scrolling (moving it from JS on every scroll event
+  // lagged a frame behind the page and flickered).
   useEffect(() => {
     const scroller = document.getElementById("main-feed-container")
     if (!scroller) return
     const root = document.documentElement
-    const HIDE = 106 // phone top bar (52) + tab bar (54)
-    let offset = 0
+    const HIDE_AFTER = 106 // never hide while the header area itself is still in view
+    const INTENT = 28 // px of travel in one direction before it toggles
     let last = scroller.scrollTop
-    let idle: ReturnType<typeof setTimeout> | undefined
-    const apply = (snap: boolean) => {
-      root.toggleAttribute("data-chrome-snap", snap)
-      root.style.setProperty("--chrome-y", `${-offset}px`)
-      root.toggleAttribute("data-chrome-hidden", offset >= HIDE)
+    let travel = 0
+    let hidden = false
+    let frame = 0
+    const set = (next: boolean) => {
+      if (next === hidden) return
+      hidden = next
+      root.toggleAttribute("data-chrome-hidden", next)
     }
     const onScroll = () => {
-      const y = Math.max(0, scroller.scrollTop)
-      offset = Math.min(HIDE, Math.max(0, offset + (y - last)))
-      if (y <= 0) offset = 0
-      last = y
-      apply(false)
-      clearTimeout(idle)
-      idle = setTimeout(() => {
-        offset = offset > HIDE / 2 && scroller.scrollTop > HIDE ? HIDE : 0
-        apply(true)
-      }, 140)
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const y = scroller.scrollTop
+        const delta = y - last
+        last = y
+        if (y <= HIDE_AFTER) { travel = 0; set(false); return }
+        // restart the count whenever the direction changes
+        travel = (delta > 0) === (travel > 0) ? travel + delta : delta
+        if (travel > INTENT) set(true)
+        else if (travel < -INTENT) set(false)
+      })
     }
     scroller.addEventListener("scroll", onScroll, { passive: true })
     return () => {
-      clearTimeout(idle)
+      cancelAnimationFrame(frame)
       scroller.removeEventListener("scroll", onScroll)
-      root.style.removeProperty("--chrome-y")
       root.removeAttribute("data-chrome-hidden")
-      root.removeAttribute("data-chrome-snap")
     }
   }, [])
 
