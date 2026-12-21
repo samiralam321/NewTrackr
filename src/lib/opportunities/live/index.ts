@@ -1,3 +1,4 @@
+import { keepWorthwhile, capPerOrganizer } from "./quality"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -191,10 +192,15 @@ type UnstopItem = {
   isPaid?: boolean
 }
 
-const UNSTOP_TYPES: { type: string; category: (i: UnstopItem) => OpportunityCategory }[] = [
+const UNSTOP_TYPES: { type: string; search?: string; category: (i: UnstopItem) => OpportunityCategory }[] = [
   { type: "hackathons", category: () => "Hackathons" },
   { type: "competitions", category: i => (/coding|hackathon/i.test(i.subtype || "") ? "Coding Competitions" : "Student Programs") },
-  { type: "internships", category: () => "Internships" },
+  // The plain internship list is mostly sales and ambassador roles: ask for tech roles directly
+  { type: "internships", search: "software", category: () => "Internships" },
+  { type: "internships", search: "developer", category: () => "Internships" },
+  { type: "internships", search: "data", category: () => "Internships" },
+  { type: "internships", search: "machine learning", category: () => "Internships" },
+  { type: "internships", search: "web", category: () => "Internships" },
   { type: "scholarships", category: () => "Scholarships" },
 ]
 
@@ -208,16 +214,19 @@ async function fromUnstop(): Promise<Opportunity[]> {
   const pages = await Promise.allSettled(
     UNSTOP_TYPES.map(t =>
       getJson<{ data: { data: UnstopItem[] } }>(
-        `https://unstop.com/api/public/opportunity/search-result?opportunity=${t.type}&page=1&per_page=40&oppstatus=open`
+        `https://unstop.com/api/public/opportunity/search-result?opportunity=${t.type}&page=1&per_page=${t.search ? 20 : 40}&oppstatus=open${t.search ? `&searchTerm=${encodeURIComponent(t.search)}` : ""}`
       ).then(r => ({ t, items: r.data?.data || [] }))
     )
   )
   const out: Opportunity[] = []
+  const seen = new Set<number>()
   const now = Date.now()
   for (const page of pages) {
     if (page.status !== "fulfilled") continue
     const { t, items } = page.value
     for (const i of items) {
+      if (seen.has(i.id)) continue
+      seen.add(i.id)
       const deadline = i.regnRequirements?.end_regn_dt || i.end_date
       if (!deadline || new Date(deadline).getTime() < now) continue
       if (i.isPaid) continue // paid-entry events are not what students look for here
@@ -424,9 +433,10 @@ export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sou
       }
     })
   )
+  const kept = results.map(r => ({ ...r, data: keepWorthwhile(r.data) }))
   return {
-    data: results.flatMap(r => r.data),
-    sources: results.map(r => ({ name: r.name, count: r.data.length, ok: r.ok })),
+    data: capPerOrganizer(kept.flatMap(r => r.data)),
+    sources: kept.map(r => ({ name: r.name, count: r.data.length, ok: r.ok })),
     fetchedAt: Math.min(...results.map(r => r.at)),
   }
 }

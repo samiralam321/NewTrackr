@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
   try {
     const result = await getOpportunities(parsed.data)
     return NextResponse.json(result, {
-      headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" },
+      headers: { "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1800" },
     })
   } catch (err) {
     console.error("Opportunities API error:", err)

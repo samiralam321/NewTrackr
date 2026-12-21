@@ -8,6 +8,7 @@ import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { OpportunityDetailModal } from "./opportunity-detail-modal"
 import { OpportunityLogo } from "./opportunity-logo"
+import { FlagshipPrograms } from "./flagship-programs"
 
 type Sort = 'most-relevant' | 'closing-soon' | 'latest'
 type Location = 'All' | 'India' | 'International' | 'Remote'
@@ -21,7 +22,7 @@ const CATEGORIES: { id: OpportunityCategory | 'All'; label: string; stat?: keyof
   { id: 'Hackathons', label: 'Hackathons', stat: 'hackathonsCount' },
   { id: 'Internships', label: 'Internships', stat: 'internshipsCount' },
   { id: 'Coding Competitions', label: 'Contests', stat: 'codingCompetitionsCount' },
-  { id: 'Student Programs', label: 'Competitions' },
+  { id: 'Student Programs', label: 'Programs' },
   { id: 'Scholarships', label: 'Scholarships', stat: 'scholarshipsCount' },
 ]
 
@@ -86,7 +87,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   // First page for the current filters (cached in the browser for 10 min)
   useEffect(() => {
     let alive = true
-    const key = `opps_v3_${query}`
+    const key = `opps_v4_${query}`
     const cached = getCacheEntry<ApiResult>(key, 10 * 60 * 1000)
     if (cached) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached results instantly
@@ -267,6 +268,14 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         })}
       </div>
 
+      {activeFilters === 0 && <FlagshipPrograms category={category} query={debouncedSearch} />}
+
+      {/* Live listings */}
+      <div className="px-4 pt-4">
+        <h3 className="text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Open now</h3>
+        <p className="text-[13.5px] text-[#536471] dark:text-[#71767b]">Live listings with real deadlines, filtered for tech students.</p>
+      </div>
+
       {/* Sort tabs, X-style underline */}
       <div className="flex border-b border-[#eff3f4] dark:border-[#2f3336]" role="tablist" aria-label="Sort">
         {SORTS.map(s => {
@@ -311,11 +320,20 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         </ul>
       ) : list.length === 0 ? (
         <div className="px-6 py-14 text-center">
-          <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Nothing matches that</p>
-          <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Try a broader search or clear your filters.</p>
-          <button type="button" onClick={resetAll} className="mt-5 h-10 px-5 rounded-full bg-[#7C3AED] text-white text-[14px] font-bold hover:bg-[#6D28D9] cursor-pointer">
-            Clear filters
-          </button>
+          {activeFilters === 0 && !debouncedSearch ? (
+            <>
+              <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Nothing open in this category right now</p>
+              <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Keep an eye on the flagship programs above.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">No live listings match</p>
+              <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Try a broader search or clear your filters.</p>
+              <button type="button" onClick={resetAll} className="mt-5 h-10 px-5 rounded-full bg-[#7C3AED] text-white text-[14px] font-bold hover:bg-[#6D28D9] cursor-pointer">
+                Clear filters
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -346,7 +364,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                       <p className="mt-1 text-[14.5px] leading-[1.45] text-[#0f1419]/80 dark:text-[#e7e9ea]/75 line-clamp-2">{opp.description}</p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#536471] dark:text-[#71767b]">
-                        <span className="font-semibold text-[#7C3AED] dark:text-violet-300">{opp.category === 'Coding Competitions' ? 'Contest' : opp.category === 'Student Programs' ? 'Competition' : opp.category.replace(/s$/, '')}</span>
+                        <span className="font-semibold text-[#7C3AED] dark:text-violet-300">{opp.category === 'Coding Competitions' ? 'Contest' : opp.category === 'Student Programs' ? 'Program' : opp.category.replace(/s$/, '')}</span>
                         <span className="inline-flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /><span className="truncate max-w-[180px]">{opp.location}</span></span>
                         {reward && <span className="inline-flex items-center gap-1 font-semibold text-[#00875a] dark:text-emerald-400"><Award className="w-3.5 h-3.5 shrink-0" />{reward}</span>}
                       </div>

@@ -49,7 +49,7 @@ function toItem(o: Opportunity): UpcomingItem {
   }
 }
 
-const CACHE_KEY = 'widget_hackathons_v3'
+const CACHE_KEY = 'widget_hackathons_v4'
 
 /** Open hackathons from the live opportunities API, most relevant first */
 export function UpcomingHackathons() {
