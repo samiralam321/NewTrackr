@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallPWA } from "@/components/pwa/InstallPWA";
+import { DesktopModeNotice } from "@/components/pwa/DesktopModeNotice";
 import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
@@ -105,6 +106,13 @@ export default function RootLayout({
                     document.documentElement.classList.remove('dark');
                   }
                 } catch (e) {}
+                try {
+                  // A phone in Chrome's "Desktop site" mode: touch screen, narrow device, but a ~980px layout
+                  var narrow = Math.min(screen.width, screen.height);
+                  if (matchMedia('(pointer: coarse)').matches && narrow < 600 && window.innerWidth > narrow * 1.5) {
+                    document.documentElement.classList.add('phone-desktop-mode');
+                  }
+                } catch (e) {}
               })();
             `,
           }}
@@ -129,6 +137,7 @@ export default function RootLayout({
           {children}
           <ServiceWorkerRegister />
           <InstallPWA />
+          <DesktopModeNotice />
           <Analytics />
         </ThemeProvider>
       </body>

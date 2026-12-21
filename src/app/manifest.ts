@@ -5,10 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Trackr - Share Progress & Stay Accountable',
     short_name: 'Trackr',
     description: 'A focused space for students to share daily learning progress, build consistency, and become 1% better every day.',
-    start_url: '/',
+    // Open straight into the app (signed-out users are sent to sign in)
+    start_url: '/dashboard',
     id: '/',
     scope: '/',
     display: 'standalone',
+    display_override: ['standalone'],
     orientation: 'portrait-primary',
     background_color: '#FFFFFF',
     theme_color: '#7C3AED',

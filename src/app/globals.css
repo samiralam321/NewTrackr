@@ -180,6 +180,27 @@ html {
     padding-bottom: env(safe-area-inset-bottom, 0px);
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* App feel: no pull-to-refresh or rubber-band bounce, no double-tap zoom delay */
+  html, body {
+    overscroll-behavior: none;
+  }
+  html {
+    touch-action: manipulation;
+  }
+}
+
+/* Installed app: menus, tabs and buttons behave like native controls, not selectable web text */
+@media (display-mode: standalone) {
+  nav, aside, header, button, [role="tab"], [role="tablist"], a[role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
 }
 
 body {
