@@ -33,6 +33,21 @@ const eyesOpen = `
     <circle cx="74" cy="78.5" r="1.1" fill="#fff" opacity="0.7"/>
   </g>`
 
+// Big sparkly eyes with lashes
+const eyesLashes = `
+  <g class="eyes">
+    <ellipse cx="44" cy="76" rx="7.5" ry="8.8" fill="${INK}"/>
+    <ellipse cx="76" cy="76" rx="7.5" ry="8.8" fill="${INK}"/>
+    <circle cx="46.8" cy="72" r="2.9" fill="#fff"/>
+    <circle cx="78.8" cy="72" r="2.9" fill="#fff"/>
+    <circle cx="41.6" cy="79.6" r="1.3" fill="#fff" opacity="0.75"/>
+    <circle cx="73.6" cy="79.6" r="1.3" fill="#fff" opacity="0.75"/>
+  </g>
+  <g stroke="${INK}" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <path d="M36.8 70.5 L32.6 67.6"/><path d="M38.4 67.6 L35.6 63.8"/>
+    <path d="M83.2 70.5 L87.4 67.6"/><path d="M81.6 67.6 L84.4 63.8"/>
+  </g>`
+
 const eyesHappy = `
   <g stroke="${INK}" stroke-width="3.4" stroke-linecap="round" fill="none">
     <path d="M37 76 Q44 67 51 76"/>
@@ -220,6 +235,31 @@ const accessories = {
         <rect x="69" y="73" width="5" height="4"/><rect x="74" y="77" width="5" height="4"/>
       </g>
     </g>`,
+  // Long flowing hair with side-swept bangs and a flower clip
+  longhair: (c) => ({
+    back: `
+    <path d="M11 116 C2 84 6 30 60 22 C114 30 118 84 109 116 C104 126 92 124 90 112 L90 84 Q60 66 30 84 L30 112 C28 124 16 126 11 116 Z" fill="${c}" stroke="#1B1433" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M18 96 C16 76 20 56 30 46 M102 96 C104 76 100 56 90 46" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.18"/>`,
+    front: `
+    <path d="M15 72 C8 16 112 16 105 70 C99 56 87 48 75 52 C63 40 41 44 31 58 C25 60 19 65 15 72 Z" fill="${c}" stroke="#1B1433" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M40 36 C52 31 68 31 82 37" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.28"/>
+    <g class="spark">${flower(92, 50, "#FBCFE8", "#F59E0B")}</g>`,
+  }),
+  // Space buns with a scrunchie, bangs and little gold earrings
+  buns: (c) => ({
+    back: `
+    <g class="crown">
+      <circle cx="24" cy="36" r="15" fill="${c}" stroke="#1B1433" stroke-width="2.6"/>
+      <circle cx="96" cy="36" r="15" fill="${c}" stroke="#1B1433" stroke-width="2.6"/>
+      <path d="M17 31 Q22 26 28 28 M89 31 Q94 26 100 28" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.3"/>
+    </g>
+    <path d="M14 50 Q24 42 34 46 M86 46 Q96 42 106 50" stroke="#F472B6" stroke-width="5" stroke-linecap="round" fill="none"/>`,
+    front: `
+    <path d="M16 72 C8 16 112 16 104 72 C97 60 88 54 80 58 Q70 50 60 58 Q50 50 40 58 C32 54 23 60 16 72 Z" fill="${c}" stroke="#1B1433" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M40 36 C52 31 68 31 80 36" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.25"/>
+    <circle cx="16.5" cy="92" r="3.4" fill="#FACC15" stroke="#A16207" stroke-width="1.4"/>
+    <circle cx="103.5" cy="92" r="3.4" fill="#FACC15" stroke="#A16207" stroke-width="1.4"/>`,
+  }),
   laptop: `
     <g transform="translate(0 2)">
       <rect x="34" y="96" width="52" height="22" rx="3" fill="#E5E7EB" stroke="#1B1433" stroke-width="2.6"/>
@@ -247,19 +287,21 @@ const AVATARS = [
   { id: "cozy",      name: "Cozy",      body: ["#FECDD3", "#E11D48", "#9F1239"], line: "#4C0519", bg: ["#FFF7ED", "#FED7AA"], eyes: "sleepy", mouth: "calm",   acc: "scarf", accColor: "#15803D" },
   { id: "bubblegum", name: "Bubblegum", body: ["#F5D0FE", "#D946EF", "#A21CAF"], line: "#701A75", bg: ["#EFF6FF", "#BFDBFE"], eyes: "wink",   mouth: "o",      acc: "gum" },
   { id: "pixel",     name: "Pixel",     body: ["#BBF7D0", "#22C55E", "#15803D"], line: "#052E16", bg: ["#0A0A0A", "#14532D"], eyes: "open",   mouth: "tongue", acc: "pixel", dark: true },
+  { id: "rosie",     name: "Rosie",     body: ["#FFE4E6", "#FDA4AF", "#E11D48"], line: "#881337", bg: ["#FFF1F2", "#FBCFE8"], eyes: "lashes", mouth: "smile",  acc: "longhair", accColor: "#5B3A29" },
+  { id: "luna",      name: "Luna",      body: ["#EDE9FE", "#C4B5FD", "#7C3AED"], line: "#3B0764", bg: ["#F0F9FF", "#C7D2FE"], eyes: "lashes", mouth: "grin",   acc: "buns", accColor: "#1F1530" },
   { id: "mint",      name: "Mint",      body: ["#CCFBF1", "#14B8A6", "#0F766E"], line: "#134E4A", bg: ["#F0FDFA", "#5EEAD4"], eyes: "open",  mouth: "smile", acc: "beanie", accColor: "#F97316" },
   { id: "midnight",  name: "Midnight",  body: ["#C7D2FE", "#6366F1", "#3730A3"], line: "#1E1B4B", bg: ["#0B1026", "#312E81"], eyes: "focus", mouth: "calm",  acc: "laptop", dark: true },
   { id: "royal",     name: "Royal",     body: ["#DDD6FE", "#7C3AED", "#5B21B6"], line: "#3B0764", bg: ["#FFFBEB", "#FCD34D"], eyes: "happy", mouth: "grin",  acc: "crown" },
   { id: "sky",       name: "Sky",       body: ["#CFFAFE", "#06B6D4", "#0E7490"], line: "#164E63", bg: ["#ECFEFF", "#67E8F9"], eyes: "wink",  mouth: "smile", acc: "spark" },
 ]
 
-const HIDES_LEAF = new Set(["cap", "beanie", "crown", "party", "wizard", "astro", "tophat", "cat"])
+const HIDES_LEAF = new Set(["cap", "beanie", "crown", "party", "wizard", "astro", "tophat", "cat", "longhair", "buns"])
 
 function svgFor(a, i) {
   const raw = typeof accessories[a.acc] === "function" ? accessories[a.acc](a.accColor || a.body[1]) : accessories[a.acc]
   // An accessory is front-only (a string), or has parts behind the head (headphones band, cat ears)
   const parts = typeof raw === "string" ? (a.acc === "headphones" ? { back: raw, front: "" } : { back: "", front: raw }) : { back: raw.back || "", front: raw.front || "" }
-  const eyes = { open: eyesOpen, happy: eyesHappy, wink: eyesWink, focus: eyesFocus, star: eyesStar, sleepy: eyesSleepy }[a.eyes]
+  const eyes = { open: eyesOpen, happy: eyesHappy, wink: eyesWink, focus: eyesFocus, star: eyesStar, sleepy: eyesSleepy, lashes: eyesLashes }[a.eyes]
   const delay = (i * 0.37) % 3 // so a feed full of avatars never moves in step
   const stars = a.dark
     ? `<g fill="#fff">

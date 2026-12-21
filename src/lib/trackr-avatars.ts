@@ -91,6 +91,16 @@ export const TRACKR_AVATARS = [
     "src": "/avatars/pixel.svg"
   },
   {
+    "id": "rosie",
+    "name": "Rosie",
+    "src": "/avatars/rosie.svg"
+  },
+  {
+    "id": "luna",
+    "name": "Luna",
+    "src": "/avatars/luna.svg"
+  },
+  {
     "id": "mint",
     "name": "Mint",
     "src": "/avatars/mint.svg"

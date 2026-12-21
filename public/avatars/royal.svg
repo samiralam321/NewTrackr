@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Royal Trackr avatar">
 <title>Royal</title>
 <style>
-  .bob{animation:bob 3.6s ease-in-out 1.4000000000000004s infinite;transform-origin:128px 200px}
-  .leaf,.crown{animation:sway 3.6s ease-in-out 1.4000000000000004s infinite;transform-box:fill-box;transform-origin:50% 100%}
-  .eyes{animation:blink 5.2s 1.8200000000000005s infinite;transform-box:fill-box;transform-origin:50% 50%}
-  .spark{animation:twinkle 2.4s ease-in-out 1.4000000000000004s infinite;transform-box:fill-box;transform-origin:50% 50%}
-  .tassel{animation:sway 2.8s ease-in-out 1.4000000000000004s infinite;transform-box:fill-box;transform-origin:0% 0%}
-  .gum{animation:gum 3.4s ease-in-out 1.4000000000000004s infinite;transform-box:fill-box;transform-origin:20% 20%}
-  .drop{animation:drop 6s ease-in-out 1.4000000000000004s infinite}
+  .bob{animation:bob 3.6s ease-in-out 2.1400000000000006s infinite;transform-origin:128px 200px}
+  .leaf,.crown{animation:sway 3.6s ease-in-out 2.1400000000000006s infinite;transform-box:fill-box;transform-origin:50% 100%}
+  .eyes{animation:blink 5.2s 2.782000000000001s infinite;transform-box:fill-box;transform-origin:50% 50%}
+  .spark{animation:twinkle 2.4s ease-in-out 2.1400000000000006s infinite;transform-box:fill-box;transform-origin:50% 50%}
+  .tassel{animation:sway 2.8s ease-in-out 2.1400000000000006s infinite;transform-box:fill-box;transform-origin:0% 0%}
+  .gum{animation:gum 3.4s ease-in-out 2.1400000000000006s infinite;transform-box:fill-box;transform-origin:20% 20%}
+  .drop{animation:drop 6s ease-in-out 2.1400000000000006s infinite}
   .tw{animation:tw 3s ease-in-out infinite}.d2{animation-delay:1s}.d3{animation-delay:2s}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
