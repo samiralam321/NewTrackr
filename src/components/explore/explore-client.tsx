@@ -11,6 +11,7 @@ import { formatTimeCompact } from "@/lib/utils/date"
 import { getBadgeLevel, getCurrentStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
+import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 
 type ExploreProfile = {
   id: string
@@ -65,8 +66,17 @@ function ProfileImage({ profile, className }: { profile?: ExploreProfile | null;
 function snippet(content: string, max = 280): { text: string; hasCode: boolean } {
   const hasCode = /```/.test(content)
   const withoutCode = content.replace(/```[\s\S]*?```/g, ' ')
-  const text = extractCleanPlainText(withoutCode).replace(/\s+/g, ' ').trim()
-  return { text: text.length > max ? `${text.slice(0, max).trimEnd()}…` : text, hasCode }
+  // Keep the author's line breaks (lists, one link per line); only tidy spaces and blank runs
+  const text = extractCleanPlainText(withoutCode)
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (text.length <= max) return { text, hasCode }
+  // Cut on a word boundary so a link is never left half-written
+  const cut = text.slice(0, max)
+  const lastSpace = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'))
+  return { text: `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`, hasCode }
 }
 
 export function ExploreClient({ initialTag, initialQuery, currentUserId }: { initialTag?: string; initialQuery?: string; currentUserId?: string }) {
@@ -157,7 +167,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
   return (
     <div className="flex flex-col min-h-full">
       {/* Sticky header with search */}
-      <div className="sticky top-0 z-20 bg-white/90 dark:bg-black/90 backdrop-blur-md border-b border-[#eff3f4] dark:border-[#2f3336] px-4 pt-3 pb-3">
+      <div className="sticky top-0 z-20 bg-white/95 dark:bg-black/95 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336] px-4 pt-3 pb-3">
         <div className="flex items-center gap-2 mb-3">
           <Compass className="w-5 h-5 text-[#7C3AED]" />
           <h1 className="text-[20px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Explore</h1>
@@ -186,7 +196,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
         </div>
 
         {/* Tag chips */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-1 px-1">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-1 px-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
           <button
             onClick={() => selectTag(null)}
             className={`shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${!tag ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-white dark:bg-black text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#2f3336] hover:bg-[#f7f9f9] dark:hover:bg-[#16181c]'}`}
@@ -282,7 +292,16 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
           const s = snippet(post.content)
           const author = post.profiles
           return (
-            <article key={post.id} className="px-4 py-3.5 border-b border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
+            <article
+              key={post.id}
+              onClick={(e) => {
+                // Links, tags and buttons inside the post keep their own action
+                if ((e.target as HTMLElement).closest('a,button')) return
+                if (window.getSelection()?.toString()) return
+                router.push(`/post/${post.id}`)
+              }}
+              className="px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+            >
               <div className="flex gap-3">
                 <Link href={author ? `/profile/${author.id}` : '#'} className="shrink-0">
                   <ProfileImage profile={author} className="w-10 h-10 rounded-full object-cover" />
@@ -296,8 +315,12 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                     <span className="text-[#536471] dark:text-[#71767b] truncate">{getUserHandle(author)}</span>
                     <span className="text-[#536471] dark:text-[#71767b] shrink-0">· {formatTimeCompact(post.created_at)}</span>
                   </div>
-                  <Link href={`/post/${post.id}`} className="block mt-0.5">
-                    {s.text && <p className="text-[15px] leading-6 text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-line break-words">{s.text}</p>}
+                  <div className="mt-0.5">
+                    {s.text && (
+                      <div className="text-[15px] leading-6 text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                        <RichTextRenderer content={s.text} />
+                      </div>
+                    )}
                     {s.hasCode && (
                       <span className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-1 rounded-md bg-[#1e1e2e] text-[#cdd6f4]">
                         {'</>'} Code snippet
@@ -305,9 +328,15 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                     )}
                     {post.image_url && (
                       // eslint-disable-next-line @next/next/no-img-element -- user uploads of unknown size
-                      <img src={post.image_url} alt="" loading="lazy" className="mt-2.5 rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] max-h-[320px] w-full object-cover" />
+                      <img
+                        src={post.image_url}
+                        alt="Post attachment"
+                        loading="lazy"
+                        decoding="async"
+                        className="mt-2.5 block w-auto max-w-full h-auto max-h-[240px] sm:max-h-[280px] object-contain rounded-2xl border border-[#eff3f4] dark:border-[#2f3336]"
+                      />
                     )}
-                  </Link>
+                  </div>
                   <div className="flex items-center gap-6 mt-2.5 text-[13px] text-[#536471] dark:text-[#71767b]">
                     <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4" />{post.comments?.length || 0}</span>
                     <span className="inline-flex items-center gap-1.5"><Heart className="w-4 h-4" />{post.likes?.length || 0}</span>
