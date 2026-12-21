@@ -1,4 +1,5 @@
 import { keepWorthwhile, capPerOrganizer } from "./quality"
+import { fromTelegram } from "./telegram"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -10,6 +11,7 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  *   Codeforces upcoming rated rounds         codeforces.com/api/contest.list
  *   CodeChef   upcoming contests             codechef.com/api/list/contests/all
  *   LeetCode   weekly / biweekly contests    leetcode.com/graphql
+ *   Telegram   internships, jobs, contests   t.me/s/<channel> (public channel pages, see telegram.ts)
  *
  * Every source is optional: a slow or failing source is skipped and the rest
  * still render. Responses are cached by Next's data cache for 30 minutes and
@@ -395,6 +397,7 @@ const SOURCES: { name: string; run: () => Promise<Opportunity[]> }[] = [
   { name: "Codeforces", run: fromCodeforces },
   { name: "CodeChef", run: fromCodeChef },
   { name: "LeetCode", run: fromLeetCode },
+  { name: "Telegram", run: fromTelegram },
 ]
 
 function refresh(name: string, run: () => Promise<Opportunity[]>): Promise<Opportunity[]> {

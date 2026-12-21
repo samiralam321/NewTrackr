@@ -17,6 +17,8 @@ function siteIcon(url?: string | null): string | null {
   if (!url) return null
   try {
     const host = new URL(url).hostname.replace(/^www\./, "")
+    // A link shortener's icon says nothing about who is hiring: show the monogram instead
+    if (/^(bit\.ly|lnkd\.in|tinyurl\.com|forms\.gle|rb\.gy|cutt\.ly|t\.ly|shorturl\.at|goo\.gl|is\.gd|ow\.ly)$/i.test(host)) return null
     return `https://www.google.com/s2/favicons?domain=${host}&sz=128`
   } catch {
     return null

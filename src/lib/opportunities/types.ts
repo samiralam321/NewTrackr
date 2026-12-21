@@ -7,6 +7,7 @@ export type OpportunityCategory =
   | 'Research'
   | 'Open Source'
   | 'Student Programs'
+  | 'Jobs'
 
 export type OpportunityMode = 'Online' | 'Offline' | 'Hybrid'
 export type OpportunityLocation = 'India' | 'International' | 'Remote'
@@ -30,6 +31,8 @@ export interface Opportunity {
   prize_pool?: string | null
   stipend?: string | null
   registration_deadline: string // ISO date string (YYYY-MM-DD or full ISO)
+  /** The source gave no deadline: registration_deadline is only a cut-off for hiding old posts */
+  deadline_estimated?: boolean
   start_date?: string
   end_date?: string
   status: OpportunityStatus

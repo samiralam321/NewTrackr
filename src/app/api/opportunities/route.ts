@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic"
 const QuerySchema = z.object({
   search: z.string().max(100).default(""),
   category: z
-    .enum(["All", "Hackathons", "Internships", "Scholarships", "Coding Competitions", "Fellowships", "Research", "Open Source", "Student Programs"])
+    .enum(["All", "Hackathons", "Internships", "Scholarships", "Coding Competitions", "Fellowships", "Research", "Open Source", "Student Programs", "Jobs"])
     .default("All"),
   mode: z.enum(["All", "Online", "Offline", "Hybrid"]).default("All"),
   location: z.enum(["All", "India", "International", "Remote"]).default("All"),

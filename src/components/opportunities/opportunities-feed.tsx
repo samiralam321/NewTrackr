@@ -22,6 +22,7 @@ const CATEGORIES: { id: OpportunityCategory | 'All'; label: string; stat?: keyof
   { id: 'All', label: 'All', stat: 'totalActive' },
   { id: 'Hackathons', label: 'Hackathons', stat: 'hackathonsCount' },
   { id: 'Internships', label: 'Internships', stat: 'internshipsCount' },
+  { id: 'Jobs', label: 'Jobs' },
   { id: 'Coding Competitions', label: 'Contests', stat: 'codingCompetitionsCount' },
   { id: 'Student Programs', label: 'Programs' },
   { id: 'Scholarships', label: 'Scholarships', stat: 'scholarshipsCount' },
@@ -327,7 +328,9 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         <>
           <ul>
             {list.map(opp => {
-              const dl = deadlineText(opp.registration_deadline, opp.category)
+              const dl = opp.deadline_estimated
+                ? { text: `Posted ${new Date(opp.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`, urgent: false }
+                : deadlineText(opp.registration_deadline, opp.category)
               const saved = bookmarkedIds.has(opp.id)
               const reward = opp.stipend || opp.prize_pool
               return (

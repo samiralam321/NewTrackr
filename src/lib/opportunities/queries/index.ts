@@ -20,7 +20,7 @@ export type OpportunitiesResult = {
 function relevance(o: Opportunity): number {
   const days = computeDaysRemaining(o.registration_deadline)
   const pop = Math.log10(1 + (o.popularity ?? 0)) // 0 .. ~4.5
-  const urgency = days <= 2 ? 0.6 : days <= 10 ? 1 : days <= 30 ? 0.7 : 0.35
+  const urgency = o.deadline_estimated ? 0.7 : days <= 2 ? 0.6 : days <= 10 ? 1 : days <= 30 ? 0.7 : 0.35
   const paid = o.is_paid ? 0.4 : 0
   return pop + urgency + paid + (o.is_featured ? 0.8 : 0)
 }
@@ -30,7 +30,11 @@ async function loadDataset(): Promise<{ data: Opportunity[]; sources: SourceRepo
   // Hand-curated list only fills in when every live source is down
   const base = live.data.length > 0 ? live.data : VERIFIED_OPPORTUNITIES
   const data = deduplicateOpportunities(base)
-    .map(o => ({ ...o, status: computeDynamicStatus(o.registration_deadline) }))
+    .map(o => {
+      const status = computeDynamicStatus(o.registration_deadline)
+      // A guessed cut-off can hide an old post, but never marks it "closing soon"
+      return { ...o, status: o.deadline_estimated && status !== "Expired" ? "Active" as const : status }
+    })
     .filter(o => o.status !== "Expired")
   return { data, sources: live.sources, fetchedAt: live.fetchedAt }
 }
@@ -72,7 +76,7 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
     })
   }
   if (isPaidOnly) filtered = filtered.filter(o => o.is_paid || !!o.stipend || !!o.prize_pool)
-  if (closingSoonOnly) filtered = filtered.filter(o => computeDaysRemaining(o.registration_deadline) <= 7)
+  if (closingSoonOnly) filtered = filtered.filter(o => !o.deadline_estimated && computeDaysRemaining(o.registration_deadline) <= 7)
 
   const q = search.trim().toLowerCase()
   if (q) {
@@ -83,7 +87,8 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
 
   const sorted = [...filtered]
   if (sort === "closing-soon") {
-    sorted.sort((a, b) => new Date(a.registration_deadline).getTime() - new Date(b.registration_deadline).getTime())
+    // Listings without a real deadline go after the ones that have one
+    sorted.sort((a, b) => Number(!!a.deadline_estimated) - Number(!!b.deadline_estimated) || new Date(a.registration_deadline).getTime() - new Date(b.registration_deadline).getTime())
   } else if (sort === "latest") {
     sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
   } else {
