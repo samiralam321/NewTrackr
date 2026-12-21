@@ -9,6 +9,7 @@ import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { OpportunityDetailModal } from "./opportunity-detail-modal"
 import { OpportunityLogo } from "./opportunity-logo"
 import { FlagshipPrograms } from "./flagship-programs"
+import { TopCompanies } from "./top-companies"
 
 type Sort = 'most-relevant' | 'closing-soon' | 'latest'
 type Location = 'All' | 'India' | 'International' | 'Remote'
@@ -242,6 +243,9 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
           )}
         </AnimatePresence>
       </div>
+
+      {/* Top companies: the big names first */}
+      {activeFilters === 0 && (category === 'All' || category === 'Internships') && <TopCompanies query={debouncedSearch} />}
 
       {/* Category chips */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-3" role="tablist" aria-label="Category">

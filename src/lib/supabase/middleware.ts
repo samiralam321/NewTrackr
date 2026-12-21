@@ -46,6 +46,15 @@ export async function updateSession(request: NextRequest) {
     (c) => (projectRef && c.name.startsWith(`sb-${projectRef}-auth-token`)) || c.name.includes('auth-token')
   )
 
+  // The installed app opens on "/?source=pwa": new visitors see the landing page, people who are signed in
+  // go straight to their feed (the feed itself still checks the session).
+  if (pathname === '/' && request.nextUrl.searchParams.get('source') === 'pwa' && hasAuthToken) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/dashboard'
+    url.search = ''
+    return NextResponse.redirect(url)
+  }
+
   // If no auth tokens exist at all, skip remote Supabase API calls completely:
   if (!hasAuthToken) {
     // 1. If accessing a protected route without any token, redirect to /auth immediately (0ms)

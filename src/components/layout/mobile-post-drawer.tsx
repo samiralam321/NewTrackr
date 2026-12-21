@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
 import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
+import { notifyMentions } from "@/lib/utils/mentions"
 
 async function shrinkImage(file: File): Promise<Blob> {
   if (file.type === 'image/gif' || file.size < 400 * 1024) return file
@@ -132,8 +133,10 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     return () => { cancelled = true; clearTimeout(t) }
   }, [mentionQuery, supabase, profile?.id])
 
+  const pickedMentionsRef = useRef<{ id: string; handle: string }[]>([])
   const pickMention = (u: MentionUser) => {
     const handle = (u.username || getUserHandle(u)).replace(/^@/, '')
+    pickedMentionsRef.current = [...pickedMentionsRef.current.filter(m => m.id !== u.id), { id: u.id, handle }]
     const sel = window.getSelection()
     const node = sel?.anchorNode
     if (sel && node && node.nodeType === Node.TEXT_NODE) {
@@ -370,20 +373,12 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
       if (error) throw error
 
-      // Notify everyone tagged with @username
+      // Notify everyone tagged (picked from suggestions or typed, any letter case)
       if (insertedPost) {
-        const handles = Array.from(new Set(Array.from(plainText.matchAll(/@([a-zA-Z0-9_]+)/g)).map(m => m[1].toLowerCase())))
-        if (handles.length) {
-          try {
-            const { data: tagged } = await supabase.from('profiles').select('id, username').in('username', handles)
-            const rows = (tagged || [])
-              .filter((p: { id: string }) => p.id !== userData.user!.id)
-              .map((p: { id: string }) => ({ user_id: p.id, actor_id: userData.user!.id, type: 'mention', post_id: insertedPost.id, is_read: false }))
-            if (rows.length) await supabase.from('notifications').insert(rows)
-          } catch (e) {
-            console.warn('Mention notifications failed:', e)
-          }
-        }
+        const knownIds = pickedMentionsRef.current
+          .filter(m => plainText.toLowerCase().includes(`@${m.handle.toLowerCase()}`))
+          .map(m => m.id)
+        void notifyMentions(supabase, { text: plainText, actorId: userData.user.id, postId: insertedPost.id, knownIds })
       }
 
       // Update streak and handle badge achievements

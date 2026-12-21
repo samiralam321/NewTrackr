@@ -2,6 +2,7 @@
 
 import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
+import { notifyMentions } from "@/lib/utils/mentions"
 import { useState, useRef, useEffect } from "react"
 import { 
   Image as ImageIcon, 
@@ -488,49 +489,12 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
 
       if (postError) throw postError
 
-      // 4. Send Notifications for Mentioned Users (without duplicates)
-      const mentionedUserIds = new Set<string>()
-      
-      // Match from tracked mentions
-      trackedMentions.forEach(m => {
-        if (content.toLowerCase().includes(`@${m.handle.toLowerCase()}`)) {
-          mentionedUserIds.add(m.id)
-        }
-      })
-
-      // Also match manually typed @username mentions
-      const typedMatches = Array.from(content.matchAll(/@([a-zA-Z0-9_]+)/g)).map(m => m[1].toLowerCase())
-      if (typedMatches.length > 0) {
-        try {
-          const { data: matchedProfiles } = await supabase
-            .from('profiles')
-            .select('id, username')
-            .in('username', typedMatches)
-          if (matchedProfiles) {
-            matchedProfiles.forEach((p: any) => {
-              if (p.id !== user.id) mentionedUserIds.add(p.id)
-            })
-          }
-        } catch (e) {
-          console.warn("Typed mention notification resolution failed:", e)
-        }
-      }
-
-      // Send mention notifications in background
-      if (mentionedUserIds.size > 0 && newPost) {
-        const notifPayloads = Array.from(mentionedUserIds).map(targetId => ({
-          user_id: targetId,
-          actor_id: user.id,
-          type: 'mention',
-          post_id: newPost.id,
-          is_read: false
-        }))
-
-        try {
-          await supabase.from('notifications').insert(notifPayloads)
-        } catch (notifErr) {
-          console.warn("Could not insert mention notifications:", notifErr)
-        }
+      // 4. Notify everyone tagged (picked from suggestions or typed, any letter case)
+      if (newPost) {
+        const knownIds = trackedMentions
+          .filter(m => content.toLowerCase().includes(`@${m.handle.toLowerCase()}`))
+          .map(m => m.id)
+        void notifyMentions(supabase, { text: content, actorId: user.id, postId: newPost.id, knownIds })
       }
 
       // 5. Update user streak and consistency score

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
+import { PullToRefresh, FeedRefreshButton } from "@/components/dashboard/feed-refresh"
 import { TimelineLayout } from "@/components/layout/timeline-layout"
 import { EditProfileDialog } from "@/components/profile/edit-profile-dialog"
 import Link from "next/link"
@@ -282,7 +283,9 @@ export function ProfileDashboard({
           </h1>
           <p className="text-[13px] text-[#536471] dark:text-[#71767b] tabular-nums">{postsCountState} post{postsCountState === 1 ? '' : 's'}</p>
         </div>
+        <FeedRefreshButton refreshServer className="ml-auto mr-1" />
       </header>
+      <PullToRefresh top={53} refreshServer />
 
       {/* Banner */}
       <div className="relative h-[130px] sm:h-[200px] bg-gradient-to-br from-[#7C3AED] via-[#9F67FF] to-[#C4B5FD] dark:from-[#3B1C7A] dark:via-[#5B2BB5] dark:to-[#7C3AED]">

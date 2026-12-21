@@ -10,6 +10,7 @@ import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
+import { notifyMentions } from "@/lib/utils/mentions"
 import { PostMenu } from "@/components/dashboard/post-menu"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
@@ -844,6 +845,7 @@ export function Feed({
       }).select(`*, profiles(*)`).single()
 
       if (inserted && !error) {
+        void notifyMentions(supabase, { text, actorId: uid, postId })
         setPostComments(prev => ({
           ...prev,
           [postId]: (prev[postId] || []).map(c => c.id === newComment.id ? inserted : c)

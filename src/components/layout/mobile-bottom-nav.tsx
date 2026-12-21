@@ -112,6 +112,12 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (pathname === href || (href === '/dashboard' && pathname === '/')) {
       e.preventDefault()
+      const scroller = document.getElementById('main-feed-container')
+      // Already at the top: tapping again refreshes (X does the same)
+      if (scroller && scroller.scrollTop <= 2) {
+        window.dispatchEvent(new CustomEvent('trackr:pull-refresh'))
+        return
+      }
       scrollToFeedTop()
     }
   }

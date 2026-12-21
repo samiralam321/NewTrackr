@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
 import { getBadgeLevel } from '@/lib/utils/streak'
 import { getUserHandle } from '@/lib/utils/user'
+import { notifyMentions } from '@/lib/utils/mentions'
 import { formatTimeCompact, formatFullDateTime } from '@/lib/utils/date'
 import { RichTextRenderer } from '@/components/ui/rich-text-renderer'
 import { LikeButton } from '@/components/ui/like-button'
@@ -220,6 +221,7 @@ export function PostDetailClient({
       if (error) throw error
 
       if (data) {
+        if (currentUserId) void notifyMentions(supabase, { text: newComment, actorId: currentUserId, postId: post.id })
         setComments(prev => [...prev, data as any])
         setNewComment("")
       }

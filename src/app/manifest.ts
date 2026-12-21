@@ -5,8 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Trackr - Share Progress & Stay Accountable',
     short_name: 'Trackr',
     description: 'A focused space for students to share daily learning progress, build consistency, and become 1% better every day.',
-    // Open straight into the app (signed-out users are sent to sign in)
-    start_url: '/dashboard',
+    // New visitors see the landing page; signed-in people are sent on to their feed by the proxy
+    start_url: '/?source=pwa',
     id: '/',
     scope: '/',
     display: 'standalone',
