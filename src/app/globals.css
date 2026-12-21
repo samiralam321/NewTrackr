@@ -676,3 +676,44 @@ html.arena-live .mobile-bottom-nav { display: none !important; }
 @keyframes tl-dot{0%,100%{opacity:.18}50%{opacity:1}}
 @keyframes tl-lines{0%,28%{transform:translateY(0)}33%,61%{transform:translateY(-24px)}66%,94%{transform:translateY(-48px)}100%{transform:translateY(-72px)}}
 @media (prefers-reduced-motion:reduce){.tl-berry,.tl-shadow,.tl-sprout,.tl-eyes,.tl-orbit,.tl-dot,.tl-lines{animation:none}}
+
+/* Profile banners (profile-banners.tsx) */
+.bn-root :is(.bn-bob, .bn-shadow, .bn-blink, .bn-look, .bn-sway, .bn-pulse, .bn-rise, .bn-glide, .bn-drift, .bn-float, .bn-tilt, .bn-nod, .bn-rain, .bn-wave, .bn-wave-slow, .bn-wave-fast) { transform-box: fill-box; }
+.bn-bob { animation: bn-bob 4.2s ease-in-out infinite; transform-origin: center; }
+.bn-shadow { animation: bn-shadow 4.2s ease-in-out infinite; transform-origin: center; }
+.bn-blink { animation: bn-blink 5.5s ease-in-out infinite; transform-origin: center; }
+.bn-look { animation: bn-look 7s ease-in-out infinite; }
+.bn-sway { animation: bn-sway 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.bn-twinkle { animation: bn-twinkle 3s ease-in-out infinite; }
+.bn-pulse { animation: bn-pulse 6s ease-in-out infinite; transform-origin: center; }
+.bn-rise { animation: bn-rise 3.6s ease-out infinite; opacity: 0; }
+.bn-glide { animation: bn-glide 16s linear infinite; }
+.bn-drift { animation: bn-drift 14s ease-in-out infinite alternate; }
+.bn-float { animation: bn-float 7s ease-in-out infinite; transform-origin: center; }
+.bn-tilt { animation: bn-tilt 4s ease-in-out infinite; transform-origin: 50% 100%; }
+.bn-nod { animation: bn-nod 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.bn-rain { animation: bn-rain 0.9s linear infinite; }
+.bn-cursor { animation: bn-cursor 1.1s steps(1, end) infinite; }
+.bn-wave { animation: bn-wave 9s linear infinite; }
+.bn-wave-slow { animation: bn-wave 14s linear infinite; }
+.bn-wave-fast { animation: bn-wave 6s linear infinite; }
+@keyframes bn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes bn-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.13; } 50% { transform: scaleX(0.86); opacity: 0.08; } }
+@keyframes bn-blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+@keyframes bn-look { 0%, 30%, 100% { transform: translateX(0); } 40%, 55% { transform: translateX(-4px); } 65%, 80% { transform: translateX(4px); } }
+@keyframes bn-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes bn-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes bn-pulse { 0%, 100% { transform: scale(1); opacity: 0.45; } 50% { transform: scale(1.06); opacity: 0.6; } }
+@keyframes bn-rise { 0% { transform: translate(0, 6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(10px, -26px); opacity: 0; } }
+@keyframes bn-glide { 0% { transform: translateX(80px); opacity: 0; } 10%, 85% { opacity: 1; } 100% { transform: translateX(-220px); opacity: 0; } }
+@keyframes bn-drift { 0% { transform: translateX(0); } 100% { transform: translateX(60px); } }
+@keyframes bn-float { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 50% { transform: translate(-6px, -8px) rotate(4deg); } }
+@keyframes bn-tilt { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-6px) rotate(5deg); } }
+@keyframes bn-nod { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes bn-rain { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-14px, 110px); opacity: 0; } }
+@keyframes bn-cursor { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bn-wave { 0% { transform: translateX(0); } 100% { transform: translateX(-200px); } }
+@media (prefers-reduced-motion: reduce) {
+  .bn-root * { animation: none !important; }
+  .bn-rise { opacity: 0.8; }
+}

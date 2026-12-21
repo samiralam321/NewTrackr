@@ -1,6 +1,7 @@
 'use client'
 
 import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
+import { PROFILE_BANNERS, ProfileBanner, resolveBannerId } from "@/components/profile/profile-banners"
 import { useBackToClose } from "@/lib/overlay-history"
 import { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -29,6 +30,7 @@ type ProfileProps = {
   avatar_url: string | null
   resume_url?: string | null
   resume_name?: string | null
+  banner?: string | null
 }
 
 export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
@@ -49,6 +51,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   // A Trackr avatar picked from the set (public/avatars), used instead of an upload
   const [chosenAvatar, setChosenAvatar] = useState<string | null>(null)
+  const [banner, setBanner] = useState<string>(resolveBannerId(profile.banner, profile.id))
   const [previewUrl, setPreviewUrl] = useState<string | null>(profile.avatar_url)
   const [resumeFile, setResumeFile] = useState<File | null>(null)
   const [resumeUrl, setResumeUrl] = useState<string | null>(profile.resume_url || null)
@@ -74,6 +77,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
       setResumeName(profile.resume_name || null)
       setAvatarFile(null)
       setChosenAvatar(null)
+      setBanner(resolveBannerId(profile.banner, profile.id))
       setResumeFile(null)
       setIsDeletingResume(false)
       setUsernameStatus({ checking: false, available: null })
@@ -248,8 +252,10 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
         resume_url: finalResumeUrl,
         resume_name: finalResumeName,
         username: cleanU,
-        website: cleanWebsite
+        website: cleanWebsite,
+        banner,
       }
+      let bannerSaved = true
 
       let { error } = await supabase
         .from('profiles')
@@ -269,6 +275,11 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
           let hasChanges = false
           if (errorMsg.includes('website')) {
             delete updatePayload.website
+            hasChanges = true
+          }
+          if (errorMsg.includes('banner')) {
+            delete updatePayload.banner
+            bannerSaved = false
             hasChanges = true
           }
           if (errorMsg.includes('username')) {
@@ -303,7 +314,8 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
             avatar_url: avatarUrl,
             resume_url: finalResumeUrl,
             resume_name: finalResumeName,
-            website: cleanWebsite
+            website: cleanWebsite,
+            ...(bannerSaved ? { banner } : {}),
           }
         })
       )
@@ -436,6 +448,38 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                   })}
                 </div>
               </div>
+
+            {/* Profile banner: animated scenes with a Trackr character */}
+            <div className="pt-5">
+              <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Profile banner</p>
+              <div role="radiogroup" aria-label="Profile banner" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {PROFILE_BANNERS.map(b => {
+                  const selected = banner === b.id
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setBanner(b.id)}
+                      className="group text-left cursor-pointer"
+                    >
+                      <span className={`relative block aspect-[3/1] overflow-hidden rounded-xl ring-2 ring-offset-2 ring-offset-white transition-[box-shadow,transform] duration-150 group-active:scale-[0.97] dark:ring-offset-[#0d0c14] ${
+                        selected ? 'ring-[#7C3AED]' : 'ring-transparent group-hover:ring-violet-200 dark:group-hover:ring-violet-900'
+                      }`}>
+                        <ProfileBanner banner={b.id} className="absolute inset-0" />
+                        {selected && (
+                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-[#7C3AED] text-white ring-2 ring-white">
+                            <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
+                          </span>
+                        )}
+                      </span>
+                      <span className={`mt-1.5 block text-[12px] ${selected ? 'font-semibold text-[#0f1419] dark:text-white' : 'text-[#536471] dark:text-[#8b98a5]'}`}>{b.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             </div>
 
             <input 

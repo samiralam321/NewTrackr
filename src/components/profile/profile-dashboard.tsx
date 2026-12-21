@@ -1,5 +1,6 @@
 "use client"
 
+import { ProfileBanner } from "@/components/profile/profile-banners"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useEffect } from "react"
 import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
@@ -288,7 +289,8 @@ export function ProfileDashboard({
       <PullToRefresh top={53} refreshServer />
 
       {/* Banner */}
-      <div className="relative h-[130px] sm:h-[200px] bg-gradient-to-br from-[#7C3AED] via-[#9F67FF] to-[#C4B5FD] dark:from-[#3B1C7A] dark:via-[#5B2BB5] dark:to-[#7C3AED]">
+      <div className="relative h-[130px] sm:h-[200px] bg-[#f7f9f9] dark:bg-[#16181c]">
+        <ProfileBanner banner={profileState?.banner} userId={profileState?.id} className="absolute inset-0" />
         {isCurrentUser && <ProfileMenu />}
       </div>
 
