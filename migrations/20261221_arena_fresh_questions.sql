@@ -23,6 +23,22 @@ ALTER TABLE public.questions ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAU
 CREATE INDEX IF NOT EXISTS idx_questions_source ON public.questions (source);
 CREATE INDEX IF NOT EXISTS idx_questions_question_lower ON public.questions (lower(question));
 
+-- The original topic check predates Computer Networks. Rebuild it so it
+-- allows CN plus every topic already stored, so existing rows stay valid.
+DO $$
+DECLARE
+  v_topics text;
+BEGIN
+  ALTER TABLE public.questions DROP CONSTRAINT IF EXISTS questions_topic_check;
+  SELECT string_agg(quote_literal(t), ', ' ORDER BY t) INTO v_topics
+  FROM (
+    SELECT DISTINCT topic AS t FROM public.questions WHERE topic IS NOT NULL
+    UNION
+    SELECT unnest(ARRAY['DSA', 'OOPS', 'OS', 'DBMS', 'CN', 'AI', 'Aptitude'])
+  ) s;
+  EXECUTE format('ALTER TABLE public.questions ADD CONSTRAINT questions_topic_check CHECK (topic IN (%s))', v_topics);
+END $$;
+
 -- ---------------------------------------------------------------------
 -- 2. Expand the bank
 -- ---------------------------------------------------------------------
