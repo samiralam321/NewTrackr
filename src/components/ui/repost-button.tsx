@@ -2,11 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { BarChart2, PenLine, Repeat2 } from 'lucide-react'
+import { PenLine, Repeat2 } from 'lucide-react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { BottomSheet } from '@/components/ui/smooth-sheet'
 import { layoutWidth, pageZoom, subscribeLayoutWidth } from '@/lib/layout-width'
-import { openQuote, openRepostActivity, setRepost } from '@/lib/reposts'
+import { openQuote, setRepost } from '@/lib/reposts'
 import type { Post } from '@/lib/supabase/types'
 
 const compact = (n: number) => (n < 1000 ? String(n) : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n))
@@ -38,10 +38,6 @@ export function RepostButton({ post, currentUserId }: { post: Post; currentUserI
     },
     { key: 'quote', label: 'Quote', hint: 'Add your own thoughts on top', icon: PenLine, tone: 'quote', onSelect: () => run(() => openQuote(post)) },
   ]
-  if (count > 0) {
-    items.push({ key: 'view', label: 'View reposts and quotes', hint: 'See who shared it', icon: BarChart2, tone: 'plain', onSelect: () => run(() => openRepostActivity(post.id, post.reposts_count ? 'reposts' : 'quotes')) })
-  }
-
   return (
     <>
       <button
@@ -71,17 +67,8 @@ export function RepostButton({ post, currentUserId }: { post: Post; currentUserI
 
       {isPhone ? (
         <BottomSheet open={open} onClose={() => setOpen(false)} label="Repost or quote">
-          <div className="px-2 pt-1 pb-2" role="menu" onClick={e => e.stopPropagation()}>
+          <div className="px-2 pt-1 pb-4" role="menu" onClick={e => e.stopPropagation()}>
             {items.map(item => <SheetRow key={item.key} item={item} />)}
-          </div>
-          <div className="px-4 pb-3">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
-            >
-              Cancel
-            </button>
           </div>
         </BottomSheet>
       ) : open && <Popover items={items} anchor={buttonRef} onClose={() => setOpen(false)} />}
@@ -94,7 +81,7 @@ type MenuItem = {
   label: string
   hint: string
   icon: typeof Repeat2
-  tone: 'repost' | 'quote' | 'danger' | 'plain'
+  tone: 'repost' | 'quote' | 'danger'
   onSelect: () => void
 }
 
@@ -102,7 +89,6 @@ const TONES = {
   repost: 'bg-[#00ba7c]/10 text-[#00a36c] dark:text-[#00ba7c]',
   quote: 'bg-violet-600/10 text-violet-600 dark:text-violet-400',
   danger: 'bg-[#f4212e]/10 text-[#f4212e]',
-  plain: 'bg-[#536471]/10 text-[#536471] dark:text-[#8b98a5]',
 }
 
 function SheetRow({ item }: { item: MenuItem }) {
