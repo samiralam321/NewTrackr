@@ -34,7 +34,7 @@ export default async function LeaderboardPage() {
   const defaultDate = challengeDates.includes(todayStr) ? todayStr : (challengeDates[0] || todayStr)
 
   return (
-    <TimelineLayout profile={profile} currentUserId={user?.id}>
+    <TimelineLayout paged profile={profile} currentUserId={user?.id}>
       <ColumnHeader title="Leaderboard" backHref="/dashboard" subtitle="Daily Arena · top 50 by score" />
       <LeaderboardClient dates={dates} defaultDate={defaultDate} />
     </TimelineLayout>

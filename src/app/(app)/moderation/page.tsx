@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Reports", robots: { index: false } }
 export default async function ModerationPage() {
   const { user, profile } = await getAuthenticatedUserAndProfile()
   return (
-    <TimelineLayout profile={profile} currentUserId={user?.id}>
+    <TimelineLayout paged profile={profile} currentUserId={user?.id}>
       <ColumnHeader title="Reports" backHref="/profile" />
       <ReviewClient />
     </TimelineLayout>

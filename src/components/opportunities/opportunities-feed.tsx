@@ -1,5 +1,6 @@
 'use client'
 
+import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Award, Loader2, RefreshCw } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
@@ -63,6 +64,7 @@ function deadlineText(deadline: string, isContest: boolean): { text: string; urg
 }
 
 export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string }) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [category, setCategory] = useState<OpportunityCategory | 'All'>('All')
@@ -138,7 +140,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     let alive = true
     let busy = false
     const check = async () => {
-      if (busy || document.visibilityState !== 'visible' || navigator.onLine === false) return
+      if (busy || !isTabOpen(rootRef.current) || document.visibilityState !== 'visible' || navigator.onLine === false) return
       busy = true
       setNow(Date.now())
       try {
@@ -161,7 +163,8 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     const first = setTimeout(check, 1500)
     const every = setInterval(check, REFRESH_MS)
     document.addEventListener('visibilitychange', check)
-    return () => { alive = false; clearTimeout(first); clearInterval(every); document.removeEventListener('visibilitychange', check) }
+    const offOpened = onTabOpened(check)
+    return () => { alive = false; offOpened(); clearTimeout(first); clearInterval(every); document.removeEventListener('visibilitychange', check) }
   }, [query])
 
   // Reset paging whenever the filters change
@@ -229,7 +232,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   }
 
   return (
-    <div className="w-full pb-16">
+    <div ref={rootRef} className="w-full pb-16">
       {/* Header */}
       <div className="px-4 pt-4 pb-3">
         {/* The tab above already says where you are; keep the heading for screen readers only */}
@@ -297,7 +300,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       {activeFilters === 0 && (category === 'All' || category === 'Internships') && <TopCompanies query={debouncedSearch} />}
 
       {/* Category chips */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-3" role="tablist" aria-label="Category">
+      <div className="flex gap-2 overflow-x-auto overscroll-x-contain no-scrollbar px-4 pb-3" role="tablist" aria-label="Category">
         {CATEGORIES.map(c => {
           const on = category === c.id
           const count = c.stat && data?.stats ? data.stats[c.stat] : undefined

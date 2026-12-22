@@ -3,6 +3,8 @@
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
+import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
+import { onFeedLive } from "@/lib/feed-live"
 import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Post } from "@/lib/supabase/types"
@@ -82,8 +84,8 @@ export function Feed({
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
     return !entry
   })
-  const liveChannelRef = useRef<any>(null)
-  const realtimeDebounceTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const outdated = useRef(false) // something changed while another tab was open
   // X-style "new posts" pill: other people's posts are counted, not pushed into the list while
   // you read, and nobody's feed reloads because someone else posted (that would be 1,000 reloads
   // per post with 1,000 people online).
@@ -131,7 +133,8 @@ export function Feed({
       setIsLoading(false)
       // If stale or if this is the main feed and has suspiciously few posts (< 4), revalidate in background
       if (entry.isStale || (isMainTimeline && entry.data.length < 4)) {
-        fetchPosts(false)
+        if (isTabOpen(rootRef.current)) fetchPosts(false)
+        else outdated.current = true
       }
     } else {
       fetchPosts(true)
@@ -140,48 +143,39 @@ export function Feed({
     // Instant local optimistic update when a post is created from right sidebar or mobile drawer
     const handlePostCreated = (e: Event) => {
       const customEvent = e as CustomEvent
-      if (customEvent.detail) {
+      const open = isTabOpen(rootRef.current)
+      if (customEvent.detail && (open || isMainTimeline || userIdFilter)) {
         if (userIdFilter && customEvent.detail.user_id !== userIdFilter) return
         setPosts(prev => {
           if (prev.some(p => p.id === customEvent.detail.id)) return prev
           return [customEvent.detail, ...prev]
         })
       }
-      fetchPosts(false)
+      if (open) fetchPosts(false)
+      else outdated.current = true
     }
 
     window.addEventListener('post-created', handlePostCreated)
 
     // Pull-to-refresh / refresh button on the home feed
     const handleRefresh = (e: Event) => {
+      if (!isTabOpen(rootRef.current)) { outdated.current = true; return }
       const done = (e as CustomEvent<{ done?: () => void }>).detail?.done
       setNewPostsCount(0)
       fetchPosts(false).finally(() => done?.())
     }
     window.addEventListener('trackr:feed-refresh', handleRefresh)
 
-    const uniqueChannelName = `trackr-feed-${Math.random().toString(36).substring(7)}`
-    
-    const channel = supabase
-      .channel(uniqueChannelName)
-      // Real-time broadcast events for instant live sync between all clients
-      .on('broadcast', { event: 'like_toggled' }, ({ payload }) => {
-        if (!payload) return
-        const currentUid = currentUserId || currentUserIdProp
-        // Ignore own broadcast to prevent duplicate incrementing or overwriting optimistic UI
-        if (payload.userId && payload.userId === currentUid) return
-        setPosts(prev => prev.map(p => {
-          if (p.id === payload.postId) {
-            const count = (p as any).likes_count || 0
-            return {
-              ...p,
-              likes_count: Math.max(0, count + (payload.action === 'like' ? 1 : -1))
-            }
-          }
-          return p
-        }))
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
+    // Swiped or tapped to: show likes and edits made in the other tabs, and load again if the list is old
+    const offOpened = onTabOpened(() => {
+      if (!isTabOpen(rootRef.current)) return
+      const saved = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)
+      if (saved?.data.length) setPosts(saved.data)
+      if (outdated.current || saved?.isStale) { outdated.current = false; fetchPosts(false) }
+    })
+
+    const offLive = onFeedLive({
+      post: payload => {
         const me = currentUserIdProp || currentUserId
         const row = (payload.new || {}) as any
         const old = (payload.old || {}) as any
@@ -204,24 +198,20 @@ export function Feed({
             ? { ...p, content: row.content ?? p.content, image_url: row.image_url ?? (p as any).image_url, tags: row.tags ?? (p as any).tags } as Post
             : p))
         }
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comments' }, (payload) => {
+      },
+      comment: r => {
         // Your own comments, and everything in an open conversation, arrive through onCommentCount
-        const row = payload.new as { post_id: string; user_id: string }
+        const row = r as { post_id: string; user_id: string }
         if (row.user_id === (currentUserIdProp || currentUserId)) return
         setPosts(prev => prev.map(p => applyCommentCount(p, { postId: row.post_id, delta: 1 })))
-      })
-      .subscribe()
-
-    liveChannelRef.current = channel
+      },
+    })
 
     return () => {
       window.removeEventListener('post-created', handlePostCreated)
       window.removeEventListener('trackr:feed-refresh', handleRefresh)
-      if (realtimeDebounceTimerRef.current) {
-        clearTimeout(realtimeDebounceTimerRef.current)
-      }
-      supabase.removeChannel(channel)
+      offOpened()
+      offLive()
     }
   }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
 
@@ -333,6 +323,7 @@ export function Feed({
         query = query.in('user_id', followingIds)
       } else {
         setPosts([])
+        setIsLoading(false)
         return
       }
     }
@@ -346,10 +337,12 @@ export function Feed({
           query = query.in('user_id', collegeUserIds)
         } else {
           setPosts([])
+          setIsLoading(false)
           return
         }
       } else {
         setPosts([])
+        setIsLoading(false)
         return
       }
     }
@@ -594,16 +587,7 @@ export function Feed({
       return p
     }))
 
-    // 2. Broadcast immediately to all connected clients
-    try {
-      liveChannelRef.current?.send({
-        type: 'broadcast',
-        event: 'like_toggled',
-        payload: { postId, userId: uid, action: currentlyLiked ? 'unlike' : 'like' }
-      })
-    } catch (e) {}
-
-    // 3. Persist. Every tap flips the heart at once; the database catches up with the latest choice.
+    // 2. Persist. Every tap flips the heart at once; the database catches up with the latest choice.
     // (A tap while a save was still running used to be ignored, so like-then-unlike left a like.)
     likeDesiredRef.current.set(postId, !currentlyLiked)
     if (likingPendingRef.current.has(postId)) return
@@ -753,7 +737,7 @@ export function Feed({
   return (
     <>
     {newPostsCount > 0 && (
-      <div className="sticky top-[116px] md:top-[62px] z-20 h-0 flex justify-center pointer-events-none">
+      <div className="sticky top-[116px] md:top-[62px] in-data-[pager=paged]:md:top-[9px] in-data-[pager=flow]:top-2 in-data-[pager=flow]:md:top-2 z-20 h-0 flex justify-center pointer-events-none">
         <button
           onClick={showNewPosts}
           className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 h-9 pl-3 pr-4 rounded-full bg-violet-600 text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(124,58,237,0.35)] active:scale-95 transition-transform animate-in fade-in slide-in-from-top-2 duration-200"
@@ -763,7 +747,7 @@ export function Feed({
         </button>
       </div>
     )}
-    <div className={`divide-y divide-[#eff3f4] dark:divide-[#2f3336] bg-white dark:bg-[#000000] pb-28 md:pb-8 ${isJourneyMode ? 'pl-2' : ''}`}>
+    <div ref={rootRef} className={`divide-y divide-[#eff3f4] dark:divide-[#2f3336] bg-white dark:bg-[#000000] pb-28 md:pb-8 ${isJourneyMode ? 'pl-2' : ''}`}>
       {isLoading ? (
         <FeedListSkeleton count={4} />
       ) : posts.length === 0 ? (

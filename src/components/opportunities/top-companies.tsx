@@ -59,7 +59,7 @@ export function TopCompanies({ query = "" }: { query?: string }) {
         <span className="hidden sm:inline shrink-0 text-[12.5px] font-semibold text-[#536471] dark:text-[#71767b] tabular-nums">{list.length} companies</span>
       </div>
 
-      <ul className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4 px-4 pb-1">
+      <ul className="flex gap-3 overflow-x-auto overscroll-x-contain no-scrollbar snap-x snap-mandatory scroll-px-4 px-4 pb-1">
         {list.map(c => (
           <li key={c.id} className="snap-start shrink-0 w-[168px]">
             <div className={`group relative h-full rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] bg-gradient-to-b ${c.tint} dark:to-black p-3.5 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_-14px_rgba(15,20,25,0.35)]`}>

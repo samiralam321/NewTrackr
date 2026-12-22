@@ -1,8 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BottomSheet } from '@/components/ui/smooth-sheet'
+import { SwipePager } from '@/components/ui/swipe-pager'
+import { TabBar } from '@/components/ui/tab-bar'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
 import { createClient } from '@/lib/supabase/client'
 import type { Post } from '@/lib/supabase/types'
@@ -14,6 +16,7 @@ import { formatTimeCompact } from '@/lib/utils/date'
 import { extractCleanPlainText } from '@/lib/utils/text'
 
 type Tab = 'reposts' | 'quotes'
+const TABS: Tab[] = ['reposts', 'quotes']
 
 /** Who reposted a post, and what people said when quoting it. Open it with openRepostActivity(postId). */
 export function RepostActivity() {
@@ -22,6 +25,7 @@ export function RepostActivity() {
   const [postId, setPostId] = useState<string | null>(null)
   const [rows, setRows] = useState<{ id: string; list: Post[] | null } | null>(null)
   const [version, setVersion] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -51,31 +55,15 @@ export function RepostActivity() {
   const list = loaded?.list
   const reposts = list?.filter((p, i, a) => repostIdOf(p) && a.findIndex(x => repostIdOf(x) && x.user_id === p.user_id) === i)
   const quotes = list?.filter(p => !repostIdOf(p))
-  const shown = tab === 'reposts' ? reposts : quotes
+  const tabs = [
+    { id: TABS[0], label: `Reposts${reposts?.length ? ` ${reposts.length}` : ''}` },
+    { id: TABS[1], label: `Quotes${quotes?.length ? ` ${quotes.length}` : ''}` },
+  ]
 
-  return (
-    <BottomSheet
-      open={open}
-      onClose={close}
-      label="Reposts and quotes"
-      zIndex={9990}
-      className="h-[72vh] flex flex-col md:h-[70vh] md:w-[560px] md:mx-auto md:bottom-[12vh] md:rounded-[20px]"
-    >
-      <div role="tablist" className="flex shrink-0 border-b border-[#eff3f4] dark:border-[#2f3336]">
-        {(['reposts', 'quotes'] as Tab[]).map(t => {
-          const n = (t === 'reposts' ? reposts : quotes)?.length
-          return (
-            <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)} className="relative flex-1 h-12 text-[15px] cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
-              <span className={tab === t ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>
-                {t === 'reposts' ? 'Reposts' : 'Quotes'}{n ? ` ${n}` : ''}
-              </span>
-              {tab === t && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-violet-600" />}
-            </button>
-          )
-        })}
-      </div>
-
-      <div data-sheet-scroll="" className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y">
+  const panel = (tab: Tab) => {
+    const shown = tab === 'reposts' ? reposts : quotes
+    return (
+      <>
         {!loaded && [0, 1, 2, 3].map(i => (
           <div key={i} className="flex items-center gap-3 px-4 py-3 animate-pulse" aria-hidden="true">
             <div className="w-10 h-10 rounded-full bg-[#eff3f4] dark:bg-[#202327]" />
@@ -108,6 +96,24 @@ export function RepostActivity() {
             </Link>
           )
         })}
+      </>
+    )
+  }
+
+  return (
+    <BottomSheet
+      open={open}
+      onClose={close}
+      label="Reposts and quotes"
+      zIndex={9990}
+      className="h-[72vh] flex flex-col md:h-[70vh] md:w-[560px] md:mx-auto md:bottom-[12vh] md:rounded-[20px]"
+    >
+      <TabBar tabs={tabs} value={tab} onChange={setTab} label="Reposts and quotes" barRef={barRef} className="border-b border-[#eff3f4] dark:border-[#2f3336]" />
+
+      <div className="flex-1 min-h-0">
+        <SwipePager key={version} sheet index={TABS.indexOf(tab)} onIndexChange={i => setTab(TABS[i])} barRef={barRef}>
+          {TABS.map(t => <div key={t}>{panel(t)}</div>)}
+        </SwipePager>
       </div>
     </BottomSheet>
   )

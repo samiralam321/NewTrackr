@@ -2,9 +2,12 @@
 
 import { ProfileBanner } from "@/components/profile/profile-banners"
 import { StreakFlame } from "@/components/ui/streak-flame"
-import { useState, useEffect } from "react"
+import { startTransition, useEffect, useMemo, useRef, useState } from "react"
 import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
+import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
+import { SwipePager } from "@/components/ui/swipe-pager"
+import { TabBar } from "@/components/ui/tab-bar"
 import { TimelineLayout } from "@/components/layout/timeline-layout"
 import { EditProfileDialog } from "@/components/profile/edit-profile-dialog"
 import Link from "next/link"
@@ -20,6 +23,13 @@ import { motion } from "framer-motion"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { getUserHandle } from "@/lib/utils/user"
+
+const TABS = [
+  { id: 'posts', label: 'Posts' },
+  { id: 'replies', label: 'Replies' },
+  { id: 'highlights', label: 'Highlights' },
+  { id: 'likes', label: 'Likes' },
+] as const
 
 export function ProfileDashboard({ 
   profile, 
@@ -54,7 +64,26 @@ export function ProfileDashboard({
     cached?.data?.hasProblemSolved ?? hasProblemSolved ?? 
     ((posts || []).some(p => p.tags?.includes('#DSA') || p.tags?.includes('#Algorithms') || p.tags?.includes('DSA') || p.content?.toLowerCase().includes('dsa') || p.content?.toLowerCase().includes('algorithm')))
   )
-  const [activeTab, setActiveTab] = useState("posts")
+  const [tab, setTab] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
+  // Tabs stay once opened; the ones next to the open tab are loaded a moment later, ready for a swipe
+  const [opened, setOpened] = useState([0])
+  if (!opened.includes(tab)) setOpened([...opened, tab])
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setOpened(list => {
+      const near = [tab + 1, tab - 1].filter(i => TABS[i] && !list.includes(i))
+      return near.length ? [...list, ...near] : list
+    })), 1200)
+    return () => clearTimeout(t)
+  }, [tab])
+  const personId = profile?.id as string | undefined
+  const lists = useMemo(() => TABS.map(({ id }, i) => {
+    if (!opened.includes(i)) return <FeedListSkeleton key={id} count={3} />
+    const common = { currentUserIdProp: currentUserId, sortBy: "new" as const }
+    if (id === "likes") return <Feed key={id} likedByFilter={personId} {...common} />
+    if (id === "replies") return <Feed key={id} commentedByFilter={personId} {...common} />
+    return <Feed key={id} userIdFilter={personId} highlightsOnlyFilter={id === "highlights"} {...common} />
+  }), [opened, personId, currentUserId])
   const onlineUsers = usePresence()
   const isOnline = profileState?.id ? onlineUsers.includes(profileState?.id) : false
   
@@ -263,13 +292,6 @@ export function ProfileDashboard({
   const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
   const todayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1 // 0-6 where 0 is Monday
   
-  const TABS = [
-    { id: 'posts', label: 'Posts' },
-    { id: 'replies', label: 'Replies' },
-    { id: 'highlights', label: 'Highlights' },
-    { id: 'likes', label: 'Likes' },
-  ] as const
-
   return (
     <TimelineLayout currentUserId={currentUserId}>
       {/* Sticky X-style header */}
@@ -427,29 +449,15 @@ export function ProfileDashboard({
       </div>
 
       {/* Tabs */}
-      <div role="tablist" className="sticky top-[53px] z-20 mt-3 flex border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl overflow-x-auto no-scrollbar">
-        {TABS.map(t => {
-          const on = activeTab === t.id
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setActiveTab(t.id)}
-              className="relative flex-1 min-w-fit h-[53px] px-4 text-[15px] whitespace-nowrap hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
-            >
-              <span className={on ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{t.label}</span>
-              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-violet-600" />}
-            </button>
-          )
-        })}
-      </div>
-
-      {activeTab === 'posts' && <Feed userIdFilter={profileState?.id} currentUserIdProp={currentUserId} sortBy="new" />}
-      {activeTab === 'likes' && <Feed likedByFilter={profileState?.id} currentUserIdProp={currentUserId} sortBy="new" />}
-      {activeTab === 'replies' && <Feed commentedByFilter={profileState?.id} currentUserIdProp={currentUserId} sortBy="new" />}
-      {activeTab === 'highlights' && <Feed userIdFilter={profileState?.id} highlightsOnlyFilter={true} currentUserIdProp={currentUserId} sortBy="new" />}
+      <TabBar
+        tabs={TABS}
+        value={TABS[tab].id}
+        onChange={id => setTab(TABS.findIndex(t => t.id === id))}
+        label="Profile"
+        barRef={barRef}
+        className="sticky! top-[53px] z-20 mt-3 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl"
+      />
+      <SwipePager flow stickyTop={107} index={tab} onIndexChange={setTab} barRef={barRef}>{lists}</SwipePager>
     </TimelineLayout>
   )
 }

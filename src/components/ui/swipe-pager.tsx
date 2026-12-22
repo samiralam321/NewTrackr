@@ -1,30 +1,62 @@
 'use client'
 
-import { Children, useEffect, useLayoutEffect, useRef } from "react"
+import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 /**
  * X-style swipeable tab content, built on the browser's own scrolling: the panels sit side by side in a
  * horizontal scroller that snaps to one panel at a time, and each panel scrolls up and down by itself.
  *
  * The phone moves native scrolling on its own thread, so the swipe keeps up with the finger even while the page
- * is busy. JavaScript only notices which tab it ended on. Must be placed in a box with a fixed height
- * (TimelineLayout with `paged`).
+ * is busy. JavaScript only notices which tab it ended on.
+ *
+ * Two layouts:
+ *  - normal: placed in a box with a fixed height (TimelineLayout with `paged`)
+ *  - `flow`: for a page with something above the tabs that scrolls away (a profile). The page itself scrolls and
+ *    the pager is as tall as the open tab; every tab still remembers its own place.
+ *
+ * Lists can tell whether their tab is open with isTabOpen(), and hear about it with onTabOpened().
  */
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
+
+/** Is this element in the open tab? Also true outside any pager. */
+export const isTabOpen = (el: Element | null) => {
+  const panel = el?.closest('[role="tabpanel"]')
+  return !panel || panel.hasAttribute("data-open-panel")
+}
+
+const OPENED = "trackr:tab-opened"
+/** Runs once a swipe or tap has come to rest on another tab */
+export function onTabOpened(run: () => void) {
+  window.addEventListener(OPENED, run)
+  return () => window.removeEventListener(OPENED, run)
+}
 
 type TimelineCtor = new (o: { source: Element; axis: "inline" }) => AnimationTimeline
 
 export function SwipePager({
   index,
   onIndexChange,
-  indicatorRef,
+  barRef,
+  instantRef,
+  flow = false,
+  stickyTop = 0,
+  sheet = false,
+  panelClassName = "",
   children,
 }: {
   index: number
   onIndexChange: (i: number) => void
-  /** An element as wide as one tab, moved in step with the panels */
-  indicatorRef?: React.RefObject<HTMLElement | null>
+  /** The TabBar above, whose underline moves in step with the panels */
+  barRef?: React.RefObject<HTMLElement | null>
+  /** Set to true just before changing `index` to go there without sliding */
+  instantRef?: React.RefObject<boolean>
+  flow?: boolean
+  /** With `flow`: height of the bars that stay on screen above the pager */
+  stickyTop?: number
+  /** Inside a BottomSheet: a list at its top can be pulled to close the sheet */
+  sheet?: boolean
+  panelClassName?: string
   children: React.ReactNode
 }) {
   const panels = Children.toArray(children)
@@ -34,13 +66,59 @@ export function SwipePager({
   const at = useRef(index) // the tab on screen, or the one a tap is sliding to
   const sliding = useRef(false) // a tap is sliding the panels: the tabs it passes don't count
   useEffect(() => { changeRef.current = onIndexChange }, [onIndexChange])
+  // The server can't place the panels: until this runs only the open one is shown
+  const [ready, setReady] = useState(index === 0)
+  useIsoLayoutEffect(() => setReady(true), [])
+
+  // `flow`: the panels share one scroll position. The others are shifted up or down so that they come into view
+  // at their own place; when one opens, the page takes over that shift, so nothing moves on screen.
+  const saved = useRef<number[]>([])
+  const shifts = useRef<number[]>([])
+  const shown = useRef(index)
+  const pageTop = useRef(0) // read before a change: a shorter tab makes the browser pull the page up at once
+  const setShift = useCallback((i: number, px: number) => {
+    if ((shifts.current[i] ?? 0) === px) return
+    shifts.current[i] = px
+    const panel = ref.current?.children[i] as HTMLElement | undefined
+    if (panel) panel.style.translate = px ? `0 ${px}px` : ""
+  }, [])
+  const place = useCallback((top: number) => {
+    const el = ref.current
+    const page = el?.closest("main")
+    if (!el || !page) return
+    const pinned = Math.floor(page.scrollTop + el.getBoundingClientRect().top - page.getBoundingClientRect().top - stickyTop)
+    for (let i = 0; i < count; i++) {
+      if (i !== shown.current) setShift(i, top <= pinned ? 0 : top - Math.max(pinned, saved.current[i] ?? 0))
+    }
+  }, [count, stickyTop, setShift])
+  useIsoLayoutEffect(() => {
+    if (!flow || shown.current === index) return
+    const page = ref.current?.closest("main")
+    const from = shown.current
+    const top = pageTop.current
+    if (at.current !== index) place(top) // tapped, not swiped
+    shown.current = index
+    if (!page) return
+    saved.current[from] = top
+    const shift = shifts.current[index] ?? 0
+    if (!shift && page.scrollTop === top) return
+    page.style.overflowAnchor = "none" // the browser must not correct this jump
+    page.scrollTop = top - shift
+    for (let i = 0; i < count; i++) setShift(i, (shifts.current[i] ?? 0) - shift)
+    requestAnimationFrame(() => requestAnimationFrame(() => { page.style.overflowAnchor = "" }))
+  }, [index, flow, count, setShift, place])
 
   useIsoLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || !ready) return
     const align = () => { el.scrollTo({ left: at.current * el.clientWidth, behavior: "instant" }) }
     let width = el.clientWidth
     align()
+    const page = flow ? el.closest("main") : null
+    const fit = () => { if (page) el.style.setProperty("--room", `${page.clientHeight - stickyTop}px`) }
+    fit()
+    const onPage = () => { pageTop.current = page!.scrollTop }
+    if (page) { onPage(); page.addEventListener("scroll", onPage, { passive: true }) }
 
     // Flicks. The browser normally carries a quick, short flick to the next tab itself. If it starts sliding back
     // instead, send it on; when it is already going the right way, leave it alone. Speed comes from the touch
@@ -57,16 +135,25 @@ export function SwipePager({
       checking = false
       if (Math.round(el.scrollLeft / width) !== heading) el.scrollTo({ left: heading * width, behavior: "smooth" })
     }
+    // A finger on something inside a panel that scrolls sideways by itself (a row of chips, a code box)
+    const inRow = (from: Element) => {
+      for (let n: Element | null = from; n && n !== el; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true
+      }
+      return false
+    }
     const point = (e: TouchEvent) => ({ t: e.timeStamp, x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY })
+    const resting = () => Math.abs(el.scrollLeft - at.current * width) < 1
     const onTouchStart = (e: TouchEvent) => {
+      if (flow && resting()) place(page?.scrollTop ?? 0)
       from = heading ?? (sliding.current ? at.current : Math.round(el.scrollLeft / width))
       sliding.current = false
       checking = false
       heading = null
       clearTimeout(timer)
-      touch = [point(e)]
+      touch = inRow(e.target as Element) ? [] : [point(e)]
     }
-    const onTouchMove = (e: TouchEvent) => { touch.push(point(e)) }
+    const onTouchMove = (e: TouchEvent) => { if (touch.length) touch.push(point(e)) }
     const onTouchEnd = (e: TouchEvent) => {
       if (!touch.length || e.touches.length) return
       const end = point(e)
@@ -86,6 +173,11 @@ export function SwipePager({
       timer = window.setTimeout(sendOn, 180)
     }
 
+    let openedTimer = 0
+    const opened = () => {
+      clearTimeout(openedTimer)
+      openedTimer = window.setTimeout(() => window.dispatchEvent(new Event(OPENED)), 350)
+    }
     const onScroll = () => {
       if (!el.clientWidth || el.clientWidth !== width) return // hidden, or being resized
       const x = el.scrollLeft
@@ -99,7 +191,12 @@ export function SwipePager({
         if (Math.abs(x - at.current * width) < 2) sliding.current = false
         return
       }
-      if (i !== at.current) { at.current = i; changeRef.current(i) }
+      if (i !== at.current) {
+        if (page) onPage()
+        at.current = i
+        changeRef.current(i)
+        opened()
+      }
     }
     const settled = () => {
       // The browser's own slide back can win over ours on a busy phone: once it has finished, go again
@@ -115,11 +212,13 @@ export function SwipePager({
       onScroll()
     }
     const ro = new ResizeObserver(() => {
+      fit()
       if (!el.clientWidth || el.clientWidth === width) return
       width = el.clientWidth
       align()
     })
     ro.observe(el)
+    if (page) ro.observe(page)
     el.addEventListener("scroll", onScroll, { passive: true })
     el.addEventListener("scrollend", settled)
     el.addEventListener("touchstart", onTouchStart, { passive: true })
@@ -127,21 +226,40 @@ export function SwipePager({
     el.addEventListener("touchend", onTouchEnd, { passive: true })
 
     // The underline is tied to the scroll position; browsers with scroll timelines move it without JavaScript
-    const bar = indicatorRef?.current
+    const bar = barRef?.current
+    const line = bar?.querySelector<HTMLElement>("[data-underline]")
     const Timeline = (window as unknown as { ScrollTimeline?: TimelineCtor }).ScrollTimeline
     let anim: Animation | undefined
-    const follow = () => { if (bar && el.clientWidth) bar.style.setProperty("transform", `translate3d(${(el.scrollLeft / el.clientWidth) * 100}%, 0, 0)`) }
-    if (bar && Timeline) {
-      anim = bar.animate(
-        [{ transform: "translate3d(0, 0, 0)" }, { transform: `translate3d(${(count - 1) * 100}%, 0, 0)` }],
-        { timeline: new Timeline({ source: el, axis: "inline" }), fill: "both", easing: "linear" }
-      )
-    } else if (bar) {
+    let stops: number[] = []
+    const follow = () => {
+      if (!line || !el.clientWidth || !stops.length) return
+      const x = Math.max(0, Math.min(stops.length - 1, el.scrollLeft / el.clientWidth))
+      const i = Math.min(stops.length - 2, Math.floor(x))
+      line.style.transform = `translate3d(${stops[i] + (stops[i + 1] - stops[i]) * (x - i)}px, 0, 0)`
+    }
+    const measure = () => {
+      if (!bar || !line || !bar.clientWidth) return
+      const next = [...bar.querySelectorAll<HTMLElement>('[role="tab"]')].map(t => t.offsetLeft + t.offsetWidth / 2 - line.offsetWidth / 2)
+      if (next.length < 2 || next.length !== count || next.join() === stops.join()) return
+      stops = next
       follow()
-      el.addEventListener("scroll", follow, { passive: true })
+      if (!Timeline) return
+      anim?.cancel()
+      anim = line.animate(stops.map(x => ({ transform: `translate3d(${x}px, 0, 0)` })), { timeline: new Timeline({ source: el, axis: "inline" }), fill: "both", easing: "linear" })
+    }
+    const barSize = new ResizeObserver(measure)
+    if (bar && line && count > 1) {
+      bar.toggleAttribute("data-live", true)
+      measure()
+      barSize.observe(bar)
+      bar.querySelectorAll('[role="tab"]').forEach(t => barSize.observe(t))
+      if (!Timeline) el.addEventListener("scroll", follow, { passive: true })
     }
     return () => {
       ro.disconnect()
+      barSize.disconnect()
+      page?.removeEventListener("scroll", onPage)
+      clearTimeout(openedTimer)
       anim?.cancel()
       el.removeEventListener("scroll", onScroll)
       el.removeEventListener("scroll", follow)
@@ -151,30 +269,55 @@ export function SwipePager({
       el.removeEventListener("touchend", onTouchEnd)
       clearTimeout(timer)
     }
-  }, [count, indicatorRef])
+  }, [count, barRef, ready, flow, stickyTop, place])
 
-  // A tab was tapped: slide to it
+  // Keyboard users must not end up in a tab that isn't on screen. Only with a mouse or trackpad: switching a long
+  // list off and on restyles all of it, which a cheap phone would feel in the middle of a swipe.
   useEffect(() => {
+    if (!window.matchMedia("(any-pointer: fine)").matches) return
+    Array.from(ref.current?.children ?? []).forEach((panel, i) => panel.toggleAttribute("inert", i !== index))
+  }, [index, count])
+
+  // A tab was tapped: slide to it. Far away tabs open in place, sliding past all the others would take too long.
+  useIsoLayoutEffect(() => {
     const el = ref.current
+    const instant = instantRef?.current
+    if (instantRef) instantRef.current = false
     if (!el || index === at.current) return
-    at.current = index
-    sliding.current = true
+    const far = Math.abs(index - at.current) > 2
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    el.scrollTo({ left: index * el.clientWidth, behavior: still ? "instant" : "smooth" })
-  }, [index])
+    at.current = index
+    sliding.current = !(instant || far || still)
+    el.scrollTo({ left: index * el.clientWidth, behavior: sliding.current ? "smooth" : "instant" })
+    if (far && !instant && !still) el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: "ease-out" })
+    const t = setTimeout(() => window.dispatchEvent(new Event(OPENED)), 450)
+    return () => clearTimeout(t)
+  }, [index, instantRef])
 
   return (
-    <div ref={ref} className="flex h-full overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory no-scrollbar">
-      {panels.map((panel, i) => (
-        <div
-          key={i}
-          role="tabpanel"
-          data-active-scroller={i === index || undefined}
-          className="w-full h-full shrink-0 snap-start snap-always overflow-x-hidden overflow-y-auto overscroll-y-contain no-scrollbar"
-        >
-          {panel}
-        </div>
-      ))}
+    <div
+      ref={ref}
+      data-pager={flow ? "flow" : "paged"}
+      className={`flex ${flow ? "items-start" : "h-full"} overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory no-scrollbar`}
+    >
+      {panels.map((panel, i) => {
+        const open = i === index
+        return (
+          <div
+            key={i}
+            role="tabpanel"
+            data-open-panel={open || undefined}
+            data-active-scroller={(!flow && open) || undefined}
+            data-sheet-scroll={sheet ? "" : undefined}
+            aria-hidden={!open}
+            className={`w-full shrink-0 snap-start snap-always ${!ready && !open ? "hidden" : ""} ${flow
+              ? `overflow-x-clip ${open ? "min-h-[var(--room,60vh)]" : "h-0"}`
+              : "h-full overflow-x-hidden overflow-y-auto overscroll-y-contain no-scrollbar"} ${panelClassName}`}
+          >
+            {panel}
+          </div>
+        )
+      })}
     </div>
   )
 }

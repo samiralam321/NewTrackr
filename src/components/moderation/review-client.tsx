@@ -1,6 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { SwipePager } from "@/components/ui/swipe-pager"
+import { TabBar } from "@/components/ui/tab-bar"
 import Link from "next/link"
 import { ShieldCheck, X } from "lucide-react"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
@@ -34,6 +36,7 @@ const LINE = "border-[#cfd9de] dark:border-[#536471]"
 export function ReviewClient() {
   const [supabase] = useState(createClient)
   const [tab, setTab] = useState<Tab>("open")
+  const barRef = useRef<HTMLDivElement>(null)
   const [items, setItems] = useState<Item[] | null>(null)
   const [state, setState] = useState<"ok" | "closed" | "failed">("ok")
   const [words, setWords] = useState<string[]>([])
@@ -101,22 +104,16 @@ export function ReviewClient() {
     )
   }
 
-  const shown = (items || []).filter(i => (tab === "open" ? i.open > 0 : i.open === 0 && i.hidden))
   const waiting = (items || []).filter(i => i.open > 0).length
-  const tabs: [Tab, string][] = [["open", waiting ? `To review (${waiting})` : "To review"], ["removed", "Removed"], ["words", "Words"]]
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "open", label: waiting ? `To review (${waiting})` : "To review" },
+    { id: "removed", label: "Removed" },
+    { id: "words", label: "Words" },
+  ]
 
-  return (
-    <>
-      <div role="tablist" className="flex border-b border-[#eff3f4] dark:border-[#2f3336]">
-        {tabs.map(([key, name]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`relative flex-1 h-12 text-[15px] font-bold cursor-pointer ${tab === key ? INK : MUTED}`}>
-            {name}
-            {tab === key && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-violet-600" />}
-          </button>
-        ))}
-      </div>
-
-      {tab === "words" ? (
+  const panel = (tab: Tab) => {
+    const shown = (items || []).filter(i => (tab === "open" ? i.open > 0 : i.open === 0 && i.hidden))
+    return tab === "words" ? (
         <div className="p-4">
           <p className={`text-[15px] leading-5 ${MUTED}`}>Posts, comments, messages and names with these words are refused, also when someone writes them with numbers or dots.</p>
           <form onSubmit={addWord} className="mt-3 flex gap-2">
@@ -176,7 +173,17 @@ export function ReviewClient() {
             </li>
           ))}
         </ul>
-      )}
+      )
+  }
+
+  return (
+    <>
+      <TabBar tabs={tabs} value={tab} onChange={setTab} label="Reports" barRef={barRef} className="border-b border-[#eff3f4] dark:border-[#2f3336]" />
+      <div className="flex-1 min-h-0">
+        <SwipePager index={tabs.findIndex(t => t.id === tab)} onIndexChange={i => setTab(tabs[i].id)} barRef={barRef} panelClassName="pb-24 md:pb-0">
+          {tabs.map(t => <div key={t.id}>{panel(t.id)}</div>)}
+        </SwipePager>
+      </div>
 
       <ConfirmSheet
         open={asking}

@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { SwipePager } from "@/components/ui/swipe-pager"
+import { TabBar } from "@/components/ui/tab-bar"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -53,14 +55,19 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
     }
   }, [supabase])
 
+  // The open day, and the days next to it so a swipe shows their standings at once
   useEffect(() => {
-    const cached = getCacheEntry<Row[]>(`leaderboard_${activeDate}`, TTL)
-    if (cached) {
+    const at = dates.indexOf(activeDate)
+    for (const d of [activeDate, dates[at - 1], dates[at + 1]]) {
+      if (!d) continue
+      const cached = getCacheEntry<Row[]>(`leaderboard_${d}`, TTL)
       // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached standings instantly
-      setRows(prev => ({ ...prev, [activeDate]: cached.data }))
+      if (cached) setRows(prev => ({ ...prev, [d]: cached.data }))
+      if (!cached || cached.isStale) load(d)
     }
-    if (!cached || cached.isStale) load(activeDate)
+  }, [activeDate, dates, load])
 
+  useEffect(() => {
     const channel = supabase
       .channel(`leaderboard_${activeDate}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "attempts", filter: `challenge_date=eq.${activeDate}` }, () => load(activeDate))
@@ -70,37 +77,25 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
     }
   }, [activeDate, load, supabase])
 
-  const list = rows[activeDate]
-  const tabsRef = useRef<HTMLDivElement>(null)
-
-  // Keep the selected day visible when the strip scrolls on narrow screens
-  useEffect(() => {
-    const el = tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')
-    el?.scrollIntoView({ block: "nearest", inline: "center" })
-  }, [activeDate])
+  const barRef = useRef<HTMLDivElement>(null)
+  const tabs = useMemo(() => dates.map(d => ({ id: d, label: dateLabel(d) })), [dates])
 
   return (
     <>
-      {/* Date tabs sit under the sticky header, X style */}
-      <div ref={tabsRef} role="tablist" aria-label="Arena day" className="sticky top-[53px] z-20 flex overflow-x-auto no-scrollbar bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336]">
-        {dates.map(d => {
-          const on = d === activeDate
-          return (
-            <button
-              key={d}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => setActiveDate(d)}
-              className="relative flex-1 min-w-fit h-12 px-4 text-[15px] whitespace-nowrap hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
-            >
-              <span className={on ? "font-bold text-[#0f1419] dark:text-[#e7e9ea]" : "font-medium text-[#536471] dark:text-[#71767b]"}>{dateLabel(d)}</span>
-              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-12 rounded-full bg-violet-600" />}
-            </button>
-          )
-        })}
+      {/* Date tabs sit under the header, X style */}
+      <TabBar tabs={tabs} value={activeDate} onChange={setActiveDate} label="Arena day" barRef={barRef} className="border-b border-[#eff3f4] dark:border-[#2f3336]" />
+      <div className="flex-1 min-h-0">
+        <SwipePager index={dates.indexOf(activeDate)} onIndexChange={i => setActiveDate(dates[i])} barRef={barRef} panelClassName="pb-24 md:pb-0">
+          {dates.map(d => <Standings key={d} list={rows[d]} />)}
+        </SwipePager>
       </div>
+    </>
+  )
+}
 
+const Standings = memo(function Standings({ list }: { list?: Row[] }) {
+  return (
+    <>
       {!list ? (
         <ul aria-busy="true">
           {[0, 1, 2, 3].map(i => (
@@ -154,4 +149,4 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
       )}
     </>
   )
-}
+})

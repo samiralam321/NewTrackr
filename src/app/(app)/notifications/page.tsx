@@ -20,6 +20,8 @@ import { openComments } from "@/lib/comments"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
 import { stillAvatar } from "@/lib/still-avatar"
 import { SwipePager } from "@/components/ui/swipe-pager"
+import { TabBar } from "@/components/ui/tab-bar"
+import { scrollToFeedTop } from "@/lib/utils/scroll"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
@@ -54,7 +56,7 @@ export default function NotificationsPage() {
     return !cached || cached.length === 0
   })
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
-  const underlineRef = useRef<HTMLSpanElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
   const [markedAllToast, setMarkedAllToast] = useState(false)
   const supabase = createClient()
   const activeUserIdRef = useRef<string | null>(null)
@@ -488,27 +490,7 @@ export default function NotificationsPage() {
             </button>
           ) : undefined}
         >
-          <div role="tablist" className="relative flex">
-            {TABS.map((tab) => {
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveTab(tab.id)}
-                  className="relative flex-1 h-[53px] px-3 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer select-none"
-                >
-                  <span className={isActive ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{tab.label}</span>
-                </button>
-              )
-            })}
-            {/* Follows the finger together with the lists (moved by SwipePager) */}
-            <span ref={underlineRef} aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-1/3 flex justify-center will-change-transform">
-              <span className="h-1 w-14 rounded-full bg-violet-600" />
-            </span>
-          </div>
+          <TabBar tabs={TABS} value={activeTab} onChange={setActiveTab} onReselect={scrollToFeedTop} label="Notifications" barRef={barRef} />
         </ColumnHeader>
 
         {/* Floating Toast when all marked as read */}
@@ -523,7 +505,7 @@ export default function NotificationsPage() {
         <SwipePager
           index={TABS.findIndex(t => t.id === activeTab)}
           onIndexChange={i => setActiveTab(TABS[i].id)}
-          indicatorRef={underlineRef}
+          barRef={barRef}
         >
           {panels}
         </SwipePager>

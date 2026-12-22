@@ -6,18 +6,18 @@
  */
 
 let wanted = false
-let screen: (() => boolean) | null = null
+let screen: ((returning: boolean) => boolean) | null = null
 
 /** Asks for the main feed. True when the home screen was in view and had to change tab. */
 export function openMainFeed(): boolean {
   if (!screen) { wanted = true; return false }
-  return screen()
+  return screen(false)
 }
 
-/** Called by the home screen while it is in view. `show` returns true if it had to change tab. */
-export function onOpenMainFeed(show: () => boolean) {
+/** Called by the home screen while it is in view. `show` returns true if it had to change tab; `returning` means the screen is only just coming back. */
+export function onOpenMainFeed(show: (returning: boolean) => boolean) {
   screen = show
-  if (wanted) { wanted = false; show() }
+  if (wanted) { wanted = false; show(true) }
   return () => { if (screen === show) screen = null }
 }
 

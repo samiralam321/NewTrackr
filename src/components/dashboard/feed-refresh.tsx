@@ -53,7 +53,8 @@ export function PullToRefresh({
   const refreshingRef = useRef(false)
 
   useEffect(() => {
-    const scroller = visibleScroller(scrollerId)
+    const list = () => visibleScroller(scrollerId) // the open tab's list
+    const scroller = list()?.closest("main")
     const el = ring.current
     if (!scroller || !el || !mounted) return
     if (!window.matchMedia("(max-width: 767px)").matches) return
@@ -78,7 +79,7 @@ export function PullToRefresh({
     const onStart = (e: TouchEvent) => {
       tracking = false
       if (refreshingRef.current || e.touches.length !== 1) return
-      if (scroller.scrollTop > AT_TOP) return
+      if ((list()?.scrollTop ?? 0) > AT_TOP) return
       startY = e.touches[0].clientY
       startX = e.touches[0].clientX
       tracking = true
@@ -96,7 +97,7 @@ export function PullToRefresh({
         // Ignore the first few pixels of finger wobble, then lock the direction
         if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return
         decided = true
-        pulling = dy > 0 && Math.abs(dy) > Math.abs(dx) && scroller.scrollTop <= AT_TOP
+        pulling = dy > 0 && Math.abs(dy) > Math.abs(dx) && (list()?.scrollTop ?? 0) <= AT_TOP
         if (!pulling) { tracking = false; return }
         startY = e.touches[0].clientY - 6 // no jump when the pull starts
       }
