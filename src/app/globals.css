@@ -906,3 +906,16 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
   .follow-btn[data-on]:hover [data-face=unfollow]{opacity:1;transform:none}
 }
 @media (prefers-reduced-motion:reduce){.message-btn,.follow-btn,.follow-face,.follow-check path{transition:none!important}}
+
+/* Desktop sidebar on shorter laptop screens: a tighter menu, so the profile card at the bottom always fits */
+@media (max-height: 840px) {
+  .side-nav { gap: 4px; }
+  .side-item { padding-block: 10px; }
+  .side-post { margin-block: 10px 8px; }
+}
+@media (max-height: 710px) {
+  .side-nav { gap: 1px; }
+  .side-item { padding-block: 7px; }
+  .side-post { margin-block: 6px 4px; }
+  .side-post button { height: 44px; }
+}

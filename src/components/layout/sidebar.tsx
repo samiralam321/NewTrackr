@@ -12,7 +12,6 @@ import { motion } from "framer-motion"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
-import { InstallButton } from "@/components/pwa/InstallPWA"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
@@ -254,7 +253,7 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
   return (
-    <aside className="w-[260px] xl:w-[285px] 2xl:w-[305px] h-screen sticky top-0 z-30 border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] flex flex-col pt-2 pb-2 px-2.5 xl:px-3 shrink-0 overflow-y-auto no-scrollbar transition-colors select-none">
+    <aside className="w-[260px] xl:w-[285px] 2xl:w-[305px] h-screen sticky top-0 z-30 border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] flex flex-col pt-2 pb-2 px-2.5 xl:px-3 shrink-0 overflow-hidden transition-colors select-none">
       {/* Logo */}
       <Link 
         href="/dashboard" 
@@ -268,7 +267,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       </Link>
 
       {/* Nav Items - Twitter Navigation Rhythm (20-21px bold typography, 24px icons, rounded-full hover) */}
-      <nav className="flex flex-col gap-2 xl:gap-2.5 my-1 shrink-0">
+      <nav className="side-nav flex flex-col gap-2 xl:gap-2.5 my-1 min-h-0 overflow-y-auto no-scrollbar">
         {navItems.map((item) => {
           const isActive = shownPath === item.href
           return (
@@ -293,7 +292,7 @@ export function Sidebar({ profile }: { profile?: any }) {
                   }
                 } catch {} 
               }}
-              className={`flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
+              className={`side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
                 isActive 
                   ? 'text-violet-600 dark:text-violet-400 font-semibold bg-violet-50/70 dark:bg-violet-950/30' 
                   : 'text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
@@ -320,7 +319,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         {/* Contact Button */}
         <button 
           onClick={() => setIsContactOpen(true)}
-          className="flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
         >
           <div className="relative flex items-center justify-center shrink-0">
             <MessageSquare className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
@@ -331,26 +330,17 @@ export function Sidebar({ profile }: { profile?: any }) {
         {/* Display: colour, background, snow */}
         <button
           onClick={() => setIsDisplayOpen(true)}
-          className="flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
         >
           <div className="relative flex items-center justify-center shrink-0">
             <Palette className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
           </div>
           <span className="text-[18px] xl:text-[19px] leading-tight">Display</span>
         </button>
-
-        {/* PWA Install Button */}
-        <div className="w-fit">
-          <InstallButton 
-            className="flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full font-normal text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors text-left cursor-pointer w-fit min-w-[200px]" 
-            iconClassName="w-[23px] h-[23px] stroke-[1.8]"
-            textClassName="text-[18px] xl:text-[19px] leading-tight"
-          />
-        </div>
       </nav>
 
       {/* Twitter-style Large "Post" Button */}
-      <div className="mt-4 mb-3 w-full pr-1">
+      <div className="side-post mt-4 mb-3 w-full pr-1 shrink-0">
         <button
           type="button"
           onClick={handlePostClick}
@@ -361,7 +351,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       </div>
 
       {/* Fixed Bottom Profile & Logout Controls */}
-      <div className="mt-auto pt-2 pb-2 border-t border-[#eff3f4] dark:border-[#2f3336] shrink-0">
+      <div data-side-profile="" className="mt-auto pt-2 pb-2 border-t border-[#eff3f4] dark:border-[#2f3336] shrink-0">
         <div className="flex items-center justify-between gap-1 w-full select-none">
           {/* Profile Click -> Navigates to /profile */}
           <Link
