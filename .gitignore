@@ -49,3 +49,6 @@ cross-platform/node_modules/
 # Expo
 .expo/
 cross-platform/.expo/
+
+# Written by next dev on each machine
+AGENTS.md
