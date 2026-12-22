@@ -5,9 +5,13 @@
  * The composer keeps its own text and the messages are memoised, so typing never redraws the thread.
  */
 
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, RotateCw, Smile, UserRound } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, MoreVertical, RotateCw, Smile, UserRound, UserX } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { PostMenu, useIsPhone } from "@/components/dashboard/post-menu"
+import { ConfirmSheet } from "@/components/ui/ask-sheets"
+import { blockExplained } from "@/lib/post-actions"
 import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
 import { parseContact } from "@/lib/chat-message"
@@ -55,7 +59,7 @@ const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emo
 
 export function ChatView({
   person, meId, messages, loading, online, typing, uploading,
-  onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage,
+  onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock,
 }: {
   person: ChatPerson
   meId?: string
@@ -69,6 +73,7 @@ export function ChatView({
   onTyping: () => void
   onPickImage: (file: File) => void
   onRetry: (m: ChatMessage) => void
+  onBlock: () => void
   onOpenImage: (url: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -78,6 +83,11 @@ export function ChatView({
   const [text, setText] = useState("")
 
   // Handlers change on every render of the page; the thread only needs the latest ones
+  const router = useRouter()
+  const phone = useIsPhone()
+  const [menu, setMenu] = useState(false)
+  const [blocking, setBlocking] = useState(false)
+  const closeMenu = useCallback(() => setMenu(false), [])
   const handlers = useRef({ onRetry, onOpenImage })
   useEffect(() => { handlers.current = { onRetry, onOpenImage } })
   const stable = useMemo(() => ({
@@ -144,10 +154,28 @@ export function ChatView({
             </span>
           </span>
         </Link>
-        <Link href={`/profile/${person.id}`} aria-label={`View ${person.full_name}'s profile`} title="View profile" className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
-          <UserRound className="w-5 h-5" aria-hidden="true" />
-        </Link>
+        <div className="relative shrink-0">
+          <button type="button" onClick={() => setMenu(v => !v)} aria-label="Chat options" aria-expanded={menu} className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
+            <MoreVertical className="w-5 h-5" aria-hidden="true" />
+          </button>
+          {menu && !phone && <div className="fixed inset-0 z-40" onClick={closeMenu} />}
+          <PostMenu open={menu} onClose={closeMenu} label="Chat options" zIndex={210} items={[
+            { key: "profile", label: "View profile", icon: <UserRound className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); router.push(`/profile/${person.id}`) } },
+            { key: "block", label: `Block ${person.full_name}`, danger: true, icon: <UserX className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); setBlocking(true) } },
+          ]} />
+        </div>
       </header>
+
+      <ConfirmSheet
+        open={blocking}
+        onClose={() => setBlocking(false)}
+        heading={`Block ${person.full_name}?`}
+        body={blocking ? blockExplained() : ""}
+        action="Block"
+        zIndex={210}
+        // Leave the chat once the sheet has closed: both step back in the browser's history
+        onConfirm={() => { setBlocking(false); setTimeout(onBlock, 260) }}
+      />
 
       <div className="relative flex-1 min-h-0">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto overscroll-contain no-scrollbar">

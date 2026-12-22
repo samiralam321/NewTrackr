@@ -1,5 +1,6 @@
 'use client'
 
+import { hiddenUsers } from "@/lib/post-actions"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { useCallback, useEffect, useMemo, useState } from "react"
@@ -132,8 +133,9 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
         (p.tags || []).some(t => normaliseTag(t).toLowerCase() === tag.toLowerCase())
       ).slice(0, 30)
     }
-    return rows
-  }, [supabase, tag, debounced])
+    const hidden = currentUserId ? hiddenUsers(currentUserId) : []
+    return rows.filter(p => !hidden.includes((p as unknown as { user_id: string }).user_id))
+  }, [supabase, tag, debounced, currentUserId])
 
   useEffect(() => {
     let cancelled = false

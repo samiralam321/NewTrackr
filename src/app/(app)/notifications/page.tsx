@@ -12,8 +12,10 @@ import {
   Repeat2, 
   PenLine, 
   CheckCheck,
-  Check
+  Check,
+  ShieldAlert,
 } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { openComments } from "@/lib/comments"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
 import { stillAvatar } from "@/lib/still-avatar"
@@ -43,6 +45,7 @@ const TABS: { id: FilterTab; label: string }[] = [
 ]
 
 export default function NotificationsPage() {
+  const router = useRouter()
   const [notifications, setNotifications] = useState<GroupedNotification[]>(() => {
     return getCachedNotifications() || []
   })
@@ -144,6 +147,7 @@ export default function NotificationsPage() {
   const handleNotificationClick = (n: GroupedNotification) => {
     // Comments and replies open their conversation on top of this page; nothing navigates away
     if ((n.type === 'comment' || n.type === 'reply') && n.post_id) openComments(n.post_id)
+    if (n.type === 'report') router.push('/moderation')
     if (!n.is_read) {
       setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, is_read: true } : item))
       markNotificationsAsRead(n.raw_ids)
@@ -168,6 +172,8 @@ export default function NotificationsPage() {
         return <AtSign className="w-6 h-6 text-violet-500 shrink-0" />
       case 'repost': 
         return <Repeat2 className="w-6 h-6 text-emerald-500 stroke-[2.2] shrink-0" />
+      case 'report': 
+        return <ShieldAlert className="w-6 h-6 text-[#f4212e] shrink-0" />
       case 'quote': 
         return <PenLine className="w-6 h-6 text-violet-500 stroke-[2.2] shrink-0" />
       default: 
@@ -201,6 +207,8 @@ export default function NotificationsPage() {
       }
       return <span>You earned a verification badge!</span>
     }
+
+    if (n.type === 'report') return <span className="font-semibold">Something was reported. Tap to review it.</span>
 
     if (n.type === 'like') {
       if (count === 1) {
@@ -377,7 +385,7 @@ export default function NotificationsPage() {
                   <article
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left ${notification.type === 'comment' || notification.type === 'reply' ? 'cursor-pointer' : 'cursor-default'} hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
+                    className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left ${['comment', 'reply', 'report'].includes(notification.type) ? 'cursor-pointer' : 'cursor-default'} hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
                       !notification.is_read ? 'bg-violet-500/[0.06] dark:bg-violet-500/[0.1]' : ''
                     }`}
                   >

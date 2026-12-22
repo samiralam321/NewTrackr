@@ -1,5 +1,7 @@
 'use client'
 
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useRouter } from 'next/navigation'
@@ -167,6 +169,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
     if (file.size > 10 * 1024 * 1024) return setError('That image is over 10 MB. Pick a smaller one.')
     setError(null)
     setImage(file)
+    void startPhotoCheck(file)
   }
 
   const left = LIMIT - text.length
@@ -194,6 +197,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
 
       let imageUrl: string | null = null
       if (image) {
+        await checkPhoto(image)
         const upload = await shrinkImage(image)
         const name = `${user.id}-${Date.now()}.${upload.type === 'image/webp' ? 'webp' : image.name.split('.').pop()}`
         const { error: uploadError } = await supabase.storage.from('post_images').upload(name, upload, { contentType: upload.type, cacheControl: '31536000' })
@@ -246,7 +250,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
       console.error('Could not post quote:', err)
       setError(navigator.onLine === false
         ? "You're offline. Your quote is saved here; try again when you're connected."
-        : "Couldn't post that. Your text is saved; tap Post to try again.")
+        : moderationMessage(err) || "Couldn't post that. Your text is saved; tap Post to try again.")
     } finally {
       setSending(false)
     }

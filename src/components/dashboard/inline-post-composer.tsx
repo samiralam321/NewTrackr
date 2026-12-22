@@ -1,5 +1,7 @@
 'use client'
 
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
@@ -333,6 +335,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
     const namedFile = new File([file], fileName, { type: file.type })
 
     setImageFile(namedFile)
+    void startPhotoCheck(namedFile)
     setImagePreview(URL.createObjectURL(namedFile))
     
     if (source === 'paste') {
@@ -436,6 +439,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       // 1. Upload image to Supabase Storage bucket 'post_images'
       if (imageFile) {
         setIsUploadingImage(true)
+        await checkPhoto(imageFile)
         const fileExt = imageFile.name.split('.').pop() || 'png'
         const fileName = `${user.id}-${Date.now()}.${fileExt}`
 
@@ -526,7 +530,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       setTimeout(() => setStatusMessage(null), 3500)
     } catch (err: any) {
       console.error("Posting error:", err)
-      setStatusMessage({ text: err.message || "Failed to post progress", type: 'error' })
+      setStatusMessage({ text: moderationMessage(err) || err.message || "Failed to post progress", type: 'error' })
       setTimeout(() => setStatusMessage(null), 4000)
     } finally {
       setIsSubmitting(false)

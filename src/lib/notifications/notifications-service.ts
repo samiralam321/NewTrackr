@@ -19,7 +19,7 @@ export type PostSnippet = {
 export type GroupedNotification = {
   id: string
   raw_ids: string[]
-  type: 'like' | 'comment' | 'reply' | 'follow' | 'mention' | 'badge' | 'repost' | 'quote'
+  type: 'like' | 'comment' | 'reply' | 'follow' | 'mention' | 'badge' | 'report' | 'repost' | 'quote'
   user_id: string
   post_id?: string | null
   actors: NotificationActor[]
@@ -121,6 +121,9 @@ export function formatGroupedNotificationText(n: GroupedNotification): {
       break
     case 'badge':
       headline = `You earned a verification badge!`
+      break
+    case 'report':
+      headline = `Something was reported. Tap to review it.`
       break
     default:
       headline = `New notification from ${actor1}`

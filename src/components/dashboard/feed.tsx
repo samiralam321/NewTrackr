@@ -15,7 +15,7 @@ import { applyCommentCount, onCommentCount, openComments } from "@/lib/comments"
 import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
 import {
-  applyPostChange, copyPostLink, copyPostText, deletePost, hiddenUsers, hideUser, isPinned, onHiddenUsers, onPostChange,
+  applyPostChange, blockExplained, copyPostLink, copyPostText, deletePost, hiddenUsers, hideUser, isPinned, onHiddenUsers, onPostChange,
   openEditPost, PIN_TAG, reportPost, setPinned,
 } from "@/lib/post-actions"
 import { extractCleanPlainText } from "@/lib/utils/text"
@@ -737,7 +737,7 @@ export function Feed({
     return [
       { key: 'save', label: saved ? 'Remove from saved' : 'Save post', tile: saved ? 'Unsave' : 'Save', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => void toggleBookmark(post.id, saved)) },
       ...copyItems,
-      { key: 'mute', label: `Mute ${handle}`, icon: <BellOff className={icon} />, onSelect: pick(() => { if (currentUserId) hideUser('muted', currentUserId, post.user_id, handle) }) },
+      { key: 'mute', label: `Mute ${handle}`, icon: <BellOff className={icon} />, onSelect: pick(() => { if (currentUserId) void hideUser('muted', currentUserId, post.user_id, handle) }) },
       { key: 'block', label: `Block ${handle}`, danger: true, icon: <UserX className={icon} />, onSelect: pick(() => askAbout('block', post)) },
       { key: 'report', label: 'Report post', danger: true, icon: <Flag className={icon} />, onSelect: pick(() => askAbout('report', post)) },
     ]
@@ -779,7 +779,7 @@ export function Feed({
           }
         />
       ) : posts
-          .filter(p => !p.removing && !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
+          .filter(p => !p.removing && !(p.hidden_at && p.user_id !== currentUserId) && !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
           .filter((post, idx, arr) => {
             const key = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || ''}` : post.id)
             return arr.findIndex(p => (p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)) === key) === idx
@@ -931,6 +931,9 @@ export function Feed({
         
                 {/* Content Section - 15-16px Typography */}
                 <div className="mb-1">
+                    {post.hidden_at && (
+                      <p className="mb-1 text-[14px] leading-5 font-semibold text-[#c81e2b] dark:text-[#ff6b75]">Hidden after reports. Only you can see this post.</p>
+                    )}
                     <div className="text-[15px] sm:text-[16px] leading-[1.45] sm:leading-[1.5] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
                       <RichTextRenderer content={post.content} />
                     </div>
@@ -1040,9 +1043,9 @@ export function Feed({
         open={asking && ask?.kind === 'block'}
         onClose={() => setAsking(false)}
         heading={`Block ${ask ? getUserHandle(ask.post.profiles) : ''}?`}
-        body="You won't see their posts or comments on this device anymore."
+        body={asking ? blockExplained() : ""}
         action="Block"
-        onConfirm={() => { setAsking(false); if (ask && currentUserId) hideUser('blocked', currentUserId, ask.post.user_id, getUserHandle(ask.post.profiles)) }}
+        onConfirm={() => { setAsking(false); if (ask && currentUserId) void hideUser('blocked', currentUserId, ask.post.user_id, getUserHandle(ask.post.profiles)) }}
       />
       <ReportSheet
         open={asking && ask?.kind === 'report'}

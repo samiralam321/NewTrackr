@@ -9,6 +9,7 @@
  * Until that file has been run, comments work without replies, likes and editing ("basic").
  */
 
+import { moderationMessage } from "@/lib/moderation"
 import { useSyncExternalStore } from "react"
 import type { Comment, Post, Profile } from "@/lib/supabase/types"
 import { createClient } from "@/lib/supabase/client"
@@ -293,6 +294,8 @@ const REASONS: Record<string, string> = {
 
 function explain(err: unknown, fallback: string): Error {
   const e = (err || {}) as { message?: string; code?: string }
+  const refused = moderationMessage(err)
+  if (refused) return new Error(refused)
   const known = Object.keys(REASONS).find(k => e.message?.includes(k))
   if (known) return new Error(REASONS[known])
   if (typeof navigator !== "undefined" && navigator.onLine === false) return new Error("You're offline. Your text is kept, try again when you're connected.")

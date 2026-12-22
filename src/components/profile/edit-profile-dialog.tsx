@@ -8,6 +8,8 @@
  * preview, and their pictures stand still. The phone Back button goes back one screen.
  */
 
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -238,6 +240,7 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
     setPhotoError("")
     setSaveError("")
     setAvatarFile(file)
+    void startPhotoCheck(file)
     setChosenAvatar(null)
     setPreviewUrl(URL.createObjectURL(file))
   }
@@ -290,6 +293,8 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
       const cleanBio = sanitizeText(bio, BIO_MAX)
       const cleanCollege = sanitizeText(college, 150)
       const cleanWebsite = sanitizeText(website.trim(), 200)
+
+      if (avatarFile) await checkPhoto(avatarFile)
 
       // The uploads and the account's own copy of the link don't depend on each other
       const [avatarUrl, finalResumeUrl] = await Promise.all([
@@ -383,7 +388,7 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
       setTimeout(() => router.refresh(), 350)
     } catch (err) {
       console.error("Error updating profile:", err)
-      setSaveError((err as { message?: string })?.message || "Couldn't save your profile. Try again.")
+      setSaveError(moderationMessage(err) || (err as { message?: string })?.message || "Couldn't save your profile. Try again.")
     } finally {
       setSaving(false)
     }

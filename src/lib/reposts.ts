@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Post, Profile } from "@/lib/supabase/types"
 import { createClient } from "@/lib/supabase/client"
 import { expireCache, mutateAllFeedCaches } from "@/lib/cache/client-cache"
+import { moderationMessage } from "@/lib/moderation"
 import { showToast } from "@/lib/toast"
 
 type Tagged = { tags?: string[] | null; repost_of_id?: string | null; quoted_post_id?: string | null }
@@ -126,7 +127,7 @@ export function setRepost(post: Pick<Post, "id" | "user_id">, uid: string, on: b
       if (wanted.get(post.id) !== on) return
       wanted.set(post.id, !on)
       announceRepostChange({ postId: post.id, uid, reposted: !on })
-      showToast({ text: on ? "Couldn't repost. Please try again." : "Couldn't undo the repost. Please try again.", tone: "error" })
+      showToast({ text: moderationMessage(err) || (on ? "Couldn't repost. Please try again." : "Couldn't undo the repost. Please try again."), tone: "error" })
     }
   })
   saving.set(post.id, run)

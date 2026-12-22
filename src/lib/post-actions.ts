@@ -10,6 +10,7 @@
 import type { Post } from "@/lib/supabase/types"
 import { expireCache, mutateAllFeedCaches } from "@/lib/cache/client-cache"
 import { extractHashtags } from "@/lib/explore/trending"
+import { moderationMessage } from "@/lib/moderation"
 import { announceRepostChange, quoteIdOf } from "@/lib/reposts"
 import { createClient } from "@/lib/supabase/client"
 import { showToast } from "@/lib/toast"
@@ -65,7 +66,7 @@ export async function savePostEdit(post: Post, next: PostEdit) {
   if (error || !data?.length) {
     console.warn("Could not save the edit:", error?.message)
     announce({ id: post.id, patch: old })
-    failed("Couldn't save your edit.", () => openEditPost(post, next))
+    failed(moderationMessage(error) || "Couldn't save your edit.", () => openEditPost(post, next))
     return
   }
   showToast({ text: "Post updated" })
@@ -142,30 +143,84 @@ export async function deletePost(post: Post) {
 
 export async function reportPost(post: Post, uid: string, reason: string) {
   const { error } = await createClient().from("reports").insert({ reporter_id: uid, post_id: post.id, reported_user_id: post.user_id, reason })
-  if (error && error.code !== "23505") return failed("Couldn't send your report.", () => void reportPost(post, uid, reason)) // 23505: already reported
+  if (error && error.code !== "23505") return failed(moderationMessage(error) || "Couldn't send your report.", () => void reportPost(post, uid, reason)) // 23505: already reported
   showToast({ text: "Report sent. Thanks for helping." })
 }
 
-// ---- Mute and block: kept in this browser ----
+// ---- Mute and block: kept with the account, with a copy in this browser so lists can hide people at once ----
 
 type Hide = "muted" | "blocked"
 const HIDDEN_EVENT = "trackr:hidden-users"
+const NO_TABLE = ["42P01", "PGRST205"] // migrations/20261224_moderation.sql has not been run: this browser only
+let withAccount = false
+
 const read = (kind: Hide, uid: string): string[] => {
   try {
     const list = JSON.parse(localStorage.getItem(`${kind}_users_${uid}`) || "[]")
     return Array.isArray(list) ? list : []
   } catch { return [] }
 }
-export const hiddenUsers = (uid: string) => [...new Set([...read("muted", uid), ...read("blocked", uid)])]
+const keep = (kind: Hide, uid: string, ids: string[]) => { try { localStorage.setItem(`${kind}_users_${uid}`, JSON.stringify(ids)) } catch {} }
 
-function setHidden(kind: Hide, uid: string, userId: string, on: boolean) {
-  const rest = read(kind, uid).filter(id => id !== userId)
-  try { localStorage.setItem(`${kind}_users_${uid}`, JSON.stringify(on ? [...rest, userId] : rest)) } catch {}
+export const hiddenList = (uid: string) => (["blocked", "muted"] as const).flatMap(kind => read(kind, uid).map(id => ({ id, kind })))
+export const hiddenUsers = (uid: string) => [...new Set(hiddenList(uid).map(h => h.id))]
+export const blockedUsers = (uid: string) => read("blocked", uid)
+export const openHiddenPeople = () => window.dispatchEvent(new Event("trackr:hidden-people"))
+export const blockExplained = () => withAccount
+  ? "They can't message you, follow you or comment on your posts, and you won't see theirs."
+  : "You won't see their posts or comments on this device anymore."
+
+function setHidden(uid: string, userId: string, kind: Hide | null) {
+  for (const k of ["muted", "blocked"] as const) {
+    const rest = read(k, uid).filter(id => id !== userId)
+    keep(k, uid, k === kind ? [...rest, userId] : rest)
+  }
   window.dispatchEvent(new Event(HIDDEN_EVENT))
 }
-export function hideUser(kind: Hide, uid: string, userId: string, handle: string) {
-  setHidden(kind, uid, userId, true)
-  showToast({ text: `${kind === "muted" ? "Muted" : "Blocked"} ${handle}`, action: { label: "Undo", onClick: () => setHidden(kind, uid, userId, false) } })
+
+/** Same people on every device. What was only in this browser goes to the account the first time. */
+export async function syncHiddenUsers(uid: string) {
+  const table = () => createClient().from("user_hides")
+  const { data, error } = await table().select("hidden_id, kind").eq("user_id", uid)
+  if (error) return
+  withAccount = true
+  const rows = data as { hidden_id: string; kind: Hide }[]
+  const moved = `hides_moved_${uid}`
+  let first = false
+  try { first = !localStorage.getItem(moved) } catch {}
+  if (first) {
+    for (const h of hiddenList(uid).filter(h => !rows.some(r => r.hidden_id === h.id))) {
+      const { error: refused } = await table().insert({ user_id: uid, hidden_id: h.id, kind: h.kind })
+      if (!refused) rows.push({ hidden_id: h.id, kind: h.kind })
+      else if (refused.code !== "23503") return // 23503: that account is gone. Anything else: try again next time
+    }
+    try { localStorage.setItem(moved, "1") } catch {}
+  }
+  const before = JSON.stringify(hiddenList(uid))
+  keep("muted", uid, rows.filter(r => r.kind === "muted").map(r => r.hidden_id))
+  keep("blocked", uid, rows.filter(r => r.kind === "blocked").map(r => r.hidden_id))
+  if (JSON.stringify(hiddenList(uid)) !== before) window.dispatchEvent(new Event(HIDDEN_EVENT))
+}
+
+async function saveHidden(uid: string, userId: string, kind: Hide | null): Promise<boolean> {
+  const was = hiddenList(uid).find(h => h.id === userId)?.kind ?? null
+  setHidden(uid, userId, kind)
+  const table = createClient().from("user_hides")
+  const { error } = kind
+    ? await table.upsert({ user_id: uid, hidden_id: userId, kind }, { onConflict: "user_id,hidden_id" })
+    : await table.delete().eq("user_id", uid).eq("hidden_id", userId)
+  if (!error || NO_TABLE.includes(error.code)) return true
+  console.warn("Could not save mute or block:", error.message)
+  setHidden(uid, userId, was)
+  return false
+}
+
+export async function showUser(uid: string, userId: string) {
+  if (!(await saveHidden(uid, userId, null))) failed("That didn't save.", () => void showUser(uid, userId))
+}
+export async function hideUser(kind: Hide, uid: string, userId: string, handle: string, over = false) {
+  if (!(await saveHidden(uid, userId, kind))) return failed(`Couldn't ${kind === "muted" ? "mute" : "block"} ${handle}.`, () => void hideUser(kind, uid, userId, handle, over))
+  showToast({ text: `${kind === "muted" ? "Muted" : "Blocked"} ${handle}`, over, action: { label: "Undo", onClick: () => void showUser(uid, userId) } })
 }
 export function onHiddenUsers(cb: () => void) {
   window.addEventListener(HIDDEN_EVENT, cb)

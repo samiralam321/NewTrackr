@@ -1,0 +1,18 @@
+/** What to tell someone when the database refused something (migrations/20261224_moderation.sql) */
+const REASONS: Record<string, string> = {
+  blocked_words: "This has abusive words. Change them and try again.",
+  account_suspended: "Your account is suspended for now, so you can't post, comment or message.",
+  blocked_user: "You can't do that. One of you has blocked the other.",
+  post_rate_limit: "You're posting very fast. Wait a minute and try again.",
+  post_duplicate: "You already posted this.",
+  message_rate_limit: "You're sending messages very fast. Wait a minute and try again.",
+  message_spam: "You've sent this same message to several people. Write something different.",
+  report_rate_limit: "You've sent many reports today. Please try again tomorrow.",
+  photo_refused: "This photo looks like it has nudity, so it can't be shared here. If that's wrong, try another photo.",
+}
+
+export function moderationMessage(err: unknown): string | null {
+  const text = (err as { message?: string } | null)?.message || ""
+  const key = Object.keys(REASONS).find(k => text.includes(k))
+  return key ? REASONS[key] : null
+}

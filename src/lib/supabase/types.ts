@@ -42,6 +42,8 @@ export type Post = {
   feed_item_id?: string
   /** Being deleted: off the screen, back if that fails */
   removing?: boolean
+  /** Reported by several people or removed by a reviewer: only the author still sees it */
+  hidden_at?: string | null
 }
 
 export type Repost = {

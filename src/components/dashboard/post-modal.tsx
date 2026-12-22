@@ -1,5 +1,7 @@
 'use client'
 
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect } from "react"
@@ -399,6 +401,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
     const namedFile = new File([file], fileName, { type: file.type })
 
     setImageFile(namedFile)
+    void startPhotoCheck(namedFile)
     setImagePreview(URL.createObjectURL(namedFile))
 
     if (source === 'paste') {
@@ -504,6 +507,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
       // 1. Upload image to Supabase Storage bucket 'post_images'
       if (imageFile) {
         setIsUploadingImage(true)
+        await checkPhoto(imageFile)
         const fileExt = imageFile.name.split('.').pop() || 'png'
         const fileName = `${user.id}-${Date.now()}.${fileExt}`
 
@@ -587,7 +591,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
       onClose()
     } catch (err: any) {
       console.error("Posting error:", err)
-      setStatusMessage({ text: err.message || "Failed to post progress", type: 'error' })
+      setStatusMessage({ text: moderationMessage(err) || err.message || "Failed to post progress", type: 'error' })
       setTimeout(() => setStatusMessage(null), 4000)
     } finally {
       setIsSubmitting(false)

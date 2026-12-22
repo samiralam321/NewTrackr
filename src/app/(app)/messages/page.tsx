@@ -3,7 +3,11 @@
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { layoutWidth } from "@/lib/layout-width"
-import { useEffect, useState, useRef, Suspense } from "react"
+import { useEffect, useMemo, useState, useRef, Suspense } from "react"
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto } from "@/lib/photo-check"
+import { blockedUsers, hideUser, onHiddenUsers } from "@/lib/post-actions"
+import { showToast } from "@/lib/toast"
 import { createClient } from "@/lib/supabase/client"
 import { Search, MailPlus, Loader2, X, User } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
@@ -43,7 +47,9 @@ const chatMemoryCache = new Map<string, Message[]>()
 
 function MessagesContent() {
   const [currentUser, setCurrentUser] = useState<any>(null)
-  const [users, setUsers] = useState<Profile[]>([])
+  const [allUsers, setUsers] = useState<Profile[]>([])
+  const [blocked, setBlocked] = useState<string[]>([])
+  const users = useMemo(() => allUsers.filter(u => !blocked.includes(u.id)), [allUsers, blocked])
   const [allProfiles, setAllProfiles] = useState<Profile[]>([])
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -652,6 +658,13 @@ function MessagesContent() {
     }
   }, [selectedUser])
 
+  useEffect(() => {
+    if (!currentUser?.id) return
+    const load = () => setBlocked(blockedUsers(currentUser.id))
+    load()
+    return onHiddenUsers(load)
+  }, [currentUser?.id])
+
   const sendTyping = () => {
     if (activeRoomChannelRef.current && currentUser) {
       activeRoomChannelRef.current.send({
@@ -660,6 +673,15 @@ function MessagesContent() {
         payload: { senderId: currentUser.id }
       })
     }
+  }
+
+  // Straight to the other person's open chat, once the database has accepted the message
+  const deliver = (saved: Message) => {
+    activeRoomChannelRef.current?.send({ type: 'broadcast', event: 'chat_message', payload: saved })
+  }
+  const explain = (err: unknown) => {
+    const text = moderationMessage(err)
+    if (text) showToast({ text, tone: 'error' })
   }
 
   const sendMessage = async (messageText: string) => {
@@ -679,16 +701,7 @@ function MessagesContent() {
     setMessages(prev => [...prev, optimisticMessage])
     setLatestMessages(prev => ({ ...prev, [selectedUser.id]: optimisticMessage }))
 
-    // 1. Instant WebSocket Realtime Broadcast (sub-millisecond peer delivery)
-    if (activeRoomChannelRef.current) {
-      activeRoomChannelRef.current.send({
-        type: 'broadcast',
-        event: 'chat_message',
-        payload: optimisticMessage
-      })
-    }
-
-    // 2. Persist to Postgres database with error handling & retry
+    // Persist to Postgres database with error handling & retry
     try {
       const { data, error } = await supabase.from('messages').insert({
         sender_id: currentUser.id,
@@ -698,10 +711,12 @@ function MessagesContent() {
 
       if (error) {
         console.error("Message insert failed:", error)
+        explain(error)
         // Mark message as error
         setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m))
       } else if (data) {
         // Update optimistic message with persisted DB record
+        deliver(data)
         setMessages(prev => confirmMessage(prev, tempId, data))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: data }))
         
@@ -732,8 +747,10 @@ function MessagesContent() {
       }).select().single()
 
       if (error) {
+        explain(error)
         setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: 'error' } : m))
       } else if (data) {
+        deliver(data)
         setMessages(prev => confirmMessage(prev, msg.id, data))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: data }))
       }
@@ -768,6 +785,7 @@ function MessagesContent() {
     setLatestMessages(prev => ({ ...prev, [selectedUser.id]: optimisticMessage }))
 
     try {
+      await checkPhoto(file)
       const fileExt = file.name.split('.').pop()
       const fileName = `chat-${currentUser.id}-${Date.now()}.${fileExt}`
       
@@ -784,15 +802,6 @@ function MessagesContent() {
       const publicUrl = data.publicUrl
       const finalContent = `[IMAGE]: ${publicUrl}`
 
-      // WebSocket broadcast image
-      if (activeRoomChannelRef.current) {
-        activeRoomChannelRef.current.send({
-          type: 'broadcast',
-          event: 'chat_message',
-          payload: { ...optimisticMessage, content: finalContent }
-        })
-      }
-
       const { data: dbMsg, error: insertError } = await supabase.from('messages').insert({
         sender_id: currentUser.id,
         receiver_id: selectedUser.id,
@@ -802,11 +811,13 @@ function MessagesContent() {
       if (insertError) throw insertError
 
       if (dbMsg) {
+        deliver(dbMsg)
         setMessages(prev => confirmMessage(prev, tempId, dbMsg))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: dbMsg }))
       }
     } catch (err) {
       console.error("Failed to upload image:", err)
+      explain(err)
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m))
     } finally {
       setIsUploading(false)
@@ -1144,6 +1155,11 @@ function MessagesContent() {
             onPickImage={handleFileUpload}
             onRetry={retryMessage}
             onOpenImage={setSelectedImageModal}
+            onBlock={() => {
+              if (!currentUser) return
+              void hideUser('blocked', currentUser.id, selectedUser.id, selectedUser.full_name)
+              selectUserAndUrl(null)
+            }}
           />
         ) : (
           <div className="h-full flex flex-col justify-center px-10 bg-white dark:bg-black">

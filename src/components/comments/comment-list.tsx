@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { Copy, Edit2, Flag, Heart, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react"
+import { Copy, Edit2, Flag, Heart, MessageCircle, MoreHorizontal, Trash2, UserX } from "lucide-react"
 import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
@@ -11,7 +11,7 @@ import {
   deleteComment, loadMoreComments, loadThread, reportComment, setCommentLike, showReplies, toPlainText,
   useRichComments, useThread, watchThread, type ThreadComment,
 } from "@/lib/comments"
-import { hiddenUsers } from "@/lib/post-actions"
+import { hiddenUsers, hideUser, onHiddenUsers } from "@/lib/post-actions"
 import type { Post } from "@/lib/supabase/types"
 import { stillAvatar } from "@/lib/still-avatar"
 import { showToast } from "@/lib/toast"
@@ -63,8 +63,10 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
     if (!active) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- kept in this browser, read when the conversation opens
     setHidden(hiddenUsers(uid))
+    const stopHidden = onHiddenUsers(() => setHidden(hiddenUsers(uid)))
     void loadThread(post.id, uid)
-    return watchThread(post.id, uid)
+    const stopThread = watchThread(post.id, uid)
+    return () => { stopHidden(); stopThread() }
   }, [post.id, uid, active])
 
   // The next page loads before you reach the end
@@ -93,6 +95,10 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
     items.push({
       key: "copy", label: "Copy text", icon: <Copy className={icon} />,
       onSelect: pick(() => { navigator.clipboard.writeText(toPlainText(c.content)).then(() => showToast({ text: "Copied", over: true }), () => {}) }),
+    })
+    if (!own) items.push({
+      key: "block", label: `Block ${getUserHandle(c.profiles)}`, danger: true, icon: <UserX className={icon} />,
+      onSelect: pick(() => { void hideUser("blocked", uid, c.user_id, getUserHandle(c.profiles), true) }),
     })
     if (!own) items.push({ key: "report", label: "Report comment", danger: true, icon: <Flag className={icon} />, onSelect: pick(() => setReporting(c)) })
     if (own || (rich && post.user_id === uid)) items.push({ key: "delete", label: "Delete comment", danger: true, icon: <Trash2 className={icon} />, onSelect: pick(() => setDeleting(c)) })

@@ -3,9 +3,10 @@
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
-import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check } from "lucide-react"
+import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check, ShieldCheck, UserX } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
+import { openHiddenPeople } from "@/lib/post-actions"
 import { useRouter } from "next/navigation"
 import { LogoutModal } from "@/components/auth/logout-modal"
 import { SupportSheet } from "@/components/profile/support-sheet"
@@ -35,6 +36,13 @@ export function ProfileMenu() {
     return () => window.removeEventListener('keydown', onKey)
   }, [isSheetOpen])
   const supabase = createClient()
+
+  const [isReviewer, setIsReviewer] = useState(false)
+  useEffect(() => {
+    let live = true
+    createClient().rpc('is_moderator').then(({ data }) => { if (live) setIsReviewer(data === true) })
+    return () => { live = false }
+  }, [])
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
@@ -99,6 +107,16 @@ export function ProfileMenu() {
               <HelpCircle className={icon} strokeWidth={1.9} />
               <span className={label}>Help & support</span>
             </button>
+            <button onClick={() => { setIsSheetOpen(false); openHiddenPeople() }} className={row}>
+              <UserX className={icon} strokeWidth={1.9} />
+              <span className={label}>Muted and blocked</span>
+            </button>
+            {isReviewer && (
+              <button onClick={() => { setIsSheetOpen(false); router.push('/moderation') }} className={row}>
+                <ShieldCheck className={icon} strokeWidth={1.9} />
+                <span className={label}>Review reports</span>
+              </button>
+            )}
             <div className="my-1 mx-5 md:mx-4 border-t border-[#eff3f4] dark:border-[#2f3336]" />
             <button onClick={() => { setIsSheetOpen(false); setTimeout(() => setIsConfirmOpen(true), 180) }} className={row}>
               <LogOut className="w-5 h-5 text-[#f4212e]" strokeWidth={1.9} />
@@ -119,18 +137,10 @@ export function ProfileMenu() {
           ) : null
         }
 
-        // Phone: action sheet above the tab bar; GPU-smooth slide, swipe down or Cancel to close
+        // Phone: action sheet above the tab bar; GPU-smooth slide, swipe down or tap outside to close
         return (
           <BottomSheet open={isSheetOpen} onClose={() => setIsSheetOpen(false)} label="Profile options">
             {items}
-            <div className="px-4 pt-1 pb-3">
-              <button
-                onClick={() => setIsSheetOpen(false)}
-                className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
-              >
-                Cancel
-              </button>
-            </div>
           </BottomSheet>
         )
       })()}

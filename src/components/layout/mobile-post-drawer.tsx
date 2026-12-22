@@ -1,5 +1,7 @@
 'use client'
 
+import { moderationMessage } from "@/lib/moderation"
+import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { pageZoom, layoutWidth } from "@/lib/layout-width"
 import { stillAvatar } from "@/lib/still-avatar"
@@ -272,6 +274,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     if (file.size > 10 * 1024 * 1024) { setError("That image is over 10 MB. Pick a smaller one."); return }
     setError(null)
     setImageFile(file)
+    void startPhotoCheck(file)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -307,6 +310,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       : `pasted-${Date.now()}.${ext}`
     const namedFile = new File([file], fileName, { type: file.type })
     setImageFile(namedFile)
+    void startPhotoCheck(namedFile)
   }
 
   const handleGlobalPaste = (e: React.ClipboardEvent) => {
@@ -384,6 +388,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       if (imageFile) {
         // Phone photos are often 4-8 MB: shrink to 1600px WebP first, so posting is quick on
         // mobile data and the feed loads light images for everyone
+        await checkPhoto(imageFile)
         const upload = await shrinkImage(imageFile)
         const fileExt = upload.type === 'image/webp' ? 'webp' : imageFile.name.split('.').pop()
         const fileName = `${user.id}-${Date.now()}.${fileExt}`
@@ -459,7 +464,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       console.error("Error posting:", error)
       setError(navigator.onLine === false
         ? "You're offline. Your post is saved here; try again when you're connected."
-        : "Couldn't post that. Your text is saved; tap Post to try again.")
+        : moderationMessage(error) || "Couldn't post that. Your text is saved; tap Post to try again.")
     } finally {
       setIsSubmitting(false)
     }
