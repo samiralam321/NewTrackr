@@ -1,228 +1,190 @@
 'use client'
 
-import React, { useRef, useState, useEffect } from 'react'
-import { Repeat2, PenLine, Ban } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { BarChart2, PenLine, Repeat2 } from 'lucide-react'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
+import { BottomSheet } from '@/components/ui/smooth-sheet'
+import { layoutWidth, pageZoom, subscribeLayoutWidth } from '@/lib/layout-width'
+import { openQuote, openRepostActivity, setRepost } from '@/lib/reposts'
+import type { Post } from '@/lib/supabase/types'
 
-interface RepostButtonProps {
-  isReposted: boolean
-  repostsCount: number
-  isOwnPost: boolean
-  onRepost: () => void
-  onUndoRepost: () => void
-  onQuote: () => void
-  disabled?: boolean
-  className?: string
-}
+const compact = (n: number) => (n < 1000 ? String(n) : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n))
 
-export function RepostButton({
-  isReposted,
-  repostsCount,
-  isOwnPost,
-  onRepost,
-  onUndoRepost,
-  onQuote,
-  disabled = false,
-  className = ''
-}: RepostButtonProps) {
-  const prevCountRef = useRef(repostsCount)
-  const [direction, setDirection] = useState<number>(1)
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const isInitialRender = useRef(true)
-  const menuRef = useRef<HTMLDivElement>(null)
+/** Repost and Quote, as on X: one green button with a menu (a sheet on phones, a popover on desktop). */
+export function RepostButton({ post, currentUserId }: { post: Post; currentUserId: string | null }) {
+  const [open, setOpen] = useState(false)
+  const [pop, setPop] = useState(false)
+  const isPhone = useSyncExternalStore(subscribeLayoutWidth, () => layoutWidth() < 768, () => false)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  // Track increment vs decrement direction for vertical number roll
-  useEffect(() => {
-    if (isInitialRender.current) {
-      isInitialRender.current = false
-      prevCountRef.current = repostsCount
-      return
-    }
+  const reposted = !!post.user_has_reposted
+  const count = (post.reposts_count || 0) + (post.quotes_count || 0)
 
-    if (repostsCount !== prevCountRef.current) {
-      setDirection(repostsCount > prevCountRef.current ? 1 : -1)
-      prevCountRef.current = repostsCount
-    }
-  }, [repostsCount])
-
-  // Close menu on outside click
-  useEffect(() => {
-    if (!isMenuOpen) return
-
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        menuRef.current && 
-        !menuRef.current.contains(e.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(e.target as Node)
-      ) {
-        setIsMenuOpen(false)
-      }
-    }
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMenuOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isMenuOpen])
-
-  const handleButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation()
-    if (disabled) return
-    setIsMenuOpen(prev => !prev)
+  const run = (action: () => void) => {
+    setOpen(false)
+    if (!currentUserId) { window.location.href = '/auth'; return }
+    action()
   }
 
-  const handleRepostAction = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setIsMenuOpen(false)
-    if (isReposted) {
-      onUndoRepost()
-    } else {
-      if (isOwnPost) return
-      onRepost()
-    }
-  }
-
-  const handleQuoteAction = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setIsMenuOpen(false)
-    onQuote()
+  const items: MenuItem[] = [
+    {
+      key: 'repost',
+      label: reposted ? 'Undo repost' : 'Repost',
+      hint: reposted ? 'Remove it from your profile' : 'Share it with your followers',
+      icon: Repeat2,
+      tone: reposted ? 'danger' : 'repost',
+      onSelect: () => run(() => { setPop(!reposted); setRepost(post, currentUserId!, !reposted) }),
+    },
+    { key: 'quote', label: 'Quote', hint: 'Add your own thoughts on top', icon: PenLine, tone: 'quote', onSelect: () => run(() => openQuote(post)) },
+  ]
+  if (count > 0) {
+    items.push({ key: 'view', label: 'View reposts and quotes', hint: 'See who shared it', icon: BarChart2, tone: 'plain', onSelect: () => run(() => openRepostActivity(post.id, post.reposts_count ? 'reposts' : 'quotes')) })
   }
 
   return (
-    <div className="relative inline-block select-none">
+    <>
       <button
         ref={buttonRef}
         type="button"
-        onClick={handleButtonClick}
-        disabled={disabled}
+        onClick={e => { e.stopPropagation(); setOpen(v => !v) }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${reposted ? 'Reposted' : 'Repost or quote'}, ${count} ${count === 1 ? 'share' : 'shares'}`}
         className={`flex items-center gap-1.5 text-[14px] font-medium transition-colors cursor-pointer group/btn select-none ${
-          isReposted 
-            ? 'text-emerald-500 dark:text-emerald-400' 
-            : 'hover:text-emerald-500 dark:hover:text-emerald-400 text-[#536471] dark:text-[#71767b]'
-        } ${className}`}
-        aria-label={isReposted ? "Undo Repost" : "Repost"}
+          reposted ? 'text-[#00ba7c]' : 'text-[#536471] dark:text-[#71767b] hover:text-[#00ba7c] dark:hover:text-[#00ba7c]'
+        }`}
       >
-        {/* Repost Icon Wrapper with Pop Animation & Twitter/X Style Tooltip */}
-        <ActionTooltip 
-          label={isReposted ? 'Undo Repost' : 'Repost'} 
-          disabled={disabled || isMenuOpen}
-        >
-          <div className="p-2 rounded-full group-hover/btn:bg-emerald-50 dark:group-hover/btn:bg-emerald-950/40 transition-colors">
-            <motion.div
-              animate={isReposted ? {
-                scale: [1, 0.78, 1.28, 1],
-                rotate: [0, -18, 18, 0],
-                transition: { duration: 0.28, times: [0, 0.2, 0.65, 1], ease: [0.16, 1, 0.3, 1] }
-              } : {
-                scale: [1, 0.88, 1],
-                transition: { duration: 0.18, ease: "easeOut" }
-              }}
-              className="relative flex items-center justify-center shrink-0"
-            >
-              <Repeat2 
-                className={`w-[19px] h-[19px] stroke-[2.2] transition-colors duration-150 ${
-                  isReposted 
-                    ? 'text-emerald-500 dark:text-emerald-400' 
-                    : 'text-current'
-                }`} 
-              />
-            </motion.div>
-          </div>
+        <ActionTooltip label="Repost" disabled={open}>
+          <span className="p-2 rounded-full group-hover/btn:bg-[#00ba7c]/10 transition-colors block">
+            <Repeat2
+              className={`w-[19px] h-[19px] ${pop && reposted ? 'repost-pop' : ''}`}
+              strokeWidth={reposted ? 2.6 : 2.2}
+              onAnimationEnd={() => setPop(false)}
+            />
+          </span>
         </ActionTooltip>
-
-        {/* Vertical Rolling Counter */}
-        <div className="relative overflow-hidden h-[18px] min-w-[12px] inline-flex items-center justify-center leading-none">
-          <AnimatePresence mode="popLayout" custom={direction} initial={false}>
-            <motion.span
-              key={repostsCount}
-              custom={direction}
-              variants={{
-                initial: (dir: number) => ({
-                  y: dir > 0 ? 12 : -12,
-                  opacity: 0,
-                }),
-                animate: {
-                  y: 0,
-                  opacity: 1,
-                },
-                exit: (dir: number) => ({
-                  y: dir > 0 ? -12 : 12,
-                  opacity: 0,
-                }),
-              }}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{
-                y: { type: "spring", stiffness: 450, damping: 28 },
-                opacity: { duration: 0.15 },
-              }}
-              className="font-medium text-[14px] leading-none text-current"
-            >
-              {repostsCount}
-            </motion.span>
-          </AnimatePresence>
-        </div>
+        <span className="relative overflow-hidden h-[18px] min-w-[12px] leading-[18px] tabular-nums text-left">
+          <span key={count} className={pop ? 'repost-count block' : 'block'}>{compact(count)}</span>
+        </span>
       </button>
 
-      {/* Twitter/X Style Repost / Quote Dropdown Popover */}
-      {isMenuOpen && (
-        <div
-          ref={menuRef}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute left-0 bottom-full mb-1.5 sm:bottom-auto sm:top-full sm:mt-1 w-48 bg-white dark:bg-[#12101A] border border-gray-100 dark:border-[#2D2B3B] rounded-2xl shadow-2xl py-1.5 z-[100] animate-in fade-in zoom-in-95 duration-150 origin-top-left"
-        >
-          {/* Repost / Undo Repost option */}
-          <button
-            type="button"
-            onClick={handleRepostAction}
-            disabled={isOwnPost && !isReposted}
-            className={`w-full px-3.5 py-2.5 text-left text-xs sm:text-[13px] font-bold flex items-center gap-2.5 transition-colors cursor-pointer group ${
-              isReposted
-                ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                : isOwnPost
-                  ? 'opacity-50 cursor-not-allowed text-gray-400'
-                  : 'text-gray-800 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-emerald-600 dark:hover:text-emerald-400'
-            }`}
-          >
-            {isOwnPost && !isReposted ? (
-              <>
-                <Ban className="w-4 h-4 text-gray-400 shrink-0" />
-                <div className="flex flex-col min-w-0">
-                  <span className="truncate">Repost</span>
-                  <span className="text-[10px] font-normal text-gray-400">Can't repost own post</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <Repeat2 className="w-4 h-4 stroke-[2.3] shrink-0" />
-                <span>{isReposted ? 'Undo Repost' : 'Repost'}</span>
-              </>
-            )}
-          </button>
+      {isPhone ? (
+        <BottomSheet open={open} onClose={() => setOpen(false)} label="Repost or quote">
+          <div className="px-2 pt-1 pb-2" role="menu" onClick={e => e.stopPropagation()}>
+            {items.map(item => <SheetRow key={item.key} item={item} />)}
+          </div>
+          <div className="px-4 pb-3">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="w-full h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+            >
+              Cancel
+            </button>
+          </div>
+        </BottomSheet>
+      ) : open && <Popover items={items} anchor={buttonRef} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
 
-          {/* Quote Post option */}
-          <button
-            type="button"
-            onClick={handleQuoteAction}
-            className="w-full px-3.5 py-2.5 text-left text-xs sm:text-[13px] font-bold text-gray-800 dark:text-gray-200 hover:bg-violet-50 dark:hover:bg-violet-950/30 hover:text-violet-600 dark:hover:text-violet-400 flex items-center gap-2.5 transition-colors cursor-pointer"
-          >
-            <PenLine className="w-4 h-4 stroke-[2.2] shrink-0 text-violet-500" />
-            <span>Quote</span>
-          </button>
-        </div>
-      )}
-    </div>
+type MenuItem = {
+  key: string
+  label: string
+  hint: string
+  icon: typeof Repeat2
+  tone: 'repost' | 'quote' | 'danger' | 'plain'
+  onSelect: () => void
+}
+
+const TONES = {
+  repost: 'bg-[#00ba7c]/10 text-[#00a36c] dark:text-[#00ba7c]',
+  quote: 'bg-violet-600/10 text-violet-600 dark:text-violet-400',
+  danger: 'bg-[#f4212e]/10 text-[#f4212e]',
+  plain: 'bg-[#536471]/10 text-[#536471] dark:text-[#8b98a5]',
+}
+
+function SheetRow({ item }: { item: MenuItem }) {
+  const Icon = item.icon
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={item.onSelect}
+      className="w-full flex items-center gap-3.5 px-3 h-[62px] rounded-2xl text-left active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+    >
+      <span className={`w-10 h-10 rounded-full grid place-items-center shrink-0 ${TONES[item.tone]}`}><Icon className="w-5 h-5" strokeWidth={2.2} /></span>
+      <span className="min-w-0">
+        <span className={`block text-[16px] leading-5 font-bold ${item.tone === 'danger' ? 'text-[#f4212e]' : 'text-[#0f1419] dark:text-[#e7e9ea]'}`}>{item.label}</span>
+        <span className="block text-[13px] leading-[18px] text-[#536471] dark:text-[#71767b] truncate">{item.hint}</span>
+      </span>
+    </button>
+  )
+}
+
+/** Drawn on top of the page, so a list's edge can never cut it off. Opens upwards when there is no room below. */
+function Popover({ items, anchor, onClose }: { items: MenuItem[]; anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current, a = anchor.current?.getBoundingClientRect()
+    if (!el || !a) return
+    const z = pageZoom(), h = el.offsetHeight * z, w = el.offsetWidth * z
+    const below = a.bottom + h + 12 < window.innerHeight
+    el.style.top = `${(below ? a.bottom + 2 : a.top - h - 2) / z}px`
+    el.style.left = `${Math.max(8, Math.min(a.left - 4, window.innerWidth - w - 8)) / z}px`
+    el.style.transformOrigin = below ? 'top left' : 'bottom left'
+    el.querySelector('button')?.focus({ preventScroll: true })
+  }, [anchor])
+
+  useEffect(() => {
+    const button = anchor.current
+    const outside = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node) && !button?.contains(e.target as Node)) onClose()
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { onClose(); button?.focus() }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      e.preventDefault()
+      const all = [...(ref.current?.querySelectorAll('button') ?? [])]
+      const i = all.indexOf(document.activeElement as HTMLButtonElement)
+      all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', key)
+    window.addEventListener('scroll', onClose, true)
+    window.addEventListener('resize', onClose)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', onClose, true)
+      window.removeEventListener('resize', onClose)
+    }
+  }, [anchor, onClose])
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      onClick={e => e.stopPropagation()}
+      className="fixed z-[300] min-w-[210px] py-1.5 rounded-2xl overflow-hidden bg-white dark:bg-black shadow-[0_0_15px_rgba(101,119,134,0.2),0_0_3px_1px_rgba(101,119,134,0.15)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12),0_0_3px_1px_rgba(255,255,255,0.08)] animate-in fade-in zoom-in-95 duration-100"
+    >
+      {items.map(({ key, label, icon: Icon, tone, onSelect }) => (
+        <button
+          key={key}
+          type="button"
+          role="menuitem"
+          onClick={onSelect}
+          className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-[15px] font-bold whitespace-nowrap cursor-pointer outline-none hover:bg-[#f7f9f9] dark:hover:bg-[#16181c] focus-visible:bg-[#f7f9f9] dark:focus-visible:bg-[#16181c] ${
+            tone === 'danger' ? 'text-[#f4212e]' : 'text-[#0f1419] dark:text-[#e7e9ea]'
+          }`}
+        >
+          <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2.2} />
+          {label}
+        </button>
+      ))}
+    </div>,
+    document.body
   )
 }

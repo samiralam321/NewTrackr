@@ -2,6 +2,9 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { AppShellEffects } from "@/components/layout/app-shell-effects"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobilePostDrawer } from "@/components/layout/mobile-post-drawer"
+import { QuoteScreen } from "@/components/dashboard/quote-screen"
+import { RepostActivity } from "@/components/dashboard/repost-activity"
+import { AppToast } from "@/components/ui/app-toast"
 import { PostModal } from "@/components/dashboard/post-modal"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { PresenceProvider } from "@/components/providers/presence-provider"
@@ -42,6 +45,9 @@ export default async function AppLayout({
         <MobileBottomNav profile={profile} />
         <MobilePostDrawer profile={profile} />
         <PostModal user={user} profile={profile} />
+        <QuoteScreen profile={profile} />
+        <RepostActivity />
+        <AppToast />
         <CongratulationsModal />
         <KeyboardShortcuts />
         <Suspense fallback={null}><AppShellEffects /></Suspense>

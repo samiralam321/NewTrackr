@@ -22,7 +22,7 @@ import { LikeButton } from "@/components/ui/like-button"
 import { RepostButton } from "@/components/ui/repost-button"
 import { ActionTooltip } from "@/components/ui/action-tooltip"
 import { EmbeddedQuoteCard } from "@/components/dashboard/embedded-quote-card"
-import { QuoteModal } from "@/components/dashboard/quote-modal"
+import { announceRepostChange, applyRepostChange, fetchRepostInfo, mergeReposts, onRepostChange, quoteIdOf, repostIdOf, repostLine } from "@/lib/reposts"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
 
 export function Feed({ 
@@ -65,15 +65,6 @@ export function Feed({
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(currentUserProfileProp || null)
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({})
   useEffect(() => { expandedCommentsRef.current = expandedComments }, [expandedComments])
-  const [repostedPosts, setRepostedPosts] = useState<Record<string, boolean>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
-    } catch {
-      return {}
-    }
-  })
-  const [quoteTargetPost, setQuoteTargetPost] = useState<Post | null>(null)
-  const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false)
   const [commentTexts, setCommentTexts] = useState<Record<string, string>>({})
   const [postComments, setPostComments] = useState<Record<string, Comment[]>>({})
   const [isLoadingComments, setIsLoadingComments] = useState<Record<string, boolean>>({})
@@ -213,27 +204,18 @@ export function Feed({
           fetchComments(payload.postId)
         }
       })
-      .on('broadcast', { event: 'repost_toggled' }, ({ payload }) => {
-        if (!payload) return
-        const currentUid = currentUserId || currentUserIdProp
-        if (payload.userId && payload.userId === currentUid) return
-        setPosts(prev => prev.map(p => {
-          if (p.id === payload.postId) {
-            const count = (p as any).reposts_count || 0
-            return {
-              ...p,
-              reposts_count: Math.max(0, count + (payload.action === 'repost' ? 1 : -1))
-            }
-          }
-          return p
-        }))
-      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
         const me = currentUserIdProp || currentUserId
         const row = (payload.new || {}) as any
         const old = (payload.old || {}) as any
         if (payload.eventType === 'INSERT') {
           if (!row.id || row.user_id === me) return // own posts arrive via 'post-created'
+          // Someone reposted or quoted a post on this screen: its number moves right away
+          const sharedId = repostIdOf(row) || quoteIdOf(row)
+          if (sharedId) {
+            const field = repostIdOf(row) ? 'reposts_count' : 'quotes_count'
+            setPosts(prev => prev.map(p => p.id === sharedId ? { ...p, [field]: (p[field] || 0) + 1 } : p))
+          }
           if (userIdFilter && row.user_id !== userIdFilter) return
           if (savedOnlyFilter || likedByFilter || commentedByFilter) return
           setNewPostsCount(n => n + 1)
@@ -274,165 +256,14 @@ export function Feed({
     }
   }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
 
-  const handleOpenQuote = (post: Post) => {
-    setQuoteTargetPost(post)
-    setIsQuoteModalOpen(true)
-  }
-
-  const handleRepost = async (target: Post | string) => {
-    const uid = currentUserId || currentUserIdProp
-    if (!uid) {
-      window.location.href = '/auth'
-      return
-    }
-
-    const postId = typeof target === 'string' ? target : target.id
-    const post = typeof target === 'string' ? posts.find(p => p.id === target) : target
-
-    if (post && post.user_id === uid) {
-      return
-    }
-
-    const isCurrentlyReposted = !!repostedPosts[postId]
-    if (isCurrentlyReposted) {
-      handleUndoRepost(target)
-      return
-    }
-
-    // 1. Instant optimistic UI toggle
-    setRepostedPosts(prev => {
-      const next = { ...prev, [postId]: true }
-      try {
-        localStorage.setItem('trackr_user_reposts', JSON.stringify(next))
-      } catch (e) {}
-      return next
-    })
-
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        const count = (p as any).reposts_count || 0
-        return {
-          ...p,
-          user_has_reposted: true,
-          reposts_count: count + 1
-        }
-      }
-      return p
-    }))
-
-    // 2. Broadcast repost to other viewers in real time
-    try {
-      liveChannelRef.current?.send({
-        type: 'broadcast',
-        event: 'repost_toggled',
-        payload: { postId, userId: uid, action: 'repost' }
-      })
-    } catch (e) {}
-
-    // 3. Persist relational repost in Supabase
-    try {
-      // A) Try inserting into relational reposts table
-      await supabase.from('reposts').insert({
-        post_id: postId,
-        user_id: uid
-      })
-
-      // B) Insert timeline repost reference in posts table (without duplicating content!)
-      const repostPayload: any = {
-        user_id: uid,
-        content: '',
-        tags: [`repost:${postId}`],
-        type: 'Repost',
-        repost_of_id: postId
-      }
-
-      const { error: repostErr } = await supabase
-        .from('posts')
-        .insert(repostPayload)
-
-      if (repostErr) {
-        // Fallback if repost_of_id or type column doesn't exist yet
-        delete repostPayload.repost_of_id
-        delete repostPayload.type
-        await supabase.from('posts').insert(repostPayload)
-      }
-
-      // C) Send notification to original post author if not own post
-      if (post && post.user_id !== uid) {
-        try {
-          await supabase.from('notifications').insert({
-            user_id: post.user_id,
-            actor_id: uid,
-            type: 'repost',
-            post_id: postId,
-            is_read: false
-          })
-        } catch (notifErr) {
-          try {
-            await supabase.from('notifications').insert({
-              user_id: post.user_id,
-              actor_id: uid,
-              type: 'mention',
-              post_id: postId,
-              is_read: false
-            })
-          } catch (e) {}
-        }
-      }
-    } catch (err) {
-      console.warn('Could not insert repost:', err)
-    }
-  }
-
-  const handleUndoRepost = async (target: Post | string) => {
-    const uid = currentUserId || currentUserIdProp
-    if (!uid) return
-
-    const postId = typeof target === 'string' ? target : target.id
-
-    // 1. Instant optimistic UI toggle
-    setRepostedPosts(prev => {
-      const next = { ...prev }
-      delete next[postId]
-      try {
-        localStorage.setItem('trackr_user_reposts', JSON.stringify(next))
-      } catch (e) {}
-      return next
-    })
-
-    setPosts(prev => {
-      // Remove any pure repost timeline item by current user for this post
-      const filtered = prev.filter(p => !(p.is_repost && p.reposted_by?.id === uid && p.id === postId))
-      return filtered.map(p => {
-        if (p.id === postId) {
-          const count = (p as any).reposts_count || 0
-          return {
-            ...p,
-            user_has_reposted: false,
-            reposts_count: Math.max(0, count - 1)
-          }
-        }
-        return p
-      })
-    })
-
-    // 2. Broadcast unrepost to other viewers in real time
-    try {
-      liveChannelRef.current?.send({
-        type: 'broadcast',
-        event: 'repost_toggled',
-        payload: { postId, userId: uid, action: 'unrepost' }
-      })
-    } catch (e) {}
-
-    // 3. Delete from Supabase
-    try {
-      await supabase.from('reposts').delete().eq('post_id', postId).eq('user_id', uid)
-      await supabase.from('posts').delete().eq('user_id', uid).contains('tags', [`repost:${postId}`])
-    } catch (err) {
-      console.warn("Could not undo repost in database:", err)
-    }
-  }
+  // Reposts and quotes made anywhere in the app (this list, the post page, the quote screen)
+  useEffect(() => onRepostChange(ch => {
+    setPosts(prev => prev
+      .map(p => applyRepostChange(p, ch))
+      // On your own profile an undone repost leaves the list; elsewhere the post stays put while you read
+      .filter(p => !(ch.reposted === false && userIdFilter === ch.uid && p.id === ch.postId && p.user_id !== ch.uid)))
+    if (ch.reposted && userIdFilter === ch.uid) setTimeout(() => fetchPostsRef.current(false), 1200)
+  }), [userIdFilter])
 
   const fetchPosts = async (showLoading = true) => {
     // Offline: keep showing the saved copy, it refreshes when the connection comes back
@@ -568,26 +399,21 @@ export function Feed({
     // Collect any missing referenced IDs (for quotes or pure reposts)
     const missingIds = new Set<string>()
     data.forEach((p: any) => {
-      const quoteTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('quote:'))
-      const quotedId = p.quoted_post_id || (quoteTag ? quoteTag.split('quote:')[1] : null)
+      const quotedId = quoteIdOf(p)
       if (quotedId && !rawPostMap.has(quotedId)) {
         missingIds.add(quotedId)
       }
 
-      const repostTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('repost:'))
-      const repostId = p.repost_of_id || (repostTag ? repostTag.split('repost:')[1] : null)
+      const repostId = repostIdOf(p)
       if (repostId && !rawPostMap.has(repostId)) {
         missingIds.add(repostId)
       }
     })
 
-    // Quoted/reposted originals and repost counts are independent: fetch them together.
-    // Repost rows are limited to the posts on screen instead of the whole table.
-    const repostCountsMap: Record<string, number> = {}
-    const userRepostsSet = new Set<string>()
+    // Quoted/reposted originals and the repost numbers are independent: fetch them together
     const onScreenIds = [...data.map((p: any) => p.id), ...Array.from(missingIds)]
 
-    const [missingResult, repostsResult] = await Promise.all([
+    const [missingResult, repostInfo] = await Promise.all([
       missingIds.size > 0
         ? supabase
             .from('posts')
@@ -601,58 +427,26 @@ export function Feed({
             .in('id', Array.from(missingIds))
             .then((r: any) => r, () => ({ data: null }))
         : Promise.resolve({ data: null }),
-      onScreenIds.length > 0
-        ? supabase.from('reposts').select('post_id, user_id').in('post_id', onScreenIds).then((r: any) => r, () => ({ data: null }))
-        : Promise.resolve({ data: null }),
+      fetchRepostInfo(supabase, onScreenIds, currentUid),
     ])
 
     if (missingResult?.data) {
       missingResult.data.forEach((mp: any) => rawPostMap.set(mp.id, mp))
     }
-    if (repostsResult?.data) {
-      repostsResult.data.forEach((r: any) => {
-        repostCountsMap[r.post_id] = (repostCountsMap[r.post_id] || 0) + 1
-        if (r.user_id === currentUid) {
-          userRepostsSet.add(r.post_id)
-        }
-      })
+    const shares = (id: string) => {
+      const i = repostInfo.get(id)
+      return { reposts_count: i?.reposts || 0, quotes_count: i?.quotes || 0, user_has_reposted: !!i?.mine }
     }
-
-    data.forEach((p: any) => {
-      const repostTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('repost:'))
-      const repostId = p.repost_of_id || (repostTag ? repostTag.split('repost:')[1] : null)
-      if (repostId) {
-        repostCountsMap[repostId] = (repostCountsMap[repostId] || 0) + 1
-        if (p.user_id === currentUid) {
-          userRepostsSet.add(repostId)
-        }
-      }
-    })
-
-    try {
-      const localReposts = JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
-      Object.keys(localReposts).forEach(pid => {
-        if (localReposts[pid]) {
-          userRepostsSet.add(pid)
-        }
-      })
-    } catch (e) {}
-
-    const mergedRepostsObj: Record<string, boolean> = {}
-    userRepostsSet.forEach(id => {
-      mergedRepostsObj[id] = true
-    })
-    setRepostedPosts(mergedRepostsObj)
-    try {
-      localStorage.setItem('trackr_user_reposts', JSON.stringify(mergedRepostsObj))
-    } catch (e) {}
+    const quoted = (p: any) => {
+      const id = quoteIdOf(p)
+      return { quoted_post_id: id, quoted_post: id ? rawPostMap.get(id) || null : null }
+    }
 
     const activePinnedId = localStorage.getItem(`pinned_post_${userIdFilter || currentUid}`)
     let formattedPosts: Post[] = []
 
     for (const p of data) {
-      const repostTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('repost:'))
-      const repostId = p.repost_of_id || (repostTag ? repostTag.split('repost:')[1] : null)
+      const repostId = repostIdOf(p)
 
       // If pure repost timeline entry:
       if (repostId) {
@@ -669,30 +463,24 @@ export function Feed({
             likes_count: (original.likes || []).length,
             comments_count: (original.comments || []).length,
             bookmarks_count: (original.bookmarks || []).length,
-            reposts_count: repostCountsMap[original.id] || 0,
-            user_has_reposted: userRepostsSet.has(original.id)
+            ...quoted(original),
+            ...shares(original.id)
           })
         }
         continue
       }
 
-      // Normal post or Quote post:
-      const quoteTag = p.tags?.find((t: string) => typeof t === 'string' && t.startsWith('quote:'))
-      const quotedId = p.quoted_post_id || (quoteTag ? quoteTag.split('quote:')[1] : null)
-      const quotedPost = quotedId ? (rawPostMap.get(quotedId) || null) : null
-
+      // Normal post or quote:
       formattedPosts.push({
         ...p,
         feed_item_id: p.id,
-        quoted_post_id: quotedId,
-        quoted_post: quotedPost,
+        ...quoted(p),
         user_has_liked: (p.likes || []).some((l: any) => l.user_id === currentUid),
         user_has_bookmarked: (p.bookmarks || []).some((b: any) => b.user_id === currentUid),
         likes_count: (p.likes || []).length,
         comments_count: (p.comments || []).length,
         bookmarks_count: (p.bookmarks || []).length,
-        reposts_count: repostCountsMap[p.id] || 0,
-        user_has_reposted: userRepostsSet.has(p.id),
+        ...shares(p.id),
         is_pinned: p.id === activePinnedId
       })
     }
@@ -766,7 +554,8 @@ export function Feed({
       formattedPosts.sort((a, b) => {
         if (a.id === activePinnedId) return -1
         if (b.id === activePinnedId) return 1
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        // A repost takes the place of the moment it was reposted, not of the original post
+        return new Date(b.reposted_at || b.created_at).getTime() - new Date(a.reposted_at || a.created_at).getTime()
       })
     } else if (sortBy === 'relevant') {
       formattedPosts.sort((a, b) => {
@@ -778,11 +567,15 @@ export function Feed({
       })
     }
 
+    formattedPosts = mergeReposts(formattedPosts)
     setPosts(formattedPosts)
     // Save to client cache with current user isolation
     setCacheEntry(currentFeedKey, formattedPosts, currentUid)
     if (showLoading) setIsLoading(false)
   }
+
+  const fetchPostsRef = useRef(fetchPosts)
+  useEffect(() => { fetchPostsRef.current = fetchPosts })
 
   const fetchComments = async (postId: string) => {
     const { data, error } = await supabase
@@ -1003,6 +796,8 @@ export function Feed({
   const deletePost = async (postId: string) => {
     const { error } = await supabase.from('posts').delete().eq('id', postId).eq('user_id', currentUserId!)
     if (!error) {
+      const quotedId = posts.find(p => p.id === postId)?.quoted_post_id
+      if (quotedId) announceRepostChange({ postId: quotedId, uid: currentUserId!, quotes: -1 })
       setPosts(prev => prev.filter(p => p.id !== postId))
       setPostToDelete(null)
     } else {
@@ -1233,7 +1028,7 @@ export function Feed({
           }
         />
       ) : posts
-          .filter(p => !hiddenUserIds.includes(p.user_id))
+          .filter(p => !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
           .filter((post, idx, arr) => {
             const key = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || ''}` : post.id)
             return arr.findIndex(p => (p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)) === key) === idx
@@ -1265,15 +1060,15 @@ export function Feed({
                   className={`px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
-              {post.is_repost && (
-                <div className="flex items-center gap-2 text-xs font-bold text-[#536471] dark:text-[#71767b] mb-1.5 ml-9 sm:ml-11">
-                  <Repeat2 className="w-4 h-4 stroke-[2.3] text-emerald-500 shrink-0" />
+              {post.is_repost && !!post.reposters?.length && (
+                <div className="flex items-center gap-2 text-[13px] font-bold text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6">
+                  <Repeat2 className="w-4 h-4 stroke-[2.4] shrink-0" />
                   <Link 
-                    href={`/profile/${post.reposted_by?.id || ''}`}
+                    href={`/profile/${post.reposters[0].id}`}
                     onClick={(e) => e.stopPropagation()}
                     className="hover:underline hover:text-gray-900 dark:hover:text-white transition-colors truncate"
                   >
-                    {post.reposted_by?.id === currentUserId ? 'You' : (post.reposted_by?.full_name || 'Someone')} reposted
+                    {repostLine(post.reposters.filter(r => !hiddenUserIds.includes(r.id)), currentUserId)}
                   </Link>
                 </div>
               )}
@@ -1450,7 +1245,8 @@ export function Feed({
                   <EmbeddedQuoteCard 
                     quotedPost={post.quoted_post} 
                     quotedPostId={post.quoted_post_id} 
-                    onImageClick={setPreviewImageUrl} 
+                    onImageClick={setPreviewImageUrl}
+                    hidden={!!post.quoted_post && hiddenUserIds.includes(post.quoted_post.user_id)}
                   />
                 )}
                   
@@ -1471,19 +1267,7 @@ export function Feed({
                   </button>
 
                   {/* Twitter/X Style Repost & Quote Button */}
-                  <RepostButton
-                    isReposted={Boolean(repostedPosts[post.id] || post.user_has_reposted)}
-                    repostsCount={Math.max(
-                      0,
-                      (post.reposts_count || 0) + 
-                      (repostedPosts[post.id] && !post.user_has_reposted ? 1 : 0) - 
-                      (!repostedPosts[post.id] && post.user_has_reposted ? 1 : 0)
-                    )}
-                    isOwnPost={post.user_id === currentUserId}
-                    onRepost={() => handleRepost(post)}
-                    onUndoRepost={() => handleUndoRepost(post)}
-                    onQuote={() => handleOpenQuote(post)}
-                  />
+                  <RepostButton post={post} currentUserId={currentUserId} />
 
                   {/* Like */}
                   <LikeButton
@@ -1693,28 +1477,6 @@ export function Feed({
         imageUrl={previewImageUrl}
         isOpen={!!previewImageUrl}
         onClose={() => setPreviewImageUrl(null)}
-      />
-
-      {/* Quote Composer Modal */}
-      <QuoteModal
-        open={isQuoteModalOpen}
-        onOpenChange={setIsQuoteModalOpen}
-        targetPost={quoteTargetPost}
-        user={{ id: currentUserId }}
-        profile={currentUserProfile || currentUserProfileProp || { id: currentUserId, full_name: 'You' }}
-        onSuccess={() => {
-          if (quoteTargetPost) {
-            setPosts(prev => prev.map(p => {
-              if (p.id === quoteTargetPost.id) {
-                return {
-                  ...p,
-                  reposts_count: ((p as any).reposts_count || 0) + 1
-                }
-              }
-              return p
-            }))
-          }
-        }}
       />
 
       {/* Floating Copied Toast Notification */}

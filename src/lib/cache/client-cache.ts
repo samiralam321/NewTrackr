@@ -153,6 +153,13 @@ export function mutateAllFeedCaches(mutator: (posts: any[]) => any[]): void {
   schedulePersist()
 }
 
+/** Keeps the saved copy (so it still shows at once) but marks it old, so it is loaded again when next used. */
+export function expireCache(prefix: string): void {
+  for (const [key, record] of memoryStore.entries()) {
+    if (key.startsWith(prefix)) memoryStore.set(key, { ...record, timestamp: 0 })
+  }
+}
+
 /**
  * Request deduplicator: ensures concurrent identical network requests
  * reuse the single in-flight Promise instead of dispatching duplicate calls.

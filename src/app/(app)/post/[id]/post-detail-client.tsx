@@ -1,7 +1,7 @@
 'use client'
 
 import { StreakBadge } from "@/components/ui/streak-flame"
-import React, { useState, useRef } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { Post, Comment } from '@/lib/supabase/types'
 import { ArrowLeft, MessageCircle, Bookmark, Share2, Send, Loader2, Pin } from 'lucide-react'
 import Link from 'next/link'
@@ -16,7 +16,7 @@ import { LikeButton } from '@/components/ui/like-button'
 import { RepostButton } from '@/components/ui/repost-button'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
-import { QuoteModal } from '@/components/dashboard/quote-modal'
+import { applyRepostChange, onRepostChange, openRepostActivity } from '@/lib/reposts'
 import { ImagePreviewModal } from '@/components/ui/image-preview-modal'
 import { createClient } from '@/lib/supabase/client'
 
@@ -36,22 +36,12 @@ export function PostDetailClient({
   const [isLiked, setIsLiked] = useState<boolean>(Boolean(initialPost.user_has_liked))
   const [likesCount, setLikesCount] = useState<number>((initialPost as any).likes_count || 0)
   
-  // Repost state from localStorage + post
-  const [isReposted, setIsReposted] = useState<boolean>(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
-      return Boolean(stored[initialPost.id])
-    } catch {
-      return false
-    }
-  })
-  const [repostsCount, setRepostsCount] = useState<number>((initialPost as any).reposts_count || 0)
+  useEffect(() => onRepostChange(ch => setPost(p => applyRepostChange(p, ch))), [])
 
   const [isBookmarked, setIsBookmarked] = useState<boolean>(Boolean(initialPost.user_has_bookmarked))
   const [comments, setComments] = useState<Comment[]>((initialPost as any).comments || [])
   const [newComment, setNewComment] = useState("")
   const [isSubmittingComment, setIsSubmittingComment] = useState(false)
-  const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false)
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
 
   const previewImageUrlRef = useRef<string | null>(null)
@@ -111,66 +101,6 @@ export function PostDetailClient({
       setLikesCount(prev => Math.max(0, prev + (nextLiked ? -1 : 1)))
     } finally {
       isLikingInFlightRef.current = false
-    }
-  }
-
-  // Repost toggle
-  const handleRepost = async () => {
-    if (post.user_id === currentUserId) return
-
-    setIsReposted(true)
-    setRepostsCount(prev => prev + 1)
-    try {
-      const stored = JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
-      stored[post.id] = true
-      localStorage.setItem('trackr_user_reposts', JSON.stringify(stored))
-    } catch (e) {}
-
-    try {
-      await supabase.from('reposts').insert({ post_id: post.id, user_id: currentUserId })
-      const repostPayload: any = {
-        user_id: currentUserId,
-        content: '',
-        tags: [`repost:${post.id}`],
-        type: 'Repost',
-        repost_of_id: post.id
-      }
-      const { error: repErr } = await supabase.from('posts').insert(repostPayload)
-      if (repErr) {
-        delete repostPayload.repost_of_id
-        delete repostPayload.type
-        await supabase.from('posts').insert(repostPayload)
-      }
-      if (post.user_id !== currentUserId) {
-        try {
-          await supabase.from('notifications').insert({
-            user_id: post.user_id,
-            actor_id: currentUserId,
-            type: 'mention',
-            post_id: post.id,
-            is_read: false
-          })
-        } catch (e) {}
-      }
-    } catch (err) {
-      console.warn("Error inserting repost:", err)
-    }
-  }
-
-  const handleUndoRepost = async () => {
-    setIsReposted(false)
-    setRepostsCount(prev => Math.max(0, prev - 1))
-    try {
-      const stored = JSON.parse(localStorage.getItem('trackr_user_reposts') || '{}')
-      delete stored[post.id]
-      localStorage.setItem('trackr_user_reposts', JSON.stringify(stored))
-    } catch (e) {}
-
-    try {
-      await supabase.from('reposts').delete().eq('post_id', post.id).eq('user_id', currentUserId)
-      await supabase.from('posts').delete().eq('user_id', currentUserId).contains('tags', [`repost:${post.id}`])
-    } catch (err) {
-      console.warn("Error undoing repost:", err)
     }
   }
 
@@ -308,6 +238,15 @@ export function PostDetailClient({
           <span>{formatFullDateTime(post.created_at)}</span>
         </div>
 
+        {/* Reposts and quotes open their lists, like X */}
+        {(!!post.reposts_count || !!post.quotes_count || likesCount > 0) && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 pb-3 pt-1 border-b border-[#eff3f4] dark:border-[#2f3336] text-[15px] text-[#536471] dark:text-[#71767b]">
+            {!!post.reposts_count && <button type="button" onClick={() => openRepostActivity(post.id, 'reposts')} className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea]">{post.reposts_count}</b> {post.reposts_count === 1 ? 'Repost' : 'Reposts'}</button>}
+            {!!post.quotes_count && <button type="button" onClick={() => openRepostActivity(post.id, 'quotes')} className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea]">{post.quotes_count}</b> {post.quotes_count === 1 ? 'Quote' : 'Quotes'}</button>}
+            {likesCount > 0 && <span><b className="text-[#0f1419] dark:text-[#e7e9ea]">{likesCount}</b> {likesCount === 1 ? 'Like' : 'Likes'}</span>}
+          </div>
+        )}
+
         {/* Action Bar */}
         <div className="flex items-center justify-around py-1 text-[#536471] dark:text-[#71767b] border-b border-[#eff3f4] dark:border-[#2f3336]">
           <ActionTooltip label="Reply">
@@ -321,14 +260,7 @@ export function PostDetailClient({
             </button>
           </ActionTooltip>
 
-          <RepostButton
-            isReposted={isReposted}
-            repostsCount={repostsCount}
-            isOwnPost={post.user_id === currentUserId}
-            onRepost={handleRepost}
-            onUndoRepost={handleUndoRepost}
-            onQuote={() => setIsQuoteModalOpen(true)}
-          />
+          <RepostButton post={post} currentUserId={currentUserId} />
 
           <LikeButton
             isLiked={isLiked}
@@ -429,17 +361,6 @@ export function PostDetailClient({
         />
       )}
 
-      {/* Quote Composer Modal */}
-      <QuoteModal
-        open={isQuoteModalOpen}
-        onOpenChange={setIsQuoteModalOpen}
-        targetPost={post}
-        user={{ id: currentUserId }}
-        profile={currentUserProfile}
-        onSuccess={() => {
-          setRepostsCount(prev => prev + 1)
-        }}
-      />
     </>
   )
 }

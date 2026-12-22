@@ -497,6 +497,21 @@ body {
   .composer-sending { animation-duration: 3s; }
 }
 
+/* The quote screen (quote-screen.tsx) slides up on phones like the post screen; on desktop it is a dialog */
+@media (min-width: 768px) {
+  .quote-screen { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(0.97); transition: opacity 0.14s linear, transform 0.14s ease-in, visibility 0s linear 0.14s; }
+  .quote-screen[data-state="open"] { opacity: 1; transform: translate3d(-50%, 0, 0); transition: opacity 0.14s linear, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+}
+.repost-pop { animation: repost-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes repost-pop {
+  0% { transform: scale(0.7) rotate(-60deg); }
+  55% { transform: scale(1.28) rotate(190deg); }
+  100% { transform: scale(1) rotate(180deg); }
+}
+.repost-count { animation: repost-count 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes repost-count { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@media (prefers-reduced-motion: reduce) { .repost-pop, .repost-count { animation: none; } }
+
 /* Smooth sheets and drawers (components/ui/smooth-sheet.tsx): GPU-only transitions */
 .smooth-layer { visibility: visible; }
 .smooth-layer[data-state="closed"] {

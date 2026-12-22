@@ -30,6 +30,9 @@ export type Post = {
   // Repost & Quote fields
   user_has_reposted?: boolean
   reposts_count?: number
+  quotes_count?: number
+  /** Everyone whose repost brought this post into the list */
+  reposters?: Profile[]
   repost_of_id?: string | null
   quoted_post_id?: string | null
   quoted_post?: Post | null

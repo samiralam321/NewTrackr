@@ -163,13 +163,14 @@ export function Sidebar({ profile }: { profile?: any }) {
       
       const { data: posts } = await supabase
         .from('posts')
-        .select('created_at')
+        .select('created_at, tags')
         .eq('user_id', profileState.id)
         .gte('created_at', startOfWeek.toISOString())
       
       const newActiveDays = [false, false, false, false, false, false, false]
       if (posts) {
         posts.forEach(post => {
+          if (post.tags?.some((t: string) => t.startsWith('repost:'))) return // a repost doesn't count towards the streak
           const postDate = new Date(post.created_at)
           let dayIdx = postDate.getDay() - 1
           if (dayIdx === -1) dayIdx = 6 // Map Sunday from -1 to 6

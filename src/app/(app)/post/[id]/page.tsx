@@ -37,13 +37,14 @@ export default async function PostDetailPage({
     notFound()
   }
 
-  // Fetch quoted post if present
-  let quotedPost = null
-  const quoteTag = post.tags?.find((t: string) => t.startsWith('quote:'))
-  const quotedPostId = post.quoted_post_id || (quoteTag ? quoteTag.split('quote:')[1] : null)
+  // A repost has nothing of its own to show: open the post it points to
+  const repostOf = post.tags?.find((t: string) => t.startsWith('repost:'))?.slice(7)
+  if (repostOf) redirect(`/post/${repostOf}`)
 
-  if (quotedPostId) {
-    const { data: qp } = await supabase
+  // The quoted post and the repost/quote numbers, at the same time
+  const quotedPostId = post.quoted_post_id || post.tags?.find((t: string) => t.startsWith('quote:'))?.slice(6) || null
+  const [quotedPost, shares] = await Promise.all([
+    quotedPostId ? supabase
       .from('posts')
       .select(`
         *,
@@ -51,8 +52,10 @@ export default async function PostDetailPage({
       `)
       .eq('id', quotedPostId)
       .maybeSingle()
-    quotedPost = qp || null
-  }
+      .then(r => r.data) : null,
+    supabase.from('posts').select('user_id, tags').overlaps('tags', [`repost:${post.id}`, `quote:${post.id}`]).limit(1000).then(r => r.data || []),
+  ])
+  const reposters = new Set(shares.filter(r => r.tags?.includes(`repost:${post.id}`)).map(r => r.user_id))
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-white dark:bg-[#000000]">
@@ -64,6 +67,9 @@ export default async function PostDetailPage({
             quoted_post_id: quotedPostId,
             user_has_liked: post.likes?.some((l: any) => l.user_id === user.id),
             user_has_bookmarked: post.bookmarks?.some((b: any) => b.user_id === user.id),
+            reposts_count: reposters.size,
+            quotes_count: shares.filter(r => r.tags?.includes(`quote:${post.id}`)).length,
+            user_has_reposted: reposters.has(user.id),
             likes_count: post.likes?.length || 0,
             comments_count: post.comments?.length || 0,
             bookmarks_count: post.bookmarks?.length || 0

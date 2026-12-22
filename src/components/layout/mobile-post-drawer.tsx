@@ -17,23 +17,7 @@ import { useRouter, usePathname } from "next/navigation"
 import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
-
-async function shrinkImage(file: File): Promise<Blob> {
-  if (file.type === 'image/gif' || file.size < 400 * 1024) return file
-  try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(bitmap.width * scale)
-    canvas.height = Math.round(bitmap.height * scale)
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/webp', 0.85))
-    return blob && blob.size < file.size ? blob : file
-  } catch {
-    return file
-  }
-}
+import { shrinkImage } from "@/lib/shrink-image"
 
 const PROMPTS = [
   { text: "Today I learned ", icon: Lightbulb },
