@@ -8,6 +8,7 @@
  * preview, and their pictures stand still. The phone Back button goes back one screen.
  */
 
+import { stillAvatar } from "@/lib/still-avatar"
 import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
@@ -495,9 +496,9 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
                         const on = previewUrl === a.src
                         return (
                           <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={a.name} data-offline-ok onClick={() => pickAvatar(a.src)} className={`aspect-square rounded-full cursor-pointer active:scale-95 transition-transform ${on ? "ring-[3px] ring-violet-600 ring-offset-[3px] ring-offset-white dark:ring-offset-black" : ""}`}>
-                            {/* #s shows the avatar standing still; the preview above is the live one */}
+                            {/* Standing still; the preview above is the live one */}
                             {/* eslint-disable-next-line @next/next/no-img-element -- SVG */}
-                            <img src={`${a.src}#s`} alt="" width={76} height={76} decoding="async" className="w-full h-full rounded-full" />
+                            <img src={stillAvatar(a.src)!} alt="" width={76} height={76} decoding="async" className="w-full h-full rounded-full" />
                           </button>
                         )
                       })}

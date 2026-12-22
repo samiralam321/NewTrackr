@@ -10,7 +10,7 @@ import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
-import { getCurrentStreak } from "@/lib/utils/streak"
+import { dayEndsAt, getCurrentStreak } from "@/lib/utils/streak"
 
 interface LogoutModalProps {
   isOpen: boolean
@@ -126,7 +126,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                   </h2>
                   <p id="logout-desc" className="mt-2 text-[15px] leading-5 text-[#536471] dark:text-[#71767b]">
                     {streak > 0
-                      ? <>Your <span className="inline-flex items-center gap-1 align-[-2px] font-semibold text-[#0f1419] dark:text-[#e7e9ea]"><StreakFlame days={streak} className="h-4 w-4" />{streak}-day streak</span> is saved. Log back in and post before midnight to keep it going.</>
+                      ? <>Your <span className="inline-flex items-center gap-1 align-[-2px] font-semibold text-[#0f1419] dark:text-[#e7e9ea]"><StreakFlame days={streak} className="h-4 w-4" />{streak}-day streak</span> is saved. Log back in and post before {dayEndsAt()} to keep it going.</>
                       : "You can log back in any time. Your posts and progress stay saved."}
                   </p>
                   <div className="mt-7 flex flex-col gap-3">

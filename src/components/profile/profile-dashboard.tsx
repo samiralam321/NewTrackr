@@ -1,7 +1,7 @@
 "use client"
 
 import { ProfileBanner } from "@/components/profile/profile-banners"
-import { StreakFlame } from "@/components/ui/streak-flame"
+import { TickCard } from "@/components/streak/tick-progress"
 import { startTransition, useEffect, useMemo, useRef, useState } from "react"
 import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
@@ -19,8 +19,7 @@ import { ProfileMenu } from "@/components/profile/profile-menu"
 import { createClient } from "@/lib/supabase/client"
 import { usePresence } from "@/components/providers/presence-provider"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { motion } from "framer-motion"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { getBadgeLevel, liveStreak, mergeStreak } from "@/lib/utils/streak"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { getUserHandle } from "@/lib/utils/user"
 
@@ -66,16 +65,19 @@ export function ProfileDashboard({
   )
   const [tab, setTab] = useState(0)
   const barRef = useRef<HTMLDivElement>(null)
-  // Tabs stay once opened; the ones next to the open tab are loaded a moment later, ready for a swipe
+  // Tabs stay once opened. The others load right behind the first one, the neighbours first, so that a swipe
+  // lands on real posts instead of loading rows.
   const [opened, setOpened] = useState([0])
   if (!opened.includes(tab)) setOpened([...opened, tab])
+  const waiting = opened.length < TABS.length
   useEffect(() => {
+    if (!waiting) return
     const t = setTimeout(() => startTransition(() => setOpened(list => {
-      const near = [tab + 1, tab - 1].filter(i => TABS[i] && !list.includes(i))
-      return near.length ? [...list, ...near] : list
-    })), 1200)
+      const next = TABS.map((_, i) => i).filter(i => !list.includes(i)).sort((a, b) => Math.abs(a - tab) - Math.abs(b - tab))[0]
+      return next === undefined ? list : [...list, next]
+    })), 100)
     return () => clearTimeout(t)
-  }, [tab])
+  }, [tab, opened, waiting])
   const personId = profile?.id as string | undefined
   const lists = useMemo(() => TABS.map(({ id }, i) => {
     if (!opened.includes(i)) return <FeedListSkeleton key={id} count={3} />
@@ -115,17 +117,7 @@ export function ProfileDashboard({
   useEffect(() => {
     setProfileState((prev: any) => {
       if (prev && prev.id === profile?.id) {
-        const serverScore = profile?.consistency_score || 0
-        const localScore = prev.consistency_score || 0
-        if (serverScore >= localScore) {
-          return profile
-        }
-        return {
-          ...profile,
-          consistency_score: prev.consistency_score,
-          last_post_date: prev.last_post_date,
-          badge_level: prev.badge_level
-        }
+        return mergeStreak(profile, prev)
       }
       return profile
     })
@@ -226,54 +218,8 @@ export function ProfileDashboard({
     }
   }, [profile?.id])
 
-  // Main Streak Logic (Synchronized with sidebar & LeetCode DCC UTC logic)
-  let displayStreak = profileState?.consistency_score || 0
-  if (profileState?.last_post_date) {
-    const todayStr = new Date().toISOString().split('T')[0]
-    const [currY, currM, currD] = todayStr.split('-').map(Number)
-    const [lastY, lastM, lastD] = String(profileState.last_post_date).split('-').map(Number)
-    const current = Date.UTC(currY, currM - 1, currD)
-    const last = Date.UTC(lastY, lastM - 1, lastD)
-    const diffDays = Math.round((current - last) / (1000 * 60 * 60 * 24))
-    
-    if (diffDays > 1) {
-      displayStreak = 0
-    }
-  }
-
-  // Verification Progress calculation
+  const displayStreak = liveStreak(profileState)
   const currentBadgeLevel = getBadgeLevel(profileState?.consistency_score, profileState)
-  let nextTierName = ""
-  let nextTierTarget = 0
-  let nextTierBadgeLevel = 0
-  let progressPercentage = 0
-  let progressText = ""
-
-  if (currentBadgeLevel === 0) {
-    nextTierName = "Blue Tick"
-    nextTierTarget = 5
-    nextTierBadgeLevel = 1
-    progressPercentage = Math.min(100, Math.max(0, (displayStreak / 5) * 100))
-    progressText = `${displayStreak} / 5 Days`
-  } else if (currentBadgeLevel === 1) {
-    nextTierName = "Golden Tick"
-    nextTierTarget = 30
-    nextTierBadgeLevel = 2
-    progressPercentage = Math.min(100, Math.max(0, (displayStreak / 30) * 100))
-    progressText = `${displayStreak} / 30 Days`
-  } else if (currentBadgeLevel === 2) {
-    nextTierName = "Diamond Tick"
-    nextTierTarget = 100
-    nextTierBadgeLevel = 3
-    progressPercentage = Math.min(100, Math.max(0, (displayStreak / 100) * 100))
-    progressText = `${displayStreak} / 100 Days`
-  } else {
-    nextTierName = "Max Tier Achieved!"
-    nextTierTarget = 100
-    nextTierBadgeLevel = 3
-    progressPercentage = 100
-    progressText = `${displayStreak} Days`
-  }
 
   // Badges Logic
   const badges = [
@@ -288,10 +234,6 @@ export function ProfileDashboard({
   // Format Joined Date
   const joinedDate = new Date(profileState?.created_at || profileState?.updated_at || new Date()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 
-  // Current Streak Widget Logic
-  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-  const todayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1 // 0-6 where 0 is Monday
-  
   return (
     <TimelineLayout currentUserId={currentUserId}>
       {/* Sticky X-style header */}
@@ -396,40 +338,7 @@ export function ProfileDashboard({
           </FollowListDialog>
         </div>
 
-        {/* Streak + verification, one compact strip */}
-        <div className="mt-4 rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] p-3.5">
-          <div className="flex items-center gap-3">
-            <div className="grid place-items-center w-10 h-10 rounded-full bg-[#f7f9f9] dark:bg-[#16181c] shrink-0">
-              <StreakFlame days={displayStreak} className="w-6 h-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">
-                {displayStreak} day streak
-              </p>
-              <p className="text-[13px] text-[#536471] dark:text-[#71767b]">
-                {currentBadgeLevel >= 3 ? 'Highest tick reached' : `${progressText} to ${nextTierName}`}
-              </p>
-            </div>
-            <div className="flex gap-1" aria-label="This week">
-              {days.map((day, i) => (
-                <span
-                  key={i}
-                  title={day}
-                  className={`w-2.5 h-6 rounded-full ${i <= todayIndex && i > todayIndex - displayStreak ? 'bg-violet-600' : 'bg-[#eff3f4] dark:bg-[#2f3336]'}`}
-                />
-              ))}
-            </div>
-          </div>
-          {currentBadgeLevel < 3 && (
-            <div className="mt-3 h-1.5 w-full rounded-full bg-[#eff3f4] dark:bg-[#2f3336] overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${progressPercentage}%` }}
-                transition={{ duration: 0.8, ease: 'easeOut', delay: 0.15 }}
-                className="h-full rounded-full bg-violet-600"
-              />
-            </div>
-          )}
+        <TickCard profile={profileState || {}} own={isCurrentUser} />
           <ul className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_85%,transparent)]" aria-label="Badges">
             {badges.map(b => (
               <li
@@ -445,7 +354,6 @@ export function ProfileDashboard({
               </li>
             ))}
           </ul>
-        </div>
       </div>
 
       {/* Tabs */}

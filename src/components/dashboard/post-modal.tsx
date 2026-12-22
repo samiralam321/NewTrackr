@@ -25,7 +25,8 @@ import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { showToast } from "@/lib/toast"
+import { getBadgeLevel, postedNote } from "@/lib/utils/streak"
 
 interface PostModalProps {
   user?: any
@@ -38,6 +39,7 @@ interface MentionUser {
   username?: string | null
   avatar_url: string | null
   consistency_score?: number | null
+  last_post_date?: string | null
   college?: string | null
 }
 
@@ -260,7 +262,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
       try {
         let queryBuilder = supabase
           .from('profiles')
-          .select('id, full_name, username, avatar_url, consistency_score, college')
+          .select('id, full_name, username, avatar_url, consistency_score, last_post_date, college')
           .limit(8)
 
         const cleanQ = searchText(query)
@@ -543,7 +545,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
         })
         .select(`
           *,
-          profiles:user_id (id, full_name, avatar_url, bio, college, consistency_score, streak)
+          profiles:user_id (id, full_name, avatar_url, bio, college, consistency_score, last_post_date, streak)
         `)
         .single()
 
@@ -576,6 +578,10 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
       // Reset form and close modal
       resetForm()
       onClose()
+      showToast({
+        text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak)}` : "Posted",
+        ...(newPost ? { action: { label: "View", href: `/post/${newPost.id}` } } : {}),
+      })
     } catch (err: any) {
       console.error("Posting error:", err)
       setStatusMessage({ text: moderationMessage(err) || err.message || "Failed to post progress", type: 'error' })

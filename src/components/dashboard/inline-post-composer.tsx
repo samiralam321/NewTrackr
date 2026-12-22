@@ -26,7 +26,7 @@ import { createClient } from "@/lib/supabase/client"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { getBadgeLevel, liveStreak, postedNote } from "@/lib/utils/streak"
 
 interface InlinePostComposerProps {
   user?: any
@@ -39,6 +39,7 @@ interface MentionUser {
   username?: string | null
   avatar_url: string | null
   consistency_score?: number | null
+  last_post_date?: string | null
   college?: string | null
 }
 
@@ -184,7 +185,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       try {
         let query = supabase
           .from('profiles')
-          .select('id, full_name, username, avatar_url, consistency_score, college')
+          .select('id, full_name, username, avatar_url, consistency_score, last_post_date, college')
           .limit(8)
 
         const cleanQ = searchText(mentionQuery)
@@ -475,7 +476,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
         })
         .select(`
           *,
-          profiles:user_id (id, full_name, avatar_url, bio, college, consistency_score, streak)
+          profiles:user_id (id, full_name, avatar_url, bio, college, consistency_score, last_post_date, streak)
         `)
         .single()
 
@@ -513,7 +514,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       setIsFocused(false)
       setShowEmojiPicker(false)
       setMentionQuery(null)
-      setStatusMessage({ text: "Progress posted! Streak updated", type: 'success' })
+      setStatusMessage({ text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak)}` : "Posted", type: 'success' })
       setTimeout(() => setStatusMessage(null), 3500)
     } catch (err: any) {
       console.error("Posting error:", err)
@@ -602,8 +603,8 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                           {handle}
                         </p>
                       </div>
-                      {(u.consistency_score || 0) > 0 && (
-                        <StreakBadge days={u.consistency_score || 0} className="shrink-0 text-[11.5px]" iconClassName="h-3 w-3" />
+                      {liveStreak(u) > 0 && (
+                        <StreakBadge days={liveStreak(u)} className="shrink-0 text-[11.5px]" iconClassName="h-3 w-3" />
                       )}
                     </button>
                   )

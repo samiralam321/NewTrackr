@@ -24,7 +24,7 @@ import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { TICKS, getBadgeLevel } from "@/lib/utils/streak"
 import { formatTimeCompact } from "@/lib/utils/date"
 import { 
   GroupedNotification, 
@@ -156,11 +156,17 @@ export default function NotificationsPage() {
     }
   }
 
+  // The notification only says "a tick". While that streak is still running, its length on that day tells which one.
+  const tickOf = (n: GroupedNotification) => {
+    const me = n.actors[0]
+    if (!me?.consistency_score || !me.last_post_date) return undefined
+    const since = Math.round((Date.parse(me.last_post_date) - Date.parse(n.latest_created_at.slice(0, 10))) / 86400000)
+    return TICKS.find(t => t.days === me.consistency_score! - since)
+  }
+
   const getIcon = (n: GroupedNotification) => {
     if (n.type === 'badge' as any) {
-      const lvl = n.post_id === '00000000-0000-0000-0000-000000000003' ? 3 :
-                  n.post_id === '00000000-0000-0000-0000-000000000002' ? 2 : 1
-      return <VerifiedBadge level={lvl} size="md" />
+      return <VerifiedBadge level={tickOf(n)?.level ?? 1} size="md" />
     }
     switch (n.type) {
       case 'like': 
@@ -198,16 +204,10 @@ export default function NotificationsPage() {
     const remainingNoun = remainingCount === 1 ? 'other' : 'others'
 
     if (n.type === 'badge' as any) {
-      if (n.post_id === '00000000-0000-0000-0000-000000000001') {
-        return <span>🎉 You earned the <span className="font-extrabold text-blue-600 dark:text-blue-400">Blue Tick</span> Verification Badge!</span>
-      }
-      if (n.post_id === '00000000-0000-0000-0000-000000000002') {
-        return <span>🏆 You earned the <span className="font-extrabold text-amber-500">Golden Tick</span> Verification Badge!</span>
-      }
-      if (n.post_id === '00000000-0000-0000-0000-000000000003') {
-        return <span>💎 You earned the <span className="font-extrabold text-cyan-500">Diamond Tick</span> Verification Badge!</span>
-      }
-      return <span>You earned a verification badge!</span>
+      const tick = tickOf(n)
+      return tick
+        ? <span>You earned the <span className="font-extrabold">{tick.name}</span> for posting {tick.days} days in a row.</span>
+        : <span>You earned a new tick for your streak.</span>
     }
 
     if (n.type === 'report') return <span className="font-semibold">Something was reported. Tap to review it.</span>

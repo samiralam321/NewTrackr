@@ -37,7 +37,7 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
     let live = true
     createClient()
       .from('posts')
-      .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak)')
+      .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)')
       .eq('id', quotedPostId)
       .maybeSingle()
       .then(({ data }: { data: Post | null }) => { if (live) setFetched({ id: quotedPostId, post: data }) })

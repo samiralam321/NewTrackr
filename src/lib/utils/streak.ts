@@ -18,7 +18,7 @@ const ADMIN_USERNAMES = new Set(
 
 export type AdminIdentity =
   | string
-  | { id?: string | null; username?: string | null }
+  | { id?: string | null; username?: string | null; last_post_date?: string | null }
   | null
   | undefined
 
@@ -34,6 +34,27 @@ export function isUserAdmin(who: AdminIdentity): boolean {
   return false
 }
 
+/** The ticks and how many days in a row they take. The database uses the same numbers (trackr_badge_level). */
+export const TICKS = [
+  { level: 1, days: 5, name: 'Blue Tick', color: '#1D9BF0' },
+  { level: 2, days: 30, name: 'Golden Tick', color: '#EAB308' },
+  { level: 3, days: 100, name: 'Diamond Tick', color: '#8B5CF6' },
+] as const
+
+export type StreakFields = { consistency_score?: number | null; last_post_date?: string | null }
+
+export const plural = (days: number) => `${days} day${days === 1 ? '' : 's'}`
+
+/** Streak days run from midnight to midnight UTC (5:30 AM in India), the same as in the database */
+export const streakToday = () => new Date().toISOString().split('T')[0]
+
+/** The clock time, where the reader is, at which today ends for streaks */
+export function dayEndsAt() {
+  const end = new Date()
+  end.setUTCHours(24, 0, 0, 0)
+  return end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+}
+
 /**
  * A streak only counts as "current" if the user posted today or yesterday (UTC).
  * consistency_score keeps its last value until the next post, so without this
@@ -44,27 +65,54 @@ export function getCurrentStreak(
   lastPostDate?: string | null
 ): number {
   const score = consistencyScore || 0
-  if (!score || !lastPostDate) return score && !lastPostDate ? score : 0
-  const todayStr = new Date().toISOString().split('T')[0]
-  const [y, m, d] = todayStr.split('-').map(Number)
-  const [ly, lm, ld] = String(lastPostDate).split('-').map(Number)
-  const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ly, lm - 1, ld)) / 86400000)
-  return diff <= 1 ? score : 0
+  if (!score || !lastPostDate) return score
+  return utcDayDiff(String(lastPostDate), streakToday()) <= 1 ? score : 0
 }
 
+/** The running streak of a person, 0 once a day was missed */
+export const liveStreak = (p?: StreakFields | null) => getCurrentStreak(p?.consistency_score, p?.last_post_date)
+
+const tickFor = (streak: number) => [...TICKS].reverse().find(t => streak >= t.days)
+
+/** Where someone stands: streak, tick held, next tick and the days left to it */
+export function getStreakStatus(p?: StreakFields | null) {
+  const streak = liveStreak(p)
+  const next = TICKS.find(t => streak < t.days)
+  return {
+    streak,
+    postedToday: !!streak && p?.last_post_date === streakToday(),
+    tick: tickFor(streak),
+    next,
+    left: next ? next.days - streak : 0,
+    /** Length of a streak that was lost */
+    ended: !streak && (p?.consistency_score || 0) > 1 ? p!.consistency_score! : 0,
+  }
+}
+
+/** Said right after the first post of a day */
+export function postedNote(streak: number) {
+  const next = TICKS.find(t => streak < t.days)
+  return next ? `Day ${streak} of ${next.days} to your ${next.name}` : `Day ${streak} of your streak`
+}
+
+/** Fresh server data against what this page already knows: the later post wins, then the longer streak */
+export function mergeStreak<T extends StreakFields>(server: T, local: StreakFields): T {
+  const a = server?.last_post_date || '', b = local?.last_post_date || ''
+  const keep = b > a || (b === a && (local?.consistency_score || 0) > (server?.consistency_score || 0))
+  return keep ? { ...server, consistency_score: local.consistency_score, last_post_date: local.last_post_date } : server
+}
+
+/**
+ * The tick next to a name. It lasts as long as the streak does, so pass a profile that includes last_post_date.
+ * The creator account is always verified, and still moves up to Golden and Diamond like everyone else.
+ */
 export function getBadgeLevel(
   consistencyScore?: number | null | undefined,
   who?: AdminIdentity
 ): number {
-  // The creator account always shows the verified badge
-  if (isUserAdmin(who)) {
-    return 1
-  }
-  const score = consistencyScore || 0
-  if (score >= 100) return 3 // Legend Member (100+ days streak)
-  if (score >= 30) return 2  // Elite Member (30+ days streak)
-  if (score >= 5) return 1   // Verified Blue Tick (5+ consecutive days of posting)
-  return 0
+  const last = who && typeof who === 'object' ? who.last_post_date : null
+  const earned = tickFor(getCurrentStreak(consistencyScore, last))?.level ?? 0
+  return isUserAdmin(who) ? Math.max(1, earned) : earned
 }
 
 export type StreakSnapshot = {
@@ -146,14 +194,18 @@ export async function updateUserStreakAndBadge(
     newStreak = after?.consistency_score ?? expected
   }
 
-  const newBadgeLevel = getBadgeLevel(newStreak, profile)
-  const oldBadgeLevel = getBadgeLevel(oldScore, profile)
-  const isNewBadgeEarned = newBadgeLevel > oldBadgeLevel
+  const oldStreak = getCurrentStreak(oldScore, baseline.last_post_date)
+  const level = tickFor(newStreak)?.level ?? 0
+  const isNewBadgeEarned = level > (tickFor(oldStreak)?.level ?? 0)
+  if (isNewBadgeEarned && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('badge-earned', { detail: { level, streak: newStreak } }))
+  }
 
   return {
     streak: newStreak,
-    badgeLevel: newBadgeLevel,
+    badgeLevel: getBadgeLevel(newStreak, { id: profile.id, username: profile.username }),
     isNewBadgeEarned,
-    oldBadgeLevel
+    /** This post was the first one of the day */
+    isNewDay: baseline.last_post_date !== todayStr,
   }
 }

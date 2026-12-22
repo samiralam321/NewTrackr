@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         post_id,
         is_read,
         created_at,
-        actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url, consistency_score)
+        actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url, consistency_score, last_post_date)
       `)
       .eq('user_id', user.id)
       .neq('actor_id', user.id)
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
               post_id,
               user_id,
               created_at,
-              profile:profiles!likes_user_id_fkey(id, full_name, username, avatar_url, consistency_score)
+              profile:profiles!likes_user_id_fkey(id, full_name, username, avatar_url, consistency_score, last_post_date)
             `)
             .in('post_id', likePostIds)
             .neq('user_id', user.id)
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
             .select(`
               follower_id,
               created_at,
-              profile:profiles!follows_follower_id_fkey(id, full_name, username, avatar_url, consistency_score)
+              profile:profiles!follows_follower_id_fkey(id, full_name, username, avatar_url, consistency_score, last_post_date)
             `)
             .eq('following_id', user.id)
             .neq('follower_id', user.id)
@@ -107,7 +107,8 @@ export async function GET(req: NextRequest) {
         full_name: l.profile?.full_name || 'Someone',
         username: l.profile?.username || null,
         avatar_url: l.profile?.avatar_url || null,
-        consistency_score: l.profile?.consistency_score || 0
+        consistency_score: l.profile?.consistency_score || 0,
+        last_post_date: l.profile?.last_post_date || null
       })
     })
 
@@ -116,7 +117,8 @@ export async function GET(req: NextRequest) {
       full_name: f.profile?.full_name || 'Someone',
       username: f.profile?.username || null,
       avatar_url: f.profile?.avatar_url || null,
-      consistency_score: f.profile?.consistency_score || 0
+      consistency_score: f.profile?.consistency_score || 0,
+      last_post_date: f.profile?.last_post_date || null
     }))
 
     // 5. Aggregate into Twitter/X-style grouped notifications

@@ -1,12 +1,12 @@
 import { useId } from "react"
 
 // Trackr's own streak mark. The flame changes with the streak, so it means something at a glance:
-// orange to start, red after a week, Trackr violet after a month, gold after 100 days.
+// orange to start, red after a week, then the colour of the tick: gold from 30 days, violet from 100.
 type Tier = { from: string; to: string; core: string; text: string; label: string }
 
 const TIERS: { min: number; tier: Tier }[] = [
-  { min: 100, tier: { from: "#FDE68A", to: "#F59E0B", core: "#FFFBEB", text: "#E89B0C", label: "100+ day streak" } },
-  { min: 30, tier: { from: "#C4B5FD", to: "#7C3AED", core: "#F3E8FF", text: "#8B5CF6", label: "30+ day streak" } },
+  { min: 100, tier: { from: "#C4B5FD", to: "#7C3AED", core: "#F3E8FF", text: "#8B5CF6", label: "100+ day streak" } },
+  { min: 30, tier: { from: "#FDE68A", to: "#F59E0B", core: "#FFFBEB", text: "#D08700", label: "30+ day streak" } },
   { min: 7, tier: { from: "#FF7A45", to: "#E11D48", core: "#FFD0B0", text: "#F43F5E", label: "7+ day streak" } },
   { min: 1, tier: { from: "#FFB020", to: "#FF5A1F", core: "#FFE7A3", text: "#F97316", label: "Streak" } },
 ]

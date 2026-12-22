@@ -1,0 +1,43 @@
+<svg id="s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Party Trackr avatar">
+<title>Party</title>
+<style>
+  .bob{transform-origin:128px 200px}
+  .leaf,.crown{transform-box:fill-box;transform-origin:50% 100%}
+  .eyes{transform-box:fill-box;transform-origin:50% 50%}
+  .spark{transform-box:fill-box;transform-origin:50% 50%}
+  .tassel{transform-box:fill-box;transform-origin:0% 0%}
+  .gum{transform-box:fill-box;transform-origin:20% 20%}
+</style>
+<defs>
+  <radialGradient id="bg" cx="30%" cy="22%" r="95%">
+    <stop offset="0" stop-color="#ECFEFF"/><stop offset="1" stop-color="#A5F3FC"/>
+  </radialGradient>
+  <radialGradient id="body" cx="38%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#FDE68A"/><stop offset="0.55" stop-color="#F59E0B"/><stop offset="1" stop-color="#B45309"/>
+  </radialGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8EE07A"/><stop offset="1" stop-color="#4CB944"/>
+  </linearGradient>
+</defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<g fill="#fff" opacity="0.55">
+         <circle cx="36" cy="58" r="3"/><circle cx="220" cy="78" r="2.2"/><circle cx="48" cy="204" r="2"/>
+       </g>
+<ellipse cx="128" cy="242" rx="58" ry="7" fill="#000" opacity="0.12"/>
+<g class="bob"><g transform="translate(17 24) scale(1.85)">
+  <ellipse cx="60" cy="74" rx="44" ry="40" fill="url(#body)" stroke="#78350F" stroke-width="3.2"/>
+  <ellipse cx="40" cy="52" rx="12" ry="7" fill="#fff" opacity="0.35" transform="rotate(-25 40 52)"/>
+  <circle cx="84" cy="56" r="2.6" fill="#fff" opacity="0.4"/>
+  <ellipse cx="33" cy="86" rx="7" ry="4.2" fill="#FF8FB8" opacity="0.5"/>
+  <ellipse cx="87" cy="86" rx="7" ry="4.2" fill="#FF8FB8" opacity="0.5"/>
+  <g class="eyes"><polygon  points="44.0,65.0 46.6,71.4 53.5,71.9 48.3,76.4 49.9,83.1 44.0,79.5 38.1,83.1 39.7,76.4 34.5,71.9 41.4,71.4" fill="#FACC15" stroke="#2A1B4D" stroke-width="2.2" stroke-linejoin="round"/><polygon  points="76.0,65.0 78.6,71.4 85.5,71.9 80.3,76.4 81.9,83.1 76.0,79.5 70.1,83.1 71.7,76.4 66.5,71.9 73.4,71.4" fill="#FACC15" stroke="#2A1B4D" stroke-width="2.2" stroke-linejoin="round"/></g>
+  <path d="M48 88 Q60 104 72 88 Z" fill="#2A1B4D" stroke="#2A1B4D" stroke-width="2.4" stroke-linejoin="round"/>
+         <path d="M53 95 Q60 100 67 95 Q60 92 53 95 Z" fill="#FF7AA8"/>
+    <g class="crown">
+      <path d="M60 2 L81 42 Q60 49 39 42 Z" fill="#22D3EE" stroke="#1B1433" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M50 22 L70 22 M45 32 L75 32" stroke="#F472B6" stroke-width="4"/>
+      <circle cx="60" cy="4" r="5" fill="#FACC15" stroke="#1B1433" stroke-width="2"/>
+    </g>
+    <g class="spark"><polygon  points="100.0,24.0 101.6,27.8 105.7,28.1 102.6,30.8 103.5,34.9 100.0,32.7 96.5,34.9 97.4,30.8 94.3,28.1 98.4,27.8" fill="#FDE047" stroke="#A16207" stroke-width="1.2" stroke-linejoin="round"/><polygon  points="18.0,36.0 19.1,38.5 21.8,38.8 19.7,40.6 20.4,43.2 18.0,41.8 15.6,43.2 16.3,40.6 14.2,38.8 16.9,38.5" fill="#F472B6"/></g>
+</g></g>
+</svg>

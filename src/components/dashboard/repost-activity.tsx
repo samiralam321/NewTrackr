@@ -42,7 +42,7 @@ export function RepostActivity() {
     let live = true
     createClient()
       .from('posts')
-      .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak)')
+      .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)')
       .overlaps('tags', [`repost:${postId}`, `quote:${postId}`])
       .order('created_at', { ascending: false })
       .limit(200)

@@ -11,7 +11,8 @@ import { Post } from "@/lib/supabase/types"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { getBadgeLevel, liveStreak } from "@/lib/utils/streak"
+import { stillAvatar } from "@/lib/still-avatar"
 import { getUserHandle } from "@/lib/utils/user"
 import { applyCommentCount, onCommentCount, openComments } from "@/lib/comments"
 import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
@@ -99,6 +100,8 @@ export function Feed({
   const supabase = createClient()
   /** The Posts tab of a profile: the only place where a pinned post comes first */
   const onProfile = !!userIdFilter && !highlightsOnlyFilter
+  // A profile repeats the same moving avatar on every post, which made swiping between its tabs stutter
+  const stillAvatars = !!(userIdFilter || likedByFilter || commentedByFilter)
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -241,7 +244,7 @@ export function Feed({
     if (currentUid && (!currentUserProfile || !currentUserProfile.avatar_url)) {
       void supabase
         .from('profiles')
-        .select('id, full_name, username, avatar_url, bio, college, consistency_score, streak')
+        .select('id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak')
         .eq('id', currentUid)
         .single()
         .then(({ data: profData }: { data: any }) => { if (profData) setCurrentUserProfile(profData) }, () => {})
@@ -251,7 +254,7 @@ export function Feed({
       .from('posts')
       .select(`
         *,
-        profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+        profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
         likes(user_id),
         comments(user_id, id),
         bookmarks(user_id)
@@ -354,7 +357,7 @@ export function Feed({
           .from('posts')
           .select(`
             *,
-            profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+            profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
             likes(user_id),
             comments(user_id, id),
             bookmarks(user_id)
@@ -401,7 +404,7 @@ export function Feed({
             .from('posts')
             .select(`
               *,
-              profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+              profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
               likes(user_id),
               comments(user_id, id),
               bookmarks(user_id)
@@ -530,8 +533,8 @@ export function Feed({
       })
     } else if (sortBy === 'relevant') {
       formattedPosts.sort((a, b) => {
-        const weightA = (a.type ? 2 : 0) + ((a.profiles?.consistency_score || 0) > 0 ? 3 : 0) + ((a as any).likes_count || 0)
-        const weightB = (b.type ? 2 : 0) + ((b.profiles?.consistency_score || 0) > 0 ? 3 : 0) + ((b as any).likes_count || 0)
+        const weightA = (a.type ? 2 : 0) + (liveStreak(a.profiles) > 0 ? 3 : 0) + ((a as any).likes_count || 0)
+        const weightB = (b.type ? 2 : 0) + (liveStreak(b.profiles) > 0 ? 3 : 0) + ((b as any).likes_count || 0)
         return weightB - weightA
       })
     }
@@ -813,7 +816,7 @@ export function Feed({
                 {/* Left Column: Author Avatar */}
                 <Link href={`/profile/${post.user_id}`} className="shrink-0 group mt-0.5">
                   <img 
-                    src={post.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
+                    src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : post.profiles?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
                     className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
                     alt={post.profiles?.full_name || "Author"} 
                     width={40} 
@@ -860,8 +863,8 @@ export function Feed({
 
                   {/* Header Right: Streak & More Options */}
                   <div className="flex items-center gap-0.5 sm:gap-1 text-gray-400 dark:text-gray-500 shrink-0 ml-auto pl-1">
-                    {(post.profiles?.consistency_score || 0) > 0 && (
-                      <StreakBadge days={post.profiles?.consistency_score || 0} className="mr-1 text-[12px]" />
+                    {liveStreak(post.profiles) > 0 && (
+                      <StreakBadge days={liveStreak(post.profiles)} className="mr-1 text-[12px]" />
                     )}
                     
                     {onProfile && isPinned(post) && !post.is_repost && (

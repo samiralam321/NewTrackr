@@ -78,7 +78,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
       // Opened from a notification: only the id is known
       void createClient()
         .from("posts")
-        .select("*, comments(id), profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak)")
+        .select("*, comments(id), profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)")
         .eq("id", id)
         .maybeSingle()
         .then(({ data }: { data: (Post & { comments: { id: string }[] }) | null }) => {

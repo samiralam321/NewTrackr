@@ -8,6 +8,7 @@ import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
 import { useIsPhone } from "@/components/dashboard/post-menu"
 import { OpportunitiesFeed } from "@/components/opportunities/opportunities-feed"
 import { SwipePager } from "@/components/ui/swipe-pager"
+import { StreakNudge } from "@/components/streak/tick-progress"
 import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { onOpenMainFeed } from "@/lib/nav/main-feed"
@@ -40,6 +41,7 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile }: { id: Ta
           <InlinePostComposer user={user} profile={profile} />
         </div>
       )}
+      {id === "for-you" && <StreakNudge profile={profile} />}
       <Feed
         currentUserIdProp={currentUserId}
         currentUserProfileProp={profile}

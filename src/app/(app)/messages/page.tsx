@@ -16,6 +16,7 @@ import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { ChatView } from "@/components/messages/chat-view"
 import { confirmMessage, mergeMessage, messagePreview } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
+import { liveStreak } from "@/lib/utils/streak"
 import { usePresence } from "@/components/providers/presence-provider"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -27,6 +28,7 @@ type Profile = {
   avatar_url: string
   college?: string
   consistency_score?: number
+  last_post_date?: string | null
   badge_level?: number
 }
 
@@ -156,7 +158,7 @@ function MessagesContent() {
     } else {
       supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, college, consistency_score')
+        .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
         .eq('id', targetUserId)
         .single()
         .then(({ data }) => {
@@ -263,7 +265,7 @@ function MessagesContent() {
     try {
       let query = supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, college, consistency_score')
+        .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
         .order('consistency_score', { ascending: false })
         .limit(60)
       
@@ -359,7 +361,7 @@ function MessagesContent() {
       if (activeUserIds.size > 0) {
         const { data: profilesData } = await supabase
           .from('profiles')
-          .select('id, full_name, avatar_url, college, consistency_score')
+          .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
           .in('id', Array.from(activeUserIds))
         
         if (profilesData && profilesData.length > 0) {
@@ -393,7 +395,7 @@ function MessagesContent() {
         // Query target user profile directly if no previous messages exist
         const { data: targetProfile } = await supabase
           .from('profiles')
-          .select('id, full_name, avatar_url, college, consistency_score')
+          .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
           .eq('id', targetUserId)
           .single()
         
@@ -498,7 +500,7 @@ function MessagesContent() {
             if (!exists) {
               supabase
                 .from('profiles')
-                .select('id, full_name, avatar_url, college, consistency_score')
+                .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
                 .eq('id', otherId)
                 .single()
                 .then(({ data }) => {
@@ -1255,8 +1257,8 @@ function MessagesContent() {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {student.consistency_score ? (
-                          <StreakBadge days={student.consistency_score} className="text-[12px]" />
+                        {liveStreak(student) ? (
+                          <StreakBadge days={liveStreak(student)} className="text-[12px]" />
                         ) : null}
                         <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 px-2.5 py-1 rounded-xl">
                           Message

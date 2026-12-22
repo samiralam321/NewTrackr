@@ -17,7 +17,7 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter, usePathname } from "next/navigation"
-import { updateUserStreakAndBadge, getStreakSnapshot, getCurrentStreak } from "@/lib/utils/streak"
+import { updateUserStreakAndBadge, getStreakSnapshot, getStreakStatus, plural, postedNote } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
 import { shrinkImage } from "@/lib/shrink-image"
@@ -46,6 +46,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Built in a quiet moment after the page has loaded, then kept: a tap only has to slide it in
   const [ready, setReady] = useState(false)
   const [posted, setPosted] = useState<string | null>(null)
+  const [dayNote, setDayNote] = useState('') // "Day 3 of 5 to your Blue Tick", on the Posted pill
   const areaRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -87,9 +88,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
   useEffect(() => {
     if (!posted) return
-    const t = setTimeout(() => setPosted(null), 3400)
+    const t = setTimeout(() => setPosted(null), dayNote ? 4200 : 3400)
     return () => clearTimeout(t)
-  }, [posted])
+  }, [posted, dayNote])
 
   const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠", "📚", "⚡", "🏆", "😅", "🤝", "💪", "🎯", "📈", "☕", "❤️"]
   const [error, setError] = useState<string | null>(null)
@@ -356,16 +357,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
           })
         )
 
-        if ('isNewBadgeEarned' in result && result.isNewBadgeEarned) {
-          window.dispatchEvent(
-            new CustomEvent('badge-earned', {
-              detail: {
-                level: result.badgeLevel,
-                streak: result.streak,
-              },
-            })
-          )
-        }
+        if ('isNewDay' in result && result.isNewDay) setDayNote(postedNote(result.streak))
       }
     } catch (streakErr) {
       console.error("Error updating streak/badge on mobile post:", streakErr)
@@ -410,7 +402,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         image_url: imageUrl
       }).select(`
         *,
-        profiles!posts_user_id_fkey(id, full_name, avatar_url, bio, college, consistency_score, streak),
+        profiles!posts_user_id_fkey(id, full_name, avatar_url, bio, college, consistency_score, last_post_date, streak),
         likes(user_id),
         comments(user_id, id),
         bookmarks(user_id)
@@ -443,6 +435,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       try { localStorage.removeItem(DRAFT_KEY) } catch {}
       getEditor()?.blur()
       setIsOpen(false)
+      setDayNote('')
       setPosted(insertedPost?.id ?? null)
       setTimeout(() => {
         resetForm()
@@ -467,13 +460,13 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const overLimit = remaining < 0
   const canPost = !isSubmitting && !overLimit && (!!plainText.trim() || !!imageFile || !!attachedSnippet)
   const ringPct = Math.min(100, (used / LIMIT) * 100)
-  const today = new Date().toISOString().split('T')[0]
-  const postedToday = profile?.last_post_date === today
   // Same rule as the profile, menu and log out card
-  const streak = getCurrentStreak(profile?.consistency_score ?? null, profile?.last_post_date ?? null)
-  const streakLine = streak > 0
-    ? (postedToday ? `You're on a ${streak}-day streak` : `Post today to keep your ${streak}-day streak`)
-    : 'Your first post starts your streak'
+  const { streak, postedToday, next, left } = getStreakStatus(profile)
+  const streakLine = !streak
+    ? 'Post today to start your streak'
+    : postedToday
+      ? next ? `Day ${streak} done. ${plural(left)} to your ${next.name}` : `You're on a ${streak}-day streak`
+      : next && left === 1 ? `This post earns your ${next.name}` : `Post today to keep your ${streak}-day streak`
   // Toolbar taps must not steal focus, or the keyboard drops on every tap
   const keepFocus = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault()
   const tool = (active: boolean) =>
@@ -495,7 +488,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         <div className="md:hidden fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center pointer-events-none">
           <div role="status" className="posted-pill pointer-events-auto flex items-center gap-2.5 h-11 pl-2.5 pr-1.5 rounded-full bg-[#0f1419] dark:bg-[#e7e9ea] text-white dark:text-[#0f1419] text-[14px] font-semibold shadow-lg">
             <span className="w-6 h-6 rounded-full bg-violet-600 text-white flex items-center justify-center"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
-            Posted
+            {dayNote || 'Posted'}
             <Link href={`/post/${posted}`} onClick={() => setPosted(null)} className="h-8 px-3 rounded-full bg-white/15 dark:bg-black/10 flex items-center font-bold">View</Link>
           </div>
         </div>

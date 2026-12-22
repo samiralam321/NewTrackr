@@ -5,7 +5,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { getBadgeLevel, liveStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { getCacheEntry, setCacheEntry, mutateCacheEntry } from "@/lib/cache/client-cache"
 
@@ -15,6 +15,7 @@ interface ProfileUser {
   username?: string | null
   avatar_url: string | null
   consistency_score?: number | null
+  last_post_date?: string | null
   college?: string | null
 }
 
@@ -91,12 +92,12 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
         const [samirRes, othersRes] = await Promise.all([
           supabase
             .from('profiles')
-            .select('id, full_name, username, avatar_url, consistency_score, college')
+            .select('id, full_name, username, avatar_url, consistency_score, last_post_date, college')
             .eq('id', SAMIR_PINNED_USER_ID)
             .maybeSingle(),
           supabase
             .from('profiles')
-            .select('id, full_name, username, avatar_url, consistency_score, college')
+            .select('id, full_name, username, avatar_url, consistency_score, last_post_date, college')
             .not('full_name', 'is', null)
             .neq('id', SAMIR_PINNED_USER_ID)
             .order('consistency_score', { ascending: false })
@@ -242,7 +243,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
           const isSelf = currentUserId === user.id
           const handle = getUserHandle(user)
           const badgeLevel = getBadgeLevel(user?.consistency_score, user)
-          const streak = user.consistency_score || 0
+          const streak = liveStreak(user)
 
           return (
             <div

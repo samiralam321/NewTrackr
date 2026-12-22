@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel } from "@/lib/utils/streak"
+import { getBadgeLevel, mergeStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
@@ -49,17 +49,7 @@ export function Sidebar({ profile }: { profile?: any }) {
 
     setProfileState((prev: any) => {
       if (prev && prev.id === profile?.id) {
-        const serverScore = profile?.consistency_score || 0
-        const localScore = prev.consistency_score || 0
-        if (serverScore >= localScore) {
-          return profile
-        }
-        return {
-          ...profile,
-          consistency_score: prev.consistency_score,
-          last_post_date: prev.last_post_date,
-          badge_level: prev.badge_level
-        }
+        return mergeStreak(profile, prev)
       }
       return profile
     })

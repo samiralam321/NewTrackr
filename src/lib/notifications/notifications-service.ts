@@ -7,6 +7,7 @@ export type NotificationActor = {
   username?: string | null
   avatar_url: string | null
   consistency_score?: number
+  last_post_date?: string | null
 }
 
 export type PostSnippet = {
@@ -171,7 +172,8 @@ export function aggregateNotificationsFromRaw(
       full_name: item.actor?.full_name || 'Someone',
       username: item.actor?.username || null,
       avatar_url: item.actor?.avatar_url || null,
-      consistency_score: item.actor?.consistency_score || 0
+      consistency_score: item.actor?.consistency_score || 0,
+      last_post_date: item.actor?.last_post_date || null
     }
 
     const existing = groupMap.get(groupKey)
@@ -334,7 +336,7 @@ export async function fetchNotifications(
         post_id,
         is_read,
         created_at,
-        actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url, consistency_score)
+        actor:profiles!notifications_actor_id_fkey(id, full_name, username, avatar_url, consistency_score, last_post_date)
       `)
       .eq('user_id', targetUserId)
       .neq('actor_id', targetUserId)

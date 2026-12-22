@@ -1,153 +1,97 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { TickTrack } from '@/components/streak/tick-progress'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
+import { useBackToClose } from '@/lib/overlay-history'
+import { TICKS, plural } from '@/lib/utils/streak'
 
+const RAYS = Array.from({ length: 16 }, (_, i) => i)
+
+/** Shown once, at the moment a post completes the days for a tick ('badge-earned', sent by lib/utils/streak) */
 export function CongratulationsModal() {
-  const [isOpen, setIsOpen] = useState(false)
-  const [level, setLevel] = useState<number>(0)
-  const [streak, setStreak] = useState<number>(0)
+  const [won, setWon] = useState<{ level: number; streak: number } | null>(null)
+  const close = useCallback(() => setWon(null), [])
+  const still = useReducedMotion()
+  const button = useRef<HTMLButtonElement>(null)
+  useBackToClose(!!won, close)
 
   useEffect(() => {
-    const handleBadgeEarned = (e: Event) => {
-      const customEvent = e as CustomEvent
-      if (customEvent.detail) {
-        setLevel(customEvent.detail.level)
-        setStreak(customEvent.detail.streak)
-        setIsOpen(true)
-      }
+    let timer = 0
+    const onEarned = (e: Event) => {
+      const d = (e as CustomEvent).detail
+      // The composer is still sliding away
+      if (d) timer = window.setTimeout(() => setWon(d), 450)
     }
-
-    window.addEventListener('badge-earned', handleBadgeEarned)
-    return () => {
-      window.removeEventListener('badge-earned', handleBadgeEarned)
-    }
+    window.addEventListener('badge-earned', onEarned)
+    return () => { clearTimeout(timer); window.removeEventListener('badge-earned', onEarned) }
   }, [])
 
-  if (!isOpen || level < 1 || level > 3) return null
+  useEffect(() => {
+    if (!won) return
+    button.current?.focus({ preventScroll: true })
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [won, close])
 
-  const details = {
-    1: {
-      title: '🎉 Congratulations!',
-      msg: 'You stayed consistent for 5 days.',
-      sub: 'You have earned the Trackr Blue Tick Verification Badge.',
-      next: 'Keep posting daily to unlock the Golden Tick at 30 days.',
-      gradient: 'from-blue-500/20 to-indigo-500/20',
-      badgeColor: 'text-blue-500',
-    },
-    2: {
-      title: '🏆 Amazing Consistency!',
-      msg: 'You completed a 30-day streak.',
-      sub: 'You have unlocked the Golden Verified Tick.',
-      next: 'Next milestone: Diamond Tick at 100 days.',
-      gradient: 'from-yellow-500/20 to-amber-500/20',
-      badgeColor: 'text-yellow-500',
-    },
-    3: {
-      title: '💎 Legend Status Unlocked!',
-      msg: 'You maintained a 100-day posting streak.',
-      sub: 'You are now among Trackr\'s most consistent members.',
-      next: 'You are a certified productivity legend! 👑',
-      gradient: 'from-cyan-500/20 via-indigo-500/20 to-pink-500/20',
-      badgeColor: 'text-violet-500',
-    },
-  }[level as 1 | 2 | 3]
-
-  // Create simple floating particle objects for a confetti-like effect
-  const particles = Array.from({ length: 24 }).map((_, i) => ({
-    id: i,
-    x: Math.random() * 360 - 180,
-    y: Math.random() * -200 - 50,
-    size: Math.random() * 8 + 4,
-    color: ['#8B5CF6', '#EC4899', '#3B82F6', '#10B981', '#F59E0B'][i % 5],
-    delay: Math.random() * 0.4,
-  }))
+  const tick = TICKS.find(t => t.level === won?.level)
+  const next = TICKS.find(t => t.level === (won?.level ?? 0) + 1)
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-        {/* Backdrop */}
+      {won && tick && (
         <motion.div
+          key="won"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/75 backdrop-blur-md"
-          onClick={() => setIsOpen(false)}
-        />
-
-        {/* Modal Card */}
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0, y: 20 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0.9, opacity: 0, y: 20 }}
-          transition={{ type: 'spring', damping: 20, stiffness: 260 }}
-          className="relative bg-white dark:bg-[#0B0A10] border border-gray-100 dark:border-[#2D2B3B] w-full max-w-[420px] rounded-[2.5rem] p-8 md:p-10 shadow-2xl flex flex-col items-center text-center overflow-hidden"
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[10000] grid place-items-center p-5 bg-black/70"
+          onClick={close}
         >
-          {/* Background Radial Glow */}
-          <div className={`absolute top-[-50px] w-72 h-72 bg-gradient-to-b ${details.gradient} blur-[80px] rounded-full pointer-events-none -z-10`} />
-
-          {/* Confetti Particles */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {particles.map((p) => (
-              <motion.div
-                key={p.id}
-                initial={{ x: 0, y: 150, scale: 0, opacity: 1 }}
-                animate={{
-                  x: p.x,
-                  y: p.y,
-                  scale: [0, 1.2, 1],
-                  opacity: [1, 1, 0],
-                  rotate: Math.random() * 360,
-                }}
-                transition={{
-                  duration: 2.2,
-                  delay: p.delay,
-                  ease: 'easeOut',
-                }}
-                className="absolute left-1/2 bottom-20 rounded-full"
-                style={{
-                  width: p.size,
-                  height: p.size,
-                  backgroundColor: p.color,
-                }}
-              />
-            ))}
-          </div>
-
-          {/* Badge Display */}
           <motion.div
-            initial={{ scale: 0, rotate: -30 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ delay: 0.2, type: 'spring', stiffness: 200, damping: 10 }}
-            className="flex items-center justify-center mb-6 relative bg-transparent"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tick-title"
+            initial={still ? false : { scale: 0.92, y: 16 }}
+            animate={{ scale: 1, y: 0 }}
+            exit={still ? undefined : { scale: 0.96 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-[360px] rounded-[24px] bg-white dark:bg-[#16181c] px-6 pt-9 pb-6 text-center overflow-hidden"
           >
-            <VerifiedBadge level={level} size="lg" />
+            <div className="relative mx-auto w-24 h-24 grid place-items-center">
+              {!still && RAYS.map(i => (
+                <span key={i} className="absolute left-1/2 top-1/2" style={{ transform: `rotate(${i * 22.5}deg)` }}>
+                  <motion.span
+                    className={`absolute -left-[2px] rounded-full w-1 ${i % 2 ? 'h-2.5' : 'h-4'}`}
+                    style={{ background: tick.color }}
+                    initial={{ y: -34, opacity: 0, scaleY: 0.4 }}
+                    animate={{ y: i % 2 ? -72 : -86, opacity: [0, 1, 0], scaleY: 1 }}
+                    transition={{ delay: 0.32, duration: 0.75, ease: 'easeOut' }}
+                  />
+                </span>
+              ))}
+              <motion.div initial={still ? false : { scale: 0, rotate: -50 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.12, duration: 0.5, ease: [0.2, 1.2, 0.3, 1] }}>
+                <VerifiedBadge level={tick.level} className="[&_svg]:w-24 [&_svg]:h-24" />
+              </motion.div>
+            </div>
+            <h2 id="tick-title" className="mt-6 text-[24px] leading-7 font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">You earned the {tick.name}</h2>
+            <p className="mt-2 text-[15px] leading-[21px] text-[#536471] dark:text-[#8b98a5]">
+              {won.streak} days in a row. It now shows next to your name on every post.
+            </p>
+            <div className="mt-6 text-left"><TickTrack streak={won.streak} /></div>
+            <p className="mt-3 text-[14px] text-[#536471] dark:text-[#8b98a5]">
+              {next ? `Next is the ${next.name}, ${plural(next.days - won.streak)} away.` : 'That is the highest tick on Trackr.'}
+            </p>
+            <button ref={button} type="button" onClick={close} className="mt-5 w-full h-12 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-[16px] font-bold active:scale-[0.98] transition-[background-color,transform] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-violet-600">
+              Keep going
+            </button>
           </motion.div>
-
-          {/* Typography */}
-          <h3 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight mb-2">
-            {details.title}
-          </h3>
-          <p className="text-violet-600 dark:text-violet-400 font-extrabold text-base mb-4 tracking-wide uppercase text-sm">
-            {details.msg}
-          </p>
-          <p className="text-gray-700 dark:text-gray-300 text-[15px] font-medium leading-relaxed max-w-sm mb-2">
-            {details.sub}
-          </p>
-          <p className="text-gray-400 dark:text-gray-500 text-xs font-semibold leading-relaxed max-w-xs mb-8">
-            {details.next}
-          </p>
-
-          {/* Action Button */}
-          <button
-            onClick={() => setIsOpen(false)}
-            className="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold text-base transition-all shadow-lg shadow-violet-500/20 hover:shadow-xl hover:shadow-violet-500/30 active:scale-[0.98] cursor-pointer"
-          >
-            Awesome 🚀
-          </button>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   )
 }

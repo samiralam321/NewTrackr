@@ -22,7 +22,7 @@ export default async function PostDetailPage({
     .from('posts')
     .select(`
       *,
-      profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+      profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
       likes(user_id),
       comments(id),
       bookmarks(user_id)
@@ -45,7 +45,7 @@ export default async function PostDetailPage({
       .from('posts')
       .select(`
         *,
-        profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak)
+        profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)
       `)
       .eq('id', quotedPostId)
       .maybeSingle()

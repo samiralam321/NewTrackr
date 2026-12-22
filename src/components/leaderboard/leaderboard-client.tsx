@@ -13,7 +13,7 @@ type Row = {
   score: number
   accuracy: number
   time_taken: number
-  profiles: { id: string; full_name: string | null; avatar_url: string | null; challenge_rank?: string | null; consistency_score?: number | null } | null
+  profiles: { id: string; full_name: string | null; avatar_url: string | null; challenge_rank?: string | null; consistency_score?: number | null; last_post_date?: string | null } | null
 }
 
 const TTL = 180_000
@@ -44,7 +44,7 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
   const load = useCallback(async (date: string) => {
     const { data } = await supabase
       .from("attempts")
-      .select("score, accuracy, time_taken, profiles ( id, full_name, avatar_url, challenge_rank, consistency_score )")
+      .select("score, accuracy, time_taken, profiles ( id, full_name, avatar_url, challenge_rank, consistency_score, last_post_date )")
       .eq("challenge_date", date)
       .order("score", { ascending: false })
       .order("time_taken", { ascending: true })

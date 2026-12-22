@@ -13,7 +13,7 @@ import { layoutWidth } from '@/lib/layout-width'
 import { stillAvatar } from '@/lib/still-avatar'
 import { useRouter } from 'next/navigation'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
-import { getBadgeLevel } from '@/lib/utils/streak'
+import { getBadgeLevel, liveStreak } from '@/lib/utils/streak'
 import { getUserHandle } from '@/lib/utils/user'
 import { formatFullDateTime } from '@/lib/utils/date'
 import { RichTextRenderer } from '@/components/ui/rich-text-renderer'
@@ -192,8 +192,8 @@ export function PostDetailClient({
             </div>
           </div>
 
-          {(post.profiles?.consistency_score || 0) > 0 && (
-            <StreakBadge days={post.profiles?.consistency_score || 0} className="text-[13px]" iconClassName="h-4 w-4" />
+          {liveStreak(post.profiles) > 0 && (
+            <StreakBadge days={liveStreak(post.profiles)} className="text-[13px]" iconClassName="h-4 w-4" />
           )}
         </div>
 

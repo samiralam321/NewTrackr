@@ -20,7 +20,7 @@ import { getUserHandle } from "@/lib/utils/user"
 export const COMMENT_LIMIT = 500
 const PAGE = 20
 const REPLY_PAGE = 30
-const AUTHOR = "profiles!comments_user_id_fkey(id, full_name, username, avatar_url, college, consistency_score, streak)"
+const AUTHOR = "profiles!comments_user_id_fkey(id, full_name, username, avatar_url, college, consistency_score, last_post_date, streak)"
 const FULL = `id, post_id, user_id, parent_id, root_id, content, created_at, edited_at, likes_count, replies_count, ${AUTHOR}`
 const BASIC = `id, post_id, user_id, content, created_at, ${AUTHOR}`
 

@@ -207,7 +207,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
       const { data: saved, error: saveError } = await supabase
         .from('posts')
         .insert({ user_id: user.id, content: toContent(body), tags: [`quote:${post.id}`, ...extractHashtags(body)], type: null, image_url: imageUrl })
-        .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak)')
+        .select('*, profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)')
         .single()
       if (saveError) throw saveError
 
@@ -237,9 +237,6 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
           window.dispatchEvent(new CustomEvent('profile-updated', {
             detail: { consistency_score: streak.streak, badge_level: streak.badgeLevel, last_post_date: new Date().toISOString().split('T')[0] },
           }))
-          if ('isNewBadgeEarned' in streak && streak.isNewBadgeEarned) {
-            window.dispatchEvent(new CustomEvent('badge-earned', { detail: { level: streak.badgeLevel, streak: streak.streak } }))
-          }
         }
         router.refresh()
       })().catch(err => console.warn('After quote:', err))
