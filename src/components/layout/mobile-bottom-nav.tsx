@@ -1,5 +1,6 @@
 'use client'
 
+import { stillAvatar } from "@/lib/still-avatar"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -185,7 +186,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
             : 'opacity-90 hover:opacity-100'
         }`}>
           <img 
-            src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${profile?.full_name || 'User'}&background=7C3AED&color=fff`} 
+            src={stillAvatar(profile?.avatar_url) || `https://ui-avatars.com/api/?name=${profile?.full_name || 'User'}&background=7C3AED&color=fff`} 
             alt="Profile" 
             className="w-6 h-6 rounded-full object-cover"
           />

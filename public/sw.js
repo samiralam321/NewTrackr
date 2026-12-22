@@ -1,6 +1,6 @@
 // Trackr PWA Service Worker
 // Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v2.8'
+const CACHE_NAME = 'trackr-v2.9'
 // Pages and images the user has seen, kept so the app still opens offline. Not wiped on update.
 const PAGES_CACHE = 'trackr-pages'
 const IMG_CACHE = 'trackr-img'

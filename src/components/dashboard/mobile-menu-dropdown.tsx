@@ -1,5 +1,6 @@
 'use client'
 
+import { stillAvatar } from "@/lib/still-avatar"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useRef, useCallback } from "react"
 import { SideDrawer } from "@/components/ui/smooth-sheet"
@@ -50,7 +51,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
         <img
-          src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=64`}
+          src={stillAvatar(profile?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=64`}
           alt=""
           width={32}
           height={32}

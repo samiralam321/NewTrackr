@@ -1,5 +1,6 @@
 "use client"
 
+import { stillAvatar } from "@/lib/still-avatar"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import React, { useState } from "react"
 import { Search, Shield, Calendar } from "lucide-react"
@@ -91,7 +92,7 @@ export function ArenaTopBar({
           className="hidden md:flex items-center pl-1 pr-1 py-1 rounded-full hover:opacity-90 transition-opacity cursor-pointer shrink-0"
         >
           <img
-            src={userAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(userName || "User")}&background=7628F5&color=fff&size=80`}
+            src={stillAvatar(userAvatar) || `https://ui-avatars.com/api/?name=${encodeURIComponent(userName || "User")}&background=7628F5&color=fff&size=80`}
             alt={userName || "User"}
             className="w-9 h-9 rounded-full object-cover ring-2 ring-purple-100 shadow-xs"
           />

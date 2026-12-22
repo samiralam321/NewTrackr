@@ -15,6 +15,7 @@ import {
   Check
 } from "lucide-react"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
+import { stillAvatar } from "@/lib/still-avatar"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -63,7 +64,7 @@ export default function NotificationsPage() {
 
       if (res?.data) {
         activeUserIdRef.current = res.userId
-        setNotifications(res.data)
+        setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
         setLoading(false)
       } else {
         setLoading(false)
@@ -92,7 +93,7 @@ export default function NotificationsPage() {
           // Fetch fresh aggregated notifications to ensure 100% active database likers and avatars
           fetchNotifications(currentUserId).then(res => {
             if (res?.data && isMounted) {
-              setNotifications(res.data)
+              setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
             }
           })
         })
@@ -105,7 +106,7 @@ export default function NotificationsPage() {
           if (!isMounted) return
           fetchNotifications(currentUserId).then(res => {
             if (res?.data && isMounted) {
-              setNotifications(res.data)
+              setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
             }
           })
         })
@@ -401,7 +402,7 @@ export default function NotificationsPage() {
                                 className="group/avatar relative block cursor-pointer select-none"
                               >
                                 <img
-                                  src={actor.avatar_url || getFallbackAvatar(actor.full_name)}
+                                  src={stillAvatar(actor.avatar_url) || getFallbackAvatar(actor.full_name)}
                                   alt={actor.full_name}
                                   className="w-8 h-8 rounded-full object-cover border border-white/80 dark:border-white/20 shadow-2xs group-hover/avatar:scale-110 group-hover/avatar:opacity-90 transition-all duration-150"
                                   decoding="async"
@@ -461,7 +462,7 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter(n => !n.is_read).length
 
   return (
-    <TimelineLayout>
+    <TimelineLayout paged>
         <ColumnHeader
           title="Notifications"
           right={unreadCount > 0 ? (
@@ -507,6 +508,7 @@ export default function NotificationsPage() {
           </div>
         )}
 
+        <div className="flex-1 min-h-0">
         <SwipePager
           index={TABS.findIndex(t => t.id === activeTab)}
           onIndexChange={i => setActiveTab(TABS[i].id)}
@@ -514,6 +516,7 @@ export default function NotificationsPage() {
         >
           {panels}
         </SwipePager>
+        </div>
     </TimelineLayout>
   )
 }

@@ -14,17 +14,20 @@ export function TimelineLayout({
   profile,
   currentUserId,
   sidebar = true,
+  paged = false,
 }: {
   children: React.ReactNode
   profile?: Profile
   currentUserId?: string
   sidebar?: boolean
+  /** The column stays put and its content (a SwipePager) scrolls by itself */
+  paged?: boolean
 }) {
   return (
     <div className="flex h-full w-full overflow-hidden bg-white dark:bg-black">
       <main
         id="main-feed-container"
-        className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0"
+        className={`${paged ? "flex flex-col overflow-hidden" : "overflow-y-auto"} flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0`}
       >
         {children}
       </main>

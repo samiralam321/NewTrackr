@@ -1,5 +1,6 @@
 'use client'
 
+import { stillAvatar } from "@/lib/still-avatar"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User, Palette } from "lucide-react"
@@ -371,7 +372,7 @@ export function Sidebar({ profile }: { profile?: any }) {
             className="flex items-center gap-2.5 min-w-0 flex-1 p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors group cursor-pointer"
           >
             <img 
-              src={profileState?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
+              src={stillAvatar(profileState?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
               alt="Profile" 
               width={40}
               height={40}

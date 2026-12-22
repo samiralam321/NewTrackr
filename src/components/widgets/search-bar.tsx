@@ -1,5 +1,6 @@
 'use client'
 
+import { stillAvatar } from "@/lib/still-avatar"
 import { useState, useEffect, useRef } from "react"
 import { Search, Bell, Sun, Moon, X, User } from "lucide-react"
 import Link from "next/link"
@@ -296,7 +297,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
         <img
           src={
             (!imageError && (profileState?.avatar_url || userProfile?.avatar_url))
-              ? (profileState?.avatar_url || userProfile?.avatar_url)!
+              ? stillAvatar(profileState?.avatar_url || userProfile?.avatar_url)!
               : `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || userProfile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`
           }
           alt={profileState?.full_name || userProfile?.full_name || "Profile"}
