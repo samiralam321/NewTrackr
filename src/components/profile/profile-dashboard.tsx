@@ -121,10 +121,11 @@ export function ProfileDashboard({
     }
 
     window.addEventListener('profile-updated', handleProfileUpdate)
-    window.addEventListener('post-created', () => setPostsCountState(prev => prev + 1))
+    const countPost = () => setPostsCountState(prev => prev + 1)
+    window.addEventListener('post-created', countPost)
     return () => {
       window.removeEventListener('profile-updated', handleProfileUpdate)
-      window.removeEventListener('post-created', () => setPostsCountState(prev => prev + 1))
+      window.removeEventListener('post-created', countPost)
     }
   }, [])
 

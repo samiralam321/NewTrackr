@@ -120,7 +120,7 @@ export function InstallPWA() {
       {/* 1. Instant Floating Banner (Fixed prominently at top on mobile, bottom on desktop) */}
       <aside
         aria-label="Install Trackr App"
-        className="fixed top-3 left-3 right-3 sm:top-auto sm:bottom-6 sm:right-6 sm:left-auto sm:w-96 z-[99999] bg-white/98 dark:bg-[#1A1A24]/98 backdrop-blur-lg border border-violet-300 dark:border-violet-700/50 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-2xl shadow-violet-900/20 dark:shadow-black/70 animate-in fade-in slide-in-from-top-4 sm:slide-in-from-bottom-6 duration-200 transition-all"
+        className="fixed top-3 left-3 right-3 sm:top-auto sm:bottom-6 sm:right-6 sm:left-auto sm:w-96 z-[90] bg-white/98 dark:bg-[#1A1A24]/98 backdrop-blur-lg border border-violet-300 dark:border-violet-700/50 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-2xl shadow-violet-900/20 dark:shadow-black/70 animate-in fade-in slide-in-from-top-4 sm:slide-in-from-bottom-6 duration-200 transition-all"
       >
         <div className="flex items-center gap-3">
           {/* App Logo */}

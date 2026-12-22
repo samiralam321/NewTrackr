@@ -1,12 +1,15 @@
 'use client'
 
 import { StreakFlame } from "@/components/ui/streak-flame"
-import { pageZoom } from "@/lib/layout-width"
+import { pageZoom, layoutWidth } from "@/lib/layout-width"
+import { stillAvatar } from "@/lib/still-avatar"
 import { useBackToClose } from "@/lib/overlay-history"
 import { extractHashtags } from "@/lib/explore/trending"
-import { useState, useRef, useEffect, useMemo } from "react"
+import { useState, useRef, useEffect, useMemo, useCallback } from "react"
+import { flushSync } from "react-dom"
+import Link from "next/link"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
-import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold } from "lucide-react"
+import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold, Lightbulb, CircleCheck, Hammer, Rocket, CircleHelp, Check } from "lucide-react"
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
@@ -32,7 +35,17 @@ async function shrinkImage(file: File): Promise<Blob> {
   }
 }
 
-const PROMPTS = ["Today I learned ", "Solved ", "Built ", "Shipped ", "Stuck on "]
+const PROMPTS = [
+  { text: "Today I learned ", icon: Lightbulb },
+  { text: "Solved ", icon: CircleCheck },
+  { text: "Built ", icon: Hammer },
+  { text: "Shipped ", icon: Rocket },
+  { text: "Stuck on ", icon: CircleHelp },
+]
+
+// The keyboard's height from last time, so the toolbar is already in place when the keyboard comes up
+const KEYBOARD_KEY = "trackr_keyboard"
+const savedKeyboard = () => { try { return Number(localStorage.getItem(KEYBOARD_KEY)) || 0 } catch { return 0 } }
 
 export function MobilePostDrawer({ profile }: { profile?: any }) {
   const pathname = usePathname()
@@ -43,30 +56,60 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const [showEmojis, setShowEmojis] = useState(false)
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false)
   const [attachedSnippet, setAttachedSnippet] = useState<CodeSnippetData | null>(null)
-  // The part of the screen the keyboard leaves visible. Android can also scroll the page when the
-  // keyboard opens, so the sheet follows both the visible height and its offset from the top.
-  const [visibleBox, setVisibleBox] = useState<{ top: number; height: number } | null>(null)
+  // Built in a quiet moment after the page has loaded, then kept: a tap only has to slide it in
+  const [ready, setReady] = useState(false)
+  const [posted, setPosted] = useState<string | null>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (layoutWidth() >= 768) return
+    const build = () => setReady(true)
+    if (!("requestIdleCallback" in window)) { const t = setTimeout(build, 1500); return () => clearTimeout(t) }
+    const id = requestIdleCallback(build, { timeout: 4000 })
+    return () => cancelIdleCallback(id)
+  }, [])
+
+  // The part of the screen the keyboard leaves visible. Android can also scroll the page when the keyboard
+  // opens, so the content follows the visible height and its offset. Written straight to the element: drawing
+  // the whole composer again for every keyboard step made it stutter.
+  const place = useCallback((top: number, height: number) => {
+    const el = areaRef.current
+    if (!el) return
+    el.style.top = `${top}px`
+    el.style.height = `${height}px`
+  }, [])
 
   useEffect(() => {
     const vv = window.visualViewport
     if (!isOpen || !vv) return
-    const update = () => { const z = pageZoom(); setVisibleBox({ top: Math.round(vv.offsetTop / z), height: Math.round(vv.height / z) }) }
-    const first = requestAnimationFrame(update)
-    vv.addEventListener("resize", update)
-    vv.addEventListener("scroll", update)
-    return () => {
-      cancelAnimationFrame(first)
-      vv.removeEventListener("resize", update)
-      vv.removeEventListener("scroll", update)
-      setVisibleBox(null)
+    const fit = () => {
+      const z = pageZoom()
+      place(Math.round(vv.offsetTop / z), Math.round(vv.height / z))
+      const keyboard = Math.round((window.innerHeight - vv.height) / z)
+      if (keyboard > 150 && vv.scale === 1) try { localStorage.setItem(KEYBOARD_KEY, String(keyboard)) } catch {}
     }
-  }, [isOpen])
+    const late = setTimeout(fit, 900) // no keyboard came up (e.g. a Bluetooth one): use the whole screen
+    vv.addEventListener("resize", fit)
+    vv.addEventListener("scroll", fit)
+    return () => {
+      clearTimeout(late)
+      vv.removeEventListener("resize", fit)
+      vv.removeEventListener("scroll", fit)
+    }
+  }, [isOpen, place])
+
+  useEffect(() => {
+    if (!posted) return
+    const t = setTimeout(() => setPosted(null), 3400)
+    return () => clearTimeout(t)
+  }, [posted])
+
   const quickEmojis = ["🚀", "🔥", "💡", "💻", "🐛", "✅", "🎉", "👀", "🙌", "🧠", "📚", "⚡", "🏆", "😅", "🤝", "💪", "🎯", "📈", "☕", "❤️"]
   const [error, setError] = useState<string | null>(null)
   const DRAFT_KEY = "trackr_compose_draft"
   
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const supabase = createClient()
+  const [supabase] = useState(createClient)
   const router = useRouter()
 
   const getEditor = () => document.querySelector('.mobile-rich-editor') as HTMLElement | null
@@ -189,23 +232,6 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     return () => clearTimeout(t)
   }, [content, plainText, isOpen])
 
-  // Keyboard up straight away, cursor in the box
-  useEffect(() => {
-    if (!isOpen) return
-    const id = requestAnimationFrame(() => {
-      const editor = getEditor()
-      if (!editor) return
-      editor.focus()
-      const r = document.createRange()
-      r.selectNodeContents(editor)
-      r.collapse(false)
-      const sel = window.getSelection()
-      sel?.removeAllRanges()
-      sel?.addRange(r)
-    })
-    return () => cancelAnimationFrame(id)
-  }, [isOpen])
-
   const resetForm = () => {
     setContent("")
     setImageFile(null)
@@ -220,13 +246,31 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       const draft = localStorage.getItem(DRAFT_KEY)
       if (draft) setContent(draft)
     } catch {}
-    setIsOpen(true)
+    show()
+  }
+
+  // In the same tap: the screen starts moving and the keyboard comes up, nothing waits for anything
+  const show = () => {
+    flushSync(() => { setReady(true); setPosted(null); setIsOpen(true) })
+    const z = pageZoom()
+    const portrait = window.innerHeight > window.innerWidth
+    const visible = window.innerHeight / z - (portrait ? savedKeyboard() : 0)
+    if (visible > 200) place(0, Math.round(visible))
+    const editor = getEditor()
+    if (!editor) return
+    editor.focus({ preventScroll: true })
+    const r = document.createRange()
+    r.selectNodeContents(editor)
+    r.collapse(false)
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(r)
   }
 
   // "Post to feed" from elsewhere in the app (e.g. Daily Arena results) opens this composer pre-filled
   const openWithRef = useRef<(text: string) => void>(() => {})
   useEffect(() => {
-    openWithRef.current = (text: string) => { resetForm(); setContent(text); setIsOpen(true) }
+    openWithRef.current = (text: string) => { resetForm(); setContent(text); show() }
   })
   useEffect(() => {
     const onCompose = (e: Event) => {
@@ -258,7 +302,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Closing keeps the text as a draft; only the attachments are dropped
   const handleClose = () => {
     if (isSubmitting) return
+    getEditor()?.blur()
     setShowEmojis(false)
+    setMentionQuery(null)
     setIsOpen(false)
   }
 
@@ -306,14 +352,48 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     }
   }
 
+  // Streak and badges, after the post is out
+  const updateStreak = async (userId: string, streakBefore: Awaited<ReturnType<typeof getStreakSnapshot>>) => {
+    try {
+      const result = await updateUserStreakAndBadge(supabase, userId, streakBefore)
+      if (result) {
+        window.dispatchEvent(
+          new CustomEvent('profile-updated', {
+            detail: {
+              consistency_score: result.streak,
+              badge_level: result.badgeLevel,
+              last_post_date: new Date().toISOString().split('T')[0]
+            }
+          })
+        )
+
+        if ('isNewBadgeEarned' in result && result.isNewBadgeEarned) {
+          window.dispatchEvent(
+            new CustomEvent('badge-earned', {
+              detail: {
+                level: result.badgeLevel,
+                streak: result.streak,
+              },
+            })
+          )
+        }
+      }
+    } catch (streakErr) {
+      console.error("Error updating streak/badge on mobile post:", streakErr)
+    }
+  }
+
   const handlePost = async () => {
     if (!canPost) return
     setError(null)
 
     setIsSubmitting(true)
     try {
-      const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user) throw new Error("Not authenticated")
+      // Read from the phone, not the network: the database checks who is posting anyway
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user ?? (await supabase.auth.getUser()).data.user
+      if (!user) throw new Error("Not authenticated")
+      const snapshot = getStreakSnapshot(supabase, user.id).catch(() => null)
 
       let imageUrl = null
 
@@ -322,7 +402,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         // mobile data and the feed loads light images for everyone
         const upload = await shrinkImage(imageFile)
         const fileExt = upload.type === 'image/webp' ? 'webp' : imageFile.name.split('.').pop()
-        const fileName = `${userData.user.id}-${Date.now()}.${fileExt}`
+        const fileName = `${user.id}-${Date.now()}.${fileExt}`
         const { error: uploadError } = await supabase.storage
           .from('post_images')
           .upload(fileName, upload, { contentType: upload.type, cacheControl: '31536000' })
@@ -344,9 +424,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         ? (body ? `${body}\n\n${finalSnippetBlock}` : finalSnippetBlock)
         : body
 
-      const streakBefore = await getStreakSnapshot(supabase, userData.user.id)
+      const streakBefore = await snapshot
       const { data: insertedPost, error } = await supabase.from('posts').insert({
-        user_id: userData.user.id,
+        user_id: user.id,
         content: finalPostContent,
         tags: extractHashtags(finalPostContent),
         type: null,
@@ -358,6 +438,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         comments(user_id, id),
         bookmarks(user_id)
       `).single()
+
+      if (error) throw error
 
       if (insertedPost) {
         const formattedNewPost = {
@@ -372,50 +454,23 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         window.dispatchEvent(new CustomEvent('post-created', { detail: formattedNewPost }))
       }
 
-      if (error) throw error
-
       // Notify everyone tagged (picked from suggestions or typed, any letter case)
       if (insertedPost) {
         const knownIds = pickedMentionsRef.current
           .filter(m => plainText.toLowerCase().includes(`@${m.handle.toLowerCase()}`))
           .map(m => m.id)
-        void notifyMentions(supabase, { text: plainText, actorId: userData.user.id, postId: insertedPost.id, knownIds })
+        void notifyMentions(supabase, { text: plainText, actorId: user.id, postId: insertedPost.id, knownIds })
       }
 
-      // Update streak and handle badge achievements
-      try {
-        const result = await updateUserStreakAndBadge(supabase, userData.user.id, streakBefore)
-        if (result) {
-          window.dispatchEvent(
-            new CustomEvent('profile-updated', {
-              detail: {
-                consistency_score: result.streak,
-                badge_level: result.badgeLevel,
-                last_post_date: new Date().toISOString().split('T')[0]
-              }
-            })
-          )
-
-          if ('isNewBadgeEarned' in result && result.isNewBadgeEarned) {
-            window.dispatchEvent(
-              new CustomEvent('badge-earned', {
-                detail: {
-                  level: result.badgeLevel,
-                  streak: result.streak,
-                },
-              })
-            )
-          }
-        }
-      } catch (streakErr) {
-        console.error("Error updating streak/badge on mobile post:", streakErr)
-      }
-
-      // Reset form
+      // It is saved: close now, and let the streak and page numbers catch up afterwards
       try { localStorage.removeItem(DRAFT_KEY) } catch {}
-      resetForm()
+      getEditor()?.blur()
       setIsOpen(false)
-      router.refresh()
+      setPosted(insertedPost?.id ?? null)
+      setTimeout(() => {
+        resetForm()
+        void updateStreak(user.id, streakBefore).then(() => router.refresh())
+      }, 320)
     } catch (error) {
       console.error("Error posting:", error)
       setError(navigator.onLine === false
@@ -426,12 +481,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     }
   }
 
-  // Not on Messages (it has its own composer). On the Arena only the floating button hides (it would cover
-  // the quiz); the composer stays available for "Post to feed" from the results.
-  if (pathname?.startsWith('/messages')) {
-    return null;
-  }
-  const hideFab = pathname?.startsWith('/challenges')
+  // No floating button on Messages (it has its own composer) or in the Arena (it would cover the quiz)
+  const hideFab = pathname?.startsWith('/messages') || pathname?.startsWith('/challenges')
 
   const LIMIT = 500
   const used = plainText.length
@@ -449,7 +500,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Toolbar taps must not steal focus, or the keyboard drops on every tap
   const keepFocus = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault()
   const tool = (active: boolean) =>
-    `w-10 h-10 rounded-full flex items-center justify-center text-violet-600 active:bg-violet-600/10 transition-colors ${active ? 'bg-violet-600/10' : ''}`
+    `w-11 h-11 rounded-full flex items-center justify-center text-violet-600 dark:text-violet-400 active:bg-violet-600/15 transition-colors ${active ? 'bg-violet-600/10' : ''}`
 
   return (
     <>
@@ -463,74 +514,80 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         <PenLine className="w-6 h-6 stroke-[2.2]" />
       </button>}
 
-      {isOpen && (
+      {posted && !isOpen && (
+        <div className="md:hidden fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center pointer-events-none">
+          <div role="status" className="posted-pill pointer-events-auto flex items-center gap-2.5 h-11 pl-2.5 pr-1.5 rounded-full bg-[#0f1419] dark:bg-[#e7e9ea] text-white dark:text-[#0f1419] text-[14px] font-semibold shadow-lg">
+            <span className="w-6 h-6 rounded-full bg-violet-600 text-white flex items-center justify-center"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
+            Posted
+            <Link href={`/post/${posted}`} onClick={() => setPosted(null)} className="h-8 px-3 rounded-full bg-white/15 dark:bg-black/10 flex items-center font-bold">View</Link>
+          </div>
+        </div>
+      )}
+
+      {ready && <>
+        <div className="composer-scrim md:hidden fixed inset-0 z-[99] bg-black/40" data-state={isOpen ? "open" : "closed"} aria-hidden="true" />
         <div
           onPaste={handleGlobalPaste}
-          role="dialog"
-          aria-modal="true"
-          aria-label="New post"
-          style={visibleBox ? { top: `${visibleBox.top}px`, height: `${visibleBox.height}px` } : undefined}
-          className="md:hidden fixed inset-x-0 top-0 h-[100dvh] z-[100] bg-white dark:bg-black flex flex-col animate-in slide-in-from-bottom-6 fade-in duration-200"
+          role={isOpen ? "dialog" : undefined}
+          aria-modal={isOpen ? "true" : undefined}
+          aria-label={isOpen ? "New post" : undefined}
+          data-state={isOpen ? "open" : "closed"}
+          className="composer md:hidden fixed inset-0 z-[100] bg-white dark:bg-black"
         >
+        <div ref={areaRef} className="absolute inset-x-0 top-0 h-full flex flex-col">
           {/* Top bar: close, then Post */}
-          <div className="flex items-center justify-between pl-2 pr-3 h-[52px] shrink-0">
+          <div className="relative flex items-center justify-between pl-2 pr-4 h-14 shrink-0">
             <button
               onClick={handleClose}
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10 transition-colors"
               aria-label="Close (your text is kept as a draft)"
             >
-              <X className="w-[22px] h-[22px]" strokeWidth={2} />
+              <X className="w-[23px] h-[23px]" strokeWidth={2} />
             </button>
             <button
+              onPointerDown={keepFocus}
               onClick={handlePost}
               disabled={!canPost}
-              className={`h-9 min-w-[68px] px-4 rounded-full text-[15px] font-bold text-white transition-colors flex items-center justify-center ${
-                canPost ? 'bg-violet-600 active:bg-violet-700' : 'bg-violet-600/45'
+              className={`h-9 min-w-[76px] px-5 rounded-full text-[15px] font-bold text-white transition-[background-color,transform] duration-150 active:scale-95 flex items-center justify-center ${
+                canPost || isSubmitting ? 'bg-violet-600' : 'bg-violet-600/40'
               }`}
             >
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Post'}
+              {isSubmitting ? 'Posting…' : 'Post'}
             </button>
+            {isSubmitting && (
+              <div className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden" aria-hidden="true"><div className="composer-sending h-full w-full" /></div>
+            )}
           </div>
 
           {/* Writing area */}
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 flex gap-3">
-            <img
-              src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff`}
-              alt=""
-              className="w-10 h-10 rounded-full object-cover shrink-0 mt-1"
-            />
-            <div className="flex-1 min-w-0 flex flex-col">
-              <div className="flex items-center gap-1 text-[13px] text-[#536471] dark:text-[#71767b] pt-1">
-                <StreakFlame days={streak} className="w-3.5 h-3.5" />
-                <span>{streakLine}</span>
+          <div
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 flex flex-col"
+            onClick={e => { if (e.target === e.currentTarget) getEditor()?.focus() }}
+          >
+            <div className="composer-rise flex items-center gap-3 pt-1">
+              <img
+                src={stillAvatar(profile?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff`}
+                alt=""
+                className="w-11 h-11 rounded-full object-cover shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-[15px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{profile?.full_name || 'You'}</p>
+                <p className="flex items-center gap-1 text-[13px] leading-[18px] text-[#536471] dark:text-[#71767b]">
+                  <StreakFlame days={streak} className="w-3.5 h-3.5" />
+                  <span className="truncate">{streakLine}</span>
+                </p>
               </div>
-
+            </div>
+            <div className="composer-rise min-w-0 flex flex-col pt-2" style={{ '--i': 1 } as React.CSSProperties}>
               <RichTextEditor
                 value={content}
                 onChange={onEditorChange}
                 onKeyDown={handleKeyDown}
                 onPasteImage={handlePasteImage}
                 placeholder="What did you work on today?"
-                className={`w-full text-[19px] leading-[1.4] bg-transparent mobile-rich-editor text-[#0f1419] dark:text-[#e7e9ea] border-none px-0 py-2 focus-visible:ring-0 ${imageFile || attachedSnippet ? 'min-h-[44px]' : 'min-h-[120px]'}`}
-                placeholderClassName="text-[19px] text-[#536471] dark:text-[#71767b] px-0 py-2"
+                className={`w-full text-[20px] leading-[1.4] bg-transparent mobile-rich-editor caret-violet-600 text-[#0f1419] dark:text-[#e7e9ea] border-none px-0 py-2 focus-visible:ring-0 ${imageFile || attachedSnippet ? 'min-h-[44px]' : 'min-h-[120px]'}`}
+                placeholderClassName="text-[20px] text-[#536471] dark:text-[#71767b] px-0 py-2"
               />
-
-              {/* Starters when the box is empty */}
-              {!plainText.trim() && !imageFile && !attachedSnippet && (
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {PROMPTS.map(p => (
-                    <button
-                      key={p}
-                      type="button"
-                      onPointerDown={keepFocus}
-                      onClick={() => insertAtCaret(p)}
-                      className="h-8 px-3 rounded-full border border-[#cfd9de] dark:border-[#333639] text-[14px] font-medium text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10"
-                    >
-                      {p.trim()}…
-                    </button>
-                  ))}
-                </div>
-              )}
 
               {attachedSnippet && (
                 <SnippetAttachment snippet={attachedSnippet} onEdit={() => setIsCodeModalOpen(true)} onRemove={() => setAttachedSnippet(null)} className="mt-3" />
@@ -620,8 +677,26 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             </div>
           )}
 
+          {/* Starters, within reach of the thumb, while the box is empty */}
+          {!plainText.trim() && !imageFile && !attachedSnippet && !showEmojis && mentionQuery === null && (
+            <div className="composer-rise composer-chips shrink-0 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3" style={{ '--i': 2 } as React.CSSProperties}>
+              {PROMPTS.map(({ text, icon: Icon }) => (
+                <button
+                  key={text}
+                  type="button"
+                  onMouseDown={keepFocus}
+                  onClick={() => insertAtCaret(text)}
+                  className="shrink-0 h-9 pl-2.5 pr-3.5 rounded-full bg-violet-600/[0.08] dark:bg-violet-400/[0.14] flex items-center gap-1.5 text-[14px] font-semibold text-violet-700 dark:text-violet-300 active:bg-violet-600/20 transition-colors"
+                >
+                  <Icon className="w-4 h-4" strokeWidth={2.2} />
+                  {text.trim()}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Toolbar: sits on the keyboard because the sheet follows the visible viewport */}
-          <div className="flex items-center justify-between pl-2 pr-4 h-[50px] border-t border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0 pb-[env(safe-area-inset-bottom,0px)] box-content">
+          <div className="flex items-center justify-between pl-1.5 pr-4 h-[52px] border-t border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0 pb-[env(safe-area-inset-bottom,0px)] box-content">
             <div className="flex items-center">
               <input
                 type="file"
@@ -665,7 +740,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             )}
           </div>
         </div>
-      )}
+        </div>
+      </>}
 
       <CodeSnippetModal
         open={isCodeModalOpen}
