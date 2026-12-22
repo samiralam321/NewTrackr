@@ -7,6 +7,7 @@
  *    another app, the scroll position of the page is put back once it has loaded again
  */
 
+import { visibleMains } from "@/lib/utils/scroll"
 import { useEffect } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { installOverlayHistory } from "@/lib/overlay-history"
@@ -14,7 +15,7 @@ import { installOverlayHistory } from "@/lib/overlay-history"
 const KEY = (path: string) => `trackr_scroll:${path}`
 
 function scrollers() {
-  return Array.from(document.querySelectorAll<HTMLElement>("main")).filter(el => el.scrollHeight > el.clientHeight)
+  return visibleMains().filter(el => el.scrollHeight > el.clientHeight)
 }
 
 // Where the app was, so a cold start after Android closed it opens the same screen (read by the proxy)
@@ -45,7 +46,7 @@ export function AppShellEffects() {
 
     const save = () => {
       try {
-        const tops = Array.from(document.querySelectorAll<HTMLElement>("main")).map(el => Math.round(el.scrollTop))
+        const tops = visibleMains().map(el => Math.round(el.scrollTop))
         const value = JSON.stringify({ tops, y: Math.round(window.scrollY) })
         sessionStorage.setItem(KEY(path()), value)
         // Survives Android closing the app completely (sessionStorage does not)
@@ -72,7 +73,7 @@ export function AppShellEffects() {
           const started = Date.now()
           // The feed loads in after the first paint, so keep trying until it is tall enough (max 5s)
           const attempt = () => {
-            const mains = Array.from(document.querySelectorAll<HTMLElement>("main"))
+            const mains = visibleMains()
             let done = true
             saved.tops.forEach((top, i) => {
               const el = mains[i]

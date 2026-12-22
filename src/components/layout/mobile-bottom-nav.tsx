@@ -5,11 +5,13 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Home, Trophy, Bell, Mail } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { scrollToFeedTop } from "@/lib/utils/scroll"
+import { tapTab, useShownPath } from "@/lib/nav/tabs"
+import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 
 export function MobileBottomNav({ profile }: { profile?: any }) {
   const pathname = usePathname()
+  const shownPath = useShownPath()
   const router = useRouter()
   const [hideNav, setHideNav] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -24,7 +26,16 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
     }
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 3000 }) : run()), 1200)
-    return () => clearTimeout(t)
+    // Page data lasts 5 minutes: renew it before it runs out, and when coming back from another app
+    let last = Date.now()
+    const renew = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - last < 240_000) return
+      last = Date.now()
+      run()
+    }
+    const every = setInterval(renew, 60_000)
+    document.addEventListener('visibilitychange', renew)
+    return () => { clearTimeout(t); clearInterval(every); document.removeEventListener('visibilitychange', renew) }
   }, [router])
 
   useEffect(() => {
@@ -110,22 +121,24 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   ]
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (pathname === href || (href === '/dashboard' && pathname === '/')) {
+    if (shownPath === href && pathname === href) {
       e.preventDefault()
-      const scroller = document.getElementById('main-feed-container')
+      const scroller = visibleScroller()
       // Already at the top: tapping again refreshes (X does the same)
       if (scroller && scroller.scrollTop <= 2) {
         window.dispatchEvent(new CustomEvent('trackr:pull-refresh'))
         return
       }
       scrollToFeedTop()
+      return
     }
+    tapTab(e, href)
   }
 
   return (
     <nav className="mobile-bottom-nav transition-opacity duration-200 md:hidden fixed bottom-0 left-0 right-0 h-[calc(3.35rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-[#eff3f4] dark:border-[#2f3336] flex items-center justify-around px-2 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
       {navItems.map((item) => {
-        const isActive = pathname === item.href
+        const isActive = shownPath === item.href
         return (
           <Link
             key={item.name}
@@ -143,7 +156,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
             className="flex flex-col items-center justify-center min-w-[50px] h-11 relative active:scale-90 transition-transform"
             aria-label={item.name}
           >
-            <div className={`flex items-center justify-center px-3.5 py-1 rounded-full transition-all duration-200 ${
+            <div className={`flex items-center justify-center px-3.5 py-1 rounded-full transition-colors duration-75 ${
               isActive 
                 ? 'bg-violet-100/80 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300' 
                 : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
@@ -167,7 +180,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
         aria-label="Profile"
       >
         <div className={`p-0.5 rounded-full transition-all ${
-          pathname === '/profile' 
+          shownPath === '/profile' 
             ? 'ring-2 ring-violet-600 ring-offset-2 dark:ring-offset-[#0B0A10]' 
             : 'opacity-90 hover:opacity-100'
         }`}>

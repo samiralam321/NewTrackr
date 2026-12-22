@@ -8,6 +8,7 @@
  * Both ask the feed to reload with a `trackr:feed-refresh` event; the feed calls `detail.done()` when finished.
  */
 
+import { visibleScroller } from "@/lib/utils/scroll"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
@@ -52,7 +53,7 @@ export function PullToRefresh({
   const refreshingRef = useRef(false)
 
   useEffect(() => {
-    const scroller = document.getElementById(scrollerId)
+    const scroller = visibleScroller(scrollerId)
     const el = ring.current
     if (!scroller || !el || !mounted) return
     if (!window.matchMedia("(max-width: 767px)").matches) return
@@ -181,7 +182,7 @@ export function FeedRefreshButton({ refreshServer = false, className = "ml-auto"
       onClick={async () => {
         if (spinning) return
         setSpinning(true)
-        document.getElementById("main-feed-container")?.scrollTo({ top: 0, behavior: "smooth" })
+        visibleScroller()?.scrollTo({ top: 0, behavior: "smooth" })
         if (refreshServer) router.refresh()
         await requestFeedRefresh()
         setSpinning(false)

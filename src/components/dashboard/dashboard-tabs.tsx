@@ -6,7 +6,7 @@ import { Feed } from "@/components/dashboard/feed"
 import { InlinePostComposer } from "@/components/dashboard/inline-post-composer"
 import { OpportunitiesFeed } from "@/components/opportunities/opportunities-feed"
 import { motion } from "framer-motion"
-import { scrollToFeedTop } from "@/lib/utils/scroll"
+import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
 
 interface DashboardTabsProps {
   currentUserId?: string
@@ -83,7 +83,7 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
   // and stays smooth during Android's fling scrolling (moving it from JS on every scroll event
   // lagged a frame behind the page and flickered).
   useEffect(() => {
-    const scroller = document.getElementById("main-feed-container")
+    const scroller = visibleScroller()
     if (!scroller) return
     const root = document.documentElement
     const HIDE_AFTER = 106 // never hide while the header area itself is still in view

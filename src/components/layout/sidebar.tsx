@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User, Palette } from "lucide-react"
 import { AppearanceSheet } from "@/components/settings/appearance-sheet"
+import { tapTab, useShownPath } from "@/lib/nav/tabs"
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
@@ -19,6 +20,7 @@ import { LogoutModal } from "@/components/auth/logout-modal"
 
 export function Sidebar({ profile }: { profile?: any }) {
   const pathname = usePathname()
+  const shownPath = useShownPath()
   const router = useRouter()
   const [profileState, setProfileState] = useState(profile)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -242,10 +244,12 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (pathname === href || (href === '/dashboard' && pathname === '/')) {
+    if (shownPath === href && pathname === href) {
       e.preventDefault()
       scrollToFeedTop()
+      return
     }
+    tapTab(e, href)
   }
 
   return (
@@ -265,7 +269,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       {/* Nav Items - Twitter Navigation Rhythm (20-21px bold typography, 24px icons, rounded-full hover) */}
       <nav className="flex flex-col gap-2 xl:gap-2.5 my-1 shrink-0">
         {navItems.map((item) => {
-          const isActive = pathname === item.href
+          const isActive = shownPath === item.href
           return (
             <Link
               key={item.name}

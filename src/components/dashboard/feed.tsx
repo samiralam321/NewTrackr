@@ -1,5 +1,6 @@
 'use client'
 
+import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
 import { Bookmark, Heart, MessageCircle, Repeat2, Send, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, AlertTriangle, Share2, Copy, Check, Link2 } from "lucide-react"
@@ -1198,7 +1199,7 @@ export function Feed({
 
   const showNewPosts = () => {
     setNewPostsCount(0)
-    document.getElementById('main-feed-container')?.scrollTo({ top: 0, behavior: 'smooth' })
+    visibleScroller()?.scrollTo({ top: 0, behavior: 'smooth' })
     window.scrollTo({ top: 0, behavior: 'smooth' })
     fetchPosts(false)
   }

@@ -54,9 +54,9 @@ const nextConfig: NextConfig = {
   // The India college list the College field searches (read from disk by /api/colleges)
   outputFileTracingIncludes: { "/api/colleges": ["./src/lib/colleges/colleges.txt"] },
   experimental: {
-    // Keep visited app pages in the client router cache for 30s, so going back to a tab
-    // (Home, Explore, Notifications...) is instant instead of a fresh server render.
-    staleTimes: { dynamic: 30, static: 180 },
+    // Page data stays in the client router cache for 5 minutes, so a tab never waits for the server.
+    // Feeds, notifications and messages load their own live data; TabKeeper refreshes Profile and Arena.
+    staleTimes: { dynamic: 300, static: 300 },
   },
   images: {
     remotePatterns: [

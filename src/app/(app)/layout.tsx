@@ -11,6 +11,7 @@ import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 import { ViewerProvider } from "@/components/layout/viewer-context"
 import { OfflineStatus } from "@/components/pwa/offline-status"
 import { Snowfall } from "@/components/settings/snowfall"
+import { TabKeeper } from "@/components/layout/tab-keeper"
 import { Suspense } from "react"
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +36,7 @@ export default async function AppLayout({
             <Sidebar profile={profile} />
           </div>
           <div className="flex-1 min-w-0 h-full overflow-hidden flex flex-col">
-            {children}
+            <TabKeeper>{children}</TabKeeper>
           </div>
         </div>
         <MobileBottomNav profile={profile} />

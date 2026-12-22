@@ -1,3 +1,14 @@
+/** The scrolling column of the page on screen. Tabs kept in the background have one too, so ids are not enough. */
+export function visibleScroller(id = 'main-feed-container'): HTMLElement | null {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(`#${id}`))
+  return all.find(el => el.getClientRects().length > 0) ?? null
+}
+
+/** Every <main> that is on screen (not in a background tab). */
+export function visibleMains(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('main')).filter(el => el.getClientRects().length > 0)
+}
+
 /**
  * Smoothly scrolls the main timeline feed (or current active main view / window) to the top,
  * matching the authentic Twitter/X interaction when clicking 'Home' or the active feed tab.
@@ -7,9 +18,7 @@ export function scrollToFeedTop() {
 
   // 1. Primary: Scroll the central timeline container on dashboard
   const mainFeed = 
-    document.getElementById('main-feed-container') || 
-    document.querySelector('main.overflow-y-auto') ||
-    document.querySelector('main')
+    visibleScroller() || visibleMains()[0]
 
   if (mainFeed) {
     mainFeed.scrollTo({

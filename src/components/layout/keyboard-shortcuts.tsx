@@ -60,7 +60,7 @@ export function KeyboardShortcuts() {
           window.dispatchEvent(new CustomEvent("open-post-modal"))
           break
         case "/": {
-          const input = document.querySelector<HTMLInputElement>("[data-global-search]")
+          const input = Array.from(document.querySelectorAll<HTMLInputElement>("[data-global-search]")).find(el => el.getClientRects().length > 0)
           if (input && input.offsetParent !== null) {
             e.preventDefault()
             input.focus()
