@@ -41,7 +41,7 @@ export const TICKS = [
   { level: 3, days: 100, name: 'Diamond Tick', color: '#8B5CF6' },
 ] as const
 
-export type StreakFields = { consistency_score?: number | null; last_post_date?: string | null }
+export type StreakFields = { id?: string | null; username?: string | null; consistency_score?: number | null; last_post_date?: string | null }
 
 export const plural = (days: number) => `${days} day${days === 1 ? '' : 's'}`
 
@@ -77,9 +77,12 @@ const tickFor = (streak: number) => [...TICKS].reverse().find(t => streak >= t.d
 /** Where someone stands: streak, tick held, next tick and the days left to it */
 export function getStreakStatus(p?: StreakFields | null) {
   const streak = liveStreak(p)
-  const next = TICKS.find(t => streak < t.days)
+  // The tick next to the name, so the two always agree: the creator holds Blue without a streak and works towards Golden
+  const held = getBadgeLevel(p?.consistency_score, p)
+  const next = TICKS.find(t => t.level > held)
   return {
     streak,
+    held,
     postedToday: !!streak && p?.last_post_date === streakToday(),
     tick: tickFor(streak),
     next,
@@ -89,9 +92,9 @@ export function getStreakStatus(p?: StreakFields | null) {
   }
 }
 
-/** Said right after the first post of a day */
-export function postedNote(streak: number) {
-  const next = TICKS.find(t => streak < t.days)
+/** Said right after the first post of a day. `held`: the level of the tick next to the name */
+export function postedNote(streak: number, held: number) {
+  const next = TICKS.find(t => t.level > held)
   return next ? `Day ${streak} of ${next.days} to your ${next.name}` : `Day ${streak} of your streak`
 }
 
@@ -195,8 +198,8 @@ export async function updateUserStreakAndBadge(
   }
 
   const oldStreak = getCurrentStreak(oldScore, baseline.last_post_date)
-  const level = tickFor(newStreak)?.level ?? 0
-  const isNewBadgeEarned = level > (tickFor(oldStreak)?.level ?? 0)
+  const level = getBadgeLevel(newStreak, { id: profile.id, username: profile.username })
+  const isNewBadgeEarned = level > getBadgeLevel(oldStreak, { id: profile.id, username: profile.username })
   if (isNewBadgeEarned && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('badge-earned', { detail: { level, streak: newStreak } }))
   }

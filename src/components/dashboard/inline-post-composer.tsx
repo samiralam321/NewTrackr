@@ -514,7 +514,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       setIsFocused(false)
       setShowEmojiPicker(false)
       setMentionQuery(null)
-      setStatusMessage({ text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak)}` : "Posted", type: 'success' })
+      setStatusMessage({ text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak, streakResult.badgeLevel)}` : "Posted", type: 'success' })
       setTimeout(() => setStatusMessage(null), 3500)
     } catch (err: any) {
       console.error("Posting error:", err)

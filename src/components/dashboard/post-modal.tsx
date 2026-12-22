@@ -579,7 +579,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
       resetForm()
       onClose()
       showToast({
-        text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak)}` : "Posted",
+        text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak, streakResult.badgeLevel)}` : "Posted",
         ...(newPost ? { action: { label: "View", href: `/post/${newPost.id}` } } : {}),
       })
     } catch (err: any) {

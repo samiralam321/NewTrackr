@@ -357,7 +357,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
           })
         )
 
-        if ('isNewDay' in result && result.isNewDay) setDayNote(postedNote(result.streak))
+        if ('isNewDay' in result && result.isNewDay) setDayNote(postedNote(result.streak, result.badgeLevel))
       }
     } catch (streakErr) {
       console.error("Error updating streak/badge on mobile post:", streakErr)
