@@ -805,3 +805,25 @@ html.dim .dark\:bg-\[\#0B0A10\]\/95{background-color:rgba(21,32,43,0.95)}
 html.dim .dark\:active\:bg-\[\#202327\]:active{background-color:#273340}
 html.dim .dark\:text-\[\#71767b\]{color:#8b98a5}
 :root{--sheet-bg:#fff}html.dark{--sheet-bg:#000}html.dim{--sheet-bg:#15202b}
+
+/* Edit profile: only transform and opacity move, so it stays smooth on slow phones */
+.bn-still *{animation:none!important}
+html[data-editing-profile] main .bn-root *{animation-play-state:paused!important}
+.ep-backdrop{transition:opacity 260ms ease-out}
+.ep-backdrop[data-starting-style],.ep-backdrop[data-ending-style]{opacity:0}
+.ep-popup{transition:transform 340ms cubic-bezier(0.22,0.9,0.3,1),opacity 200ms ease-out;will-change:transform}
+.ep-popup[data-starting-style],.ep-popup[data-ending-style]{transform:translate3d(0,100%,0)}
+.ep-popup[data-ending-style]{transition-duration:240ms,160ms;transition-timing-function:cubic-bezier(0.4,0,0.8,0.4)}
+@media (min-width:640px){
+  .ep-popup{transform:translate3d(-50%,-50%,0)}
+  .ep-popup[data-starting-style],.ep-popup[data-ending-style]{transform:translate3d(-50%,calc(-50% + 20px),0) scale(0.98);opacity:0}
+}
+.ep-form{transition:transform 280ms cubic-bezier(0.22,0.9,0.3,1)}
+.ep-form[data-behind]{transform:translate3d(-22%,0,0)}
+.ep-screen{animation:ep-in 280ms cubic-bezier(0.22,0.9,0.3,1) both}
+.ep-screen[data-out]{animation:ep-out 230ms cubic-bezier(0.4,0,0.7,0.6) both;pointer-events:none}
+.ep-ask{animation:ep-up 240ms cubic-bezier(0.22,0.9,0.3,1) both}
+@keyframes ep-in{from{transform:translate3d(100%,0,0)}to{transform:none}}
+@keyframes ep-out{from{transform:none}to{transform:translate3d(100%,0,0)}}
+@keyframes ep-up{from{transform:translate3d(0,100%,0)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.ep-popup,.ep-form,.ep-backdrop{transition:none}.ep-screen,.ep-screen[data-out],.ep-ask{animation-duration:1ms}}

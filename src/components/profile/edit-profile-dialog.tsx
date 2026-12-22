@@ -1,22 +1,26 @@
 'use client'
 
-import { CollegePicker } from "@/components/profile/college-picker"
-import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
+/**
+ * Edit profile. A full screen that slides up on phones, a dialog on desktop.
+ *
+ * The form is light so it opens at once: the only moving picture is the banner being edited. The avatar and
+ * banner sets, and the college search, are screens of their own that slide in when asked for, over a live
+ * preview, and their pictures stand still. The phone Back button goes back one screen.
+ */
+
+import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import { ArrowLeft, Camera, Check, ChevronRight, FileText, ImagePlus, Loader2, Paintbrush, Trash2, X } from "lucide-react"
+import { CollegeSearch } from "@/components/profile/college-picker"
 import { PROFILE_BANNERS, ProfileBanner, resolveBannerId } from "@/components/profile/profile-banners"
+import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
 import { useBackToClose } from "@/lib/overlay-history"
-import { useState, useRef, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { Loader2, Camera, UploadCloud, FileText, Trash2, Check, Link2, X } from "lucide-react"
 import { cleanUsername, validateUsernameFormat, getUserHandle } from "@/lib/utils/user"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
-import { 
-  validateFileSecurity, 
-  IMAGE_UPLOAD_CONSTRAINTS, 
+import {
+  validateFileSecurity,
+  IMAGE_UPLOAD_CONSTRAINTS,
   RESUME_UPLOAD_CONSTRAINTS,
   sanitizeText
 } from "@/lib/security/api-security"
@@ -34,231 +38,270 @@ type ProfileProps = {
   banner?: string | null
 }
 
+type Screen = "avatar" | "banner" | "college"
+type FormState = { dirty: boolean; back: (() => void) | null }
+type HandleState = { checking: boolean; available: boolean | null; error?: string }
+
+/** A new name every time, so a replaced file is never served from a cache */
+const fileName = (owner: string, file: File, fallback: string) => `${owner}-${Date.now()}.${file.name.split(".").pop()?.toLowerCase() || fallback}`
+
+const BIO_MAX = 500
+const INK = "text-[#0f1419] dark:text-[#e7e9ea]"
+const MUTED = "text-[#536471] dark:text-[#71767b]"
+const LINE = "border-[#eff3f4] dark:border-[#2f3336]"
+const FIELD = `w-full bg-transparent outline-none caret-violet-600 text-[16px] leading-6 ${INK} placeholder:text-[#536471] dark:placeholder:text-[#71767b]`
+const ROUND = `grid place-items-center w-10 h-10 shrink-0 rounded-full cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-95 transition-transform ${INK}`
+
 export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
   const [open, setOpen] = useState(false)
-  useBackToClose(open, () => setOpen(false))
-  const [isLoading, setIsLoading] = useState(false)
-  const [fullName, setFullName] = useState(profile.full_name || "")
-  const initialUsername = (profile.username || getUserHandle(profile.full_name)).replace(/^@+/, '')
-  const [username, setUsername] = useState(initialUsername)
-  const [usernameStatus, setUsernameStatus] = useState<{ checking: boolean; available: boolean | null; error?: string }>({
-    checking: false,
-    available: null
-  })
-  const usernameCheckTimeout = useRef<NodeJS.Timeout | null>(null)
-  const [website, setWebsite] = useState(profile.website || "")
-  const [bio, setBio] = useState(profile.bio || "")
-  const [college, setCollege] = useState(profile.college || "")
+  const [visit, setVisit] = useState(0) // a fresh form every time, even if reopened while it is still sliding away
+  // The form reports here, so Escape and tapping outside can go back one screen or ask about unsaved changes
+  const formRef = useRef<FormState>({ dirty: false, back: null })
+  const [asking, setAsking] = useState(false)
+  const close = useCallback(() => { formRef.current = { dirty: false, back: null }; setAsking(false); setOpen(false) }, [])
+  const requestClose = useCallback(() => { 
+    const { dirty, back } = formRef.current
+    if (back) back()
+    else if (dirty) setAsking(true)
+    else close()
+  }, [close])
+
+  // Pause the profile page's own animations underneath
+  useEffect(() => {
+    if (!open) return
+    const root = document.documentElement
+    root.setAttribute("data-editing-profile", "")
+    return () => root.removeAttribute("data-editing-profile")
+  }, [open])
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={next => { if (next) { setVisit(v => v + 1); setOpen(true) } else requestClose() }}>
+      <DialogPrimitive.Trigger className={`inline-flex items-center justify-center rounded-full h-9 px-4 text-[14px] font-bold border border-[#cfd9de] dark:border-[#536471] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.97] transition-transform cursor-pointer ${INK}`}>
+        Edit profile
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Backdrop className="ep-backdrop fixed inset-0 z-[999] bg-black/50" />
+        {/* clip, not hidden: a hidden box still scrolls when focus moves to a screen that is sliding in */}
+        <DialogPrimitive.Popup className="ep-popup fixed z-[1000] inset-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[600px] sm:h-[min(760px,90dvh)] sm:rounded-3xl overflow-clip bg-white dark:bg-black sm:shadow-[0_24px_64px_-16px_rgba(15,20,25,0.45)] outline-none">
+          <DialogPrimitive.Title className="sr-only">Edit profile</DialogPrimitive.Title>
+          <EditProfileForm key={visit} profile={profile} formRef={formRef} asking={asking} onKeep={() => setAsking(false)} onRequestClose={requestClose} onClose={close} />
+        </DialogPrimitive.Popup>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+/** One line of the form: the label on the left, the value beside it. */
+function Row({ label, htmlFor, children, note, error }: { label: string; htmlFor?: string; children: React.ReactNode; note?: React.ReactNode; error?: string }) {
+  return (
+    <div className={`ml-4 sm:ml-6 pr-4 sm:pr-6 border-b ${LINE}`}>
+      <div className="flex gap-3 py-[15px]">
+        <label htmlFor={htmlFor} className={`w-[86px] shrink-0 text-[15px] leading-6 ${MUTED}`}>{label}</label>
+        <div className="flex-1 min-w-0">
+          {children}
+          {error
+            ? <p role="alert" className="mt-1 text-[13px] leading-[18px] text-rose-600 dark:text-rose-400">{error}</p>
+            : note && <p className={`mt-1 text-[13px] leading-[18px] ${MUTED}`}>{note}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The top of the profile exactly as others will see it. */
+function Preview({ banner, avatar, name, onBanner, onAvatar }: { banner: string; avatar: string; name: string; onBanner?: () => void; onAvatar?: () => void }) {
+  const cover = (
+    <>
+      <ProfileBanner banner={banner} className="absolute inset-0" />
+      {onBanner && (
+        <span className="absolute left-3 sm:left-4 top-3 sm:top-4 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-black/60 text-white text-[13px] font-semibold">
+          <Paintbrush className="w-4 h-4" aria-hidden="true" />Change banner
+        </span>
+      )}
+    </>
+  )
+  const face = (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
+      <img src={avatar} alt="" className="w-full h-full rounded-full object-cover bg-white border-4 border-white dark:border-black" />
+      {onAvatar && (
+        <span className="absolute bottom-0 right-0 grid place-items-center w-9 h-9 rounded-full bg-violet-600 text-white border-[3px] border-white dark:border-black">
+          <Camera className="w-4 h-4" aria-hidden="true" />
+        </span>
+      )}
+    </>
+  )
+  const coverClass = "relative block w-full h-[128px] sm:h-[184px] overflow-hidden bg-[#f7f9f9] dark:bg-[#16181c]"
+  const faceClass = "absolute left-4 sm:left-6 -bottom-12 block w-24 h-24 sm:w-28 sm:h-28 rounded-full"
+  return (
+    <div className="relative mb-12">
+      {onBanner ? <button type="button" data-offline-ok aria-label="Change banner" onClick={onBanner} className={`${coverClass} cursor-pointer`}>{cover}</button> : <div className={coverClass}>{cover}</div>}
+      {onAvatar ? <button type="button" data-offline-ok aria-label={`Change photo of ${name || "your profile"}`} onClick={onAvatar} className={`${faceClass} cursor-pointer active:scale-95 transition-transform`}>{face}</button> : <div className={faceClass}>{face}</div>}
+    </div>
+  )
+}
+
+function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onClose }: {
+  profile: ProfileProps
+  formRef: React.RefObject<FormState>
+  asking: boolean
+  onKeep: () => void
+  onRequestClose: () => void
+  onClose: () => void
+}) {
+  // What the form started with. It stays put if the profile refreshes while it is open.
+  const [start] = useState(() => ({
+    fullName: profile.full_name || "",
+    username: (profile.username || getUserHandle(profile.full_name)).replace(/^@+/, ""),
+    website: profile.website || "",
+    bio: profile.bio || "",
+    college: profile.college || "",
+    banner: resolveBannerId(profile.banner, profile.id) as string,
+  }))
+  const [form, setForm] = useState(start)
+  const put = (patch: Partial<typeof start>) => { setForm(f => ({ ...f, ...patch })); setSaveError("") }
+  const { fullName, username, website, bio, college, banner } = form
+
+  const [handle, setHandle] = useState<HandleState>({ checking: false, available: null })
+  const handleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
-  // A Trackr avatar picked from the set (public/avatars), used instead of an upload
-  const [chosenAvatar, setChosenAvatar] = useState<string | null>(null)
-  const [banner, setBanner] = useState<string>(resolveBannerId(profile.banner, profile.id))
+  const [chosenAvatar, setChosenAvatar] = useState<string | null>(null) // a Trackr avatar, instead of an upload
   const [previewUrl, setPreviewUrl] = useState<string | null>(profile.avatar_url)
   const [resumeFile, setResumeFile] = useState<File | null>(null)
-  const [resumeUrl, setResumeUrl] = useState<string | null>(profile.resume_url || null)
-  const [resumeName, setResumeName] = useState<string | null>(profile.resume_name || null)
-  const [isDeletingResume, setIsDeletingResume] = useState(false)
-  
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const resumeInputRef = useRef<HTMLInputElement>(null)
-  const supabase = createClient()
-  const router = useRouter()
+  const [resumeRemoved, setResumeRemoved] = useState(false)
+  const [photoError, setPhotoError] = useState("")
+  const [resumeError, setResumeError] = useState("")
+  const [saveError, setSaveError] = useState("")
+  const [saving, setSaving] = useState(false)
 
-  // Keep dialog fields synchronized when dialog opens or profile changes
+  // The screen on top of the form. It stays mounted while it slides away.
+  const [screen, setScreen] = useState<Screen | null>(null)
+  const [last, setLast] = useState<Screen>("avatar")
+  const [onTop, setOnTop] = useState(false)
+  const show = (s: Screen) => { setLast(s); setScreen(s); setOnTop(true) }
+  const back = useCallback(() => setOnTop(false), [])
   useEffect(() => {
-    if (open) {
-      setFullName(profile.full_name || "")
-      const currentU = (profile.username || getUserHandle(profile.full_name)).replace(/^@+/, '')
-      setUsername(currentU)
-      setWebsite(profile.website || "")
-      setBio(profile.bio || "")
-      setCollege(profile.college || "")
-      setPreviewUrl(profile.avatar_url)
-      setResumeUrl(profile.resume_url || null)
-      setResumeName(profile.resume_name || null)
-      setAvatarFile(null)
-      setChosenAvatar(null)
-      setBanner(resolveBannerId(profile.banner, profile.id))
-      setResumeFile(null)
-      setIsDeletingResume(false)
-      setUsernameStatus({ checking: false, available: null })
-    }
-  }, [open, profile])
+    if (onTop || !screen) return
+    const t = setTimeout(() => setScreen(null), 280)
+    return () => clearTimeout(t)
+  }, [onTop, screen])
 
-  const handleUsernameChange = (val: string) => {
-    const clean = cleanUsername(val).replace(/\s+/g, '')
-    setUsername(clean)
+  useBackToClose(true, onRequestClose)
+  useBackToClose(onTop, back)
 
-    if (usernameCheckTimeout.current) clearTimeout(usernameCheckTimeout.current)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const resumeInput = useRef<HTMLInputElement>(null)
+  const ids = useId()
+  const router = useRouter()
+  const supabase = createClient()
 
-    if (!clean) {
-      setUsernameStatus({ checking: false, available: null })
-      return
-    }
+  const changed =
+    (Object.keys(start) as (keyof typeof start)[]).some(k => form[k] !== start[k]) ||
+    !!avatarFile || (!!chosenAvatar && chosenAvatar !== profile.avatar_url) || !!resumeFile || (resumeRemoved && !!profile.resume_name)
+  useEffect(() => { formRef.current = { dirty: changed, back: onTop ? back : null } }, [changed, onTop, back, formRef])
+  useEffect(() => () => clearTimeout(handleTimer.current), [])
+  // Free the picture picked from the phone when it is replaced or the form closes
+  useEffect(() => () => { if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl) }, [previewUrl])
 
-    const formatCheck = validateUsernameFormat(clean)
-    if (!formatCheck.valid) {
-      setUsernameStatus({ checking: false, available: false, error: formatCheck.error })
-      return
-    }
+  const takenBy = async (name: string) => {
+    const { data } = await supabase
+      .from("profiles")
+      .select("id")
+      .ilike("username", name.replace(/[\\%_]/g, "\\$&"))
+      .neq("id", profile.id)
+      .limit(1)
+    return !!data?.length
+  }
 
-    if (clean.toLowerCase() === initialUsername.toLowerCase()) {
-      setUsernameStatus({ checking: false, available: true })
-      return
-    }
-
-    setUsernameStatus({ checking: true, available: null })
-    usernameCheckTimeout.current = setTimeout(async () => {
-      try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('id')
-          .ilike('username', clean)
-          .neq('id', profile.id)
-          .maybeSingle()
-        
-        if (error) {
-          setUsernameStatus({ checking: false, available: true })
-        } else if (data) {
-          setUsernameStatus({ checking: false, available: false, error: `@${clean} is already taken. Try another.` })
-        } else {
-          setUsernameStatus({ checking: false, available: true })
-        }
-      } catch {
-        setUsernameStatus({ checking: false, available: true })
-      }
+  const changeUsername = (value: string) => {
+    const clean = cleanUsername(value).replace(/\s+/g, "")
+    put({ username: clean })
+    clearTimeout(handleTimer.current)
+    if (!clean || clean.toLowerCase() === start.username.toLowerCase()) { setHandle({ checking: false, available: null }); return }
+    const format = validateUsernameFormat(clean)
+    if (!format.valid) { setHandle({ checking: false, available: false, error: format.error }); return }
+    setHandle({ checking: true, available: null })
+    handleTimer.current = setTimeout(async () => {
+      const taken = await takenBy(clean).catch(() => false)
+      setForm(now => {
+        // Ignore the answer if the name was changed again meanwhile
+        if (now.username === clean) setHandle(taken ? { checking: false, available: false, error: `@${clean} is taken. Try another.` } : { checking: false, available: true })
+        return now
+      })
     }, 350)
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0]
-      const validation = validateFileSecurity(file, IMAGE_UPLOAD_CONSTRAINTS)
-      if (!validation.valid) {
-        alert(validation.error || "Please select a valid image (JPG, PNG, WEBP under 5MB)")
-        return
-      }
-      setAvatarFile(file)
-      setChosenAvatar(null)
-      setPreviewUrl(URL.createObjectURL(file))
-    }
+  const pickPhoto = (file?: File) => {
+    if (!file) return
+    const check = validateFileSecurity(file, IMAGE_UPLOAD_CONSTRAINTS)
+    if (!check.valid) { setPhotoError(check.error || "Choose a JPG, PNG or WEBP under 5 MB."); return }
+    setPhotoError("")
+    setSaveError("")
+    setAvatarFile(file)
+    setChosenAvatar(null)
+    setPreviewUrl(URL.createObjectURL(file))
   }
 
-  // Start each picker row at the current choice, so it's visible without hunting for it
-  useEffect(() => {
-    if (!open) return
-    const id = setTimeout(() => {
-      document.querySelectorAll<HTMLElement>('[aria-label="Trackr avatars"], [aria-label="Profile banner"]').forEach(row => {
-        const picked = row.querySelector<HTMLElement>('[aria-checked="true"]')
-        if (!picked) return
-        row.scrollLeft += picked.getBoundingClientRect().left - row.getBoundingClientRect().left - 6
-      })
-    }, 120)
-    return () => clearTimeout(id)
-  }, [open])
+  const pickAvatar = (src: string) => {
+    setPhotoError("")
+    setSaveError("")
+    setAvatarFile(null)
+    setChosenAvatar(src)
+    setPreviewUrl(src)
+    if (photoInput.current) photoInput.current.value = ""
+  }
 
-  const handleSave = async () => {
-    setIsLoading(true)
+  const pickResume = (file?: File) => {
+    if (!file) return
+    const check = validateFileSecurity(file, RESUME_UPLOAD_CONSTRAINTS)
+    if (!check.valid) { setResumeError(check.error || "Choose a PDF or Word file under 5 MB."); return }
+    setResumeError("")
+    setResumeFile(file)
+    setResumeRemoved(false)
+  }
+
+  const upload = async (bucket: string, name: string, file: File) => {
+    const { error } = await supabase.storage.from(bucket).upload(name, file, { upsert: true })
+    if (error) throw error
+    return supabase.storage.from(bucket).getPublicUrl(name).data.publicUrl
+  }
+
+  const save = async () => {
+    if (saving || !changed) return
+    const cleanU = cleanUsername(username)
+    const format = validateUsernameFormat(cleanU)
+    if (!format.valid || handle.available === false) {
+      setHandle(h => ({ checking: false, available: false, error: h.error || format.error || "Choose another username." }))
+      document.getElementById(`${ids}-username`)?.focus()
+      return
+    }
+    setSaving(true)
+    setSaveError("")
     try {
       const { data: authData } = await supabase.auth.getUser()
-      if (!authData.user || authData.user.id !== profile.id) {
-        throw new Error("Unauthorized to edit this profile")
-      }
+      if (!authData.user || authData.user.id !== profile.id) throw new Error("You're signed out. Sign in again to save.")
 
-      let avatarUrl = profile.avatar_url
-
-      if (avatarFile) {
-        const fileExt = avatarFile.name.split('.').pop()?.toLowerCase() || 'jpg'
-        const safeFileName = `${profile.id}-${Date.now()}.${fileExt}`
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(safeFileName, avatarFile, { upsert: true })
-        
-        if (uploadError) throw uploadError
-
-        const { data: publicUrl } = supabase.storage
-          .from('avatars')
-          .getPublicUrl(safeFileName)
-        
-        avatarUrl = publicUrl.publicUrl
-      } else if (chosenAvatar) {
-        avatarUrl = chosenAvatar
-      }
-
-      let finalResumeUrl = resumeUrl
-      let finalResumeName = resumeName
-
-      if (isDeletingResume) {
-        finalResumeUrl = null
-        finalResumeName = null
-      } else if (resumeFile) {
-        const fileExt = resumeFile.name.split('.').pop()?.toLowerCase() || 'pdf'
-        const safeResumeFileName = `${profile.id}-resume-${Date.now()}.${fileExt}`
-        
-        const { error: uploadError } = await supabase.storage
-          .from('resumes')
-          .upload(safeResumeFileName, resumeFile, { upsert: true })
-        
-        if (uploadError) throw uploadError
-
-        const { data: publicUrl } = supabase.storage
-          .from('resumes')
-          .getPublicUrl(safeResumeFileName)
-        
-        finalResumeUrl = publicUrl.publicUrl
-        finalResumeName = sanitizeText(resumeFile.name, 100)
+      if (cleanU.toLowerCase() !== start.username.toLowerCase() && await takenBy(cleanU)) {
+        setHandle({ checking: false, available: false, error: `@${cleanU} is taken. Try another.` })
+        return
       }
 
       const cleanFullName = sanitizeText(fullName, 100)
-      const cleanBio = sanitizeText(bio, 500)
+      const cleanBio = sanitizeText(bio, BIO_MAX)
       const cleanCollege = sanitizeText(college, 150)
       const cleanWebsite = sanitizeText(website.trim(), 200)
 
-      // Validate Twitter-style unique username
-      const cleanU = cleanUsername(username)
-      const uCheck = validateUsernameFormat(cleanU)
-      if (!uCheck.valid) {
-        alert(uCheck.error)
-        setIsLoading(false)
-        return
-      }
+      // The uploads and the account's own copy of the link don't depend on each other
+      const [avatarUrl, finalResumeUrl] = await Promise.all([
+        avatarFile ? upload("avatars", fileName(profile.id, avatarFile, "jpg"), avatarFile) : chosenAvatar ?? profile.avatar_url,
+        resumeFile ? upload("resumes", fileName(`${profile.id}-resume`, resumeFile, "pdf"), resumeFile) : resumeRemoved ? null : profile.resume_url ?? null,
+        website !== start.website
+          ? supabase.auth.updateUser({ data: { website: cleanWebsite, link: cleanWebsite } }).catch(err => console.warn("Could not update auth user_metadata:", err))
+          : null,
+      ])
+      const finalResumeName = resumeFile ? sanitizeText(resumeFile.name, 100) : resumeRemoved ? null : profile.resume_name ?? null
 
-      if (usernameStatus.available === false) {
-        alert(usernameStatus.error || "Please choose an available username.")
-        setIsLoading(false)
-        return
-      }
-
-      // Live uniqueness verification
-      if (cleanU.toLowerCase() !== initialUsername.toLowerCase()) {
-        const { data: existingUser } = await supabase
-          .from('profiles')
-          .select('id')
-          .ilike('username', cleanU)
-          .neq('id', profile.id)
-          .maybeSingle()
-
-        if (existingUser) {
-          setUsernameStatus({ checking: false, available: false, error: `@${cleanU} is already taken.` })
-          alert(`Username @${cleanU} is already taken by another student.`)
-          setIsLoading(false)
-          return
-        }
-      }
-
-      // Persist website to auth user metadata so it persists across sessions immediately
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            website: cleanWebsite,
-            link: cleanWebsite
-          }
-        })
-      } catch (authErr) {
-        console.warn("Could not update auth user_metadata:", authErr)
-      }
-
-      const updatePayload: Record<string, any> = {
+      const updatePayload: Record<string, string | null> = {
         full_name: cleanFullName,
         bio: cleanBio,
         college: cleanCollege,
@@ -321,7 +364,7 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
       }
 
       window.dispatchEvent(
-        new CustomEvent('profile-updated', {
+        new CustomEvent("profile-updated", {
           detail: {
             full_name: cleanFullName,
             username: cleanU,
@@ -335,361 +378,169 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
           }
         })
       )
-
-      setOpen(false)
-      router.refresh()
-    } catch (error: any) {
-      console.error("Error updating profile:", error?.message || error)
-      alert(error?.message || "Failed to update profile.")
+      onClose()
+      // After the screen has slid away, so the refresh never makes it stutter
+      setTimeout(() => router.refresh(), 350)
+    } catch (err) {
+      console.error("Error updating profile:", err)
+      setSaveError((err as { message?: string })?.message || "Couldn't save your profile. Try again.")
     } finally {
-      setIsLoading(false)
+      setSaving(false)
     }
   }
+
+  const avatar = previewUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || "User")}&background=7C3AED&color=fff`
+  const resumeName = resumeFile?.name ?? (resumeRemoved ? null : profile.resume_name)
+  const canSave = changed && !saving && !handle.checking && handle.available !== false
+  const picking = screen ?? last
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="inline-flex items-center justify-center rounded-full h-9 px-4 text-xs font-semibold shadow-sm border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1A1A24] hover:bg-gray-50 dark:hover:bg-white/5 text-gray-900 dark:text-white transition-colors cursor-pointer">
-        Edit Profile
-      </DialogTrigger>
-      
-      <DialogContent 
-        showCloseButton={false}
-        overlayClassName="bg-black/65 backdrop-blur-xs z-[999]"
-        className="z-[1000] p-0 gap-0 overflow-hidden flex flex-col w-full h-full sm:h-[88vh] max-h-[90vh] sm:max-w-[740px] rounded-none sm:rounded-2xl md:rounded-3xl bg-white dark:bg-[#0D0B14] border-0 sm:border border-gray-100 dark:border-[#2D2B3B] shadow-2xl"
-      >
-        <DialogTitle className="sr-only">Edit Profile</DialogTitle>
-
-        {/* Fixed Twitter/X-style Header */}
-        <div className="h-14 sm:h-16 px-4 sm:px-6 flex items-center justify-between border-b border-gray-100 dark:border-white/10 bg-white/95 dark:bg-[#0D0B14]/95 backdrop-blur-md sticky top-0 z-20 shrink-0">
-          <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-            {/* Close button on the left */}
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            {/* Title next to close button */}
-            <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
-              Edit Profile
-            </h2>
-          </div>
-
-          {/* Save Changes button on the right */}
-          <Button
+    <>
+      <div className="ep-form absolute inset-0 flex flex-col" data-behind={onTop || undefined} inert={onTop}>
+        <header className={`shrink-0 flex items-center gap-2 h-14 px-2 sm:px-3 border-b ${LINE}`}>
+          <button type="button" data-offline-ok aria-label="Close" onClick={onRequestClose} className={ROUND}><X className="w-[22px] h-[22px]" aria-hidden="true" /></button>
+          <h2 className={`flex-1 text-[19px] font-extrabold tracking-[-0.01em] ${INK}`}>Edit profile</h2>
+          <button
             type="button"
-            onClick={handleSave}
-            disabled={isLoading}
-            className="rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs sm:text-sm px-4 sm:px-5 py-2 h-9 shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
+            onClick={save}
+            disabled={!canSave}
+            className="relative mr-1.5 h-9 min-w-[72px] px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold cursor-pointer active:scale-[0.96] transition-[transform,opacity] disabled:opacity-40 disabled:cursor-default"
           >
-            {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
-            Save Changes
-          </Button>
-        </div>
+            <span className={saving ? "invisible" : ""}>Save</span>
+            {saving && <Loader2 className="absolute inset-0 m-auto w-4 h-4 animate-spin" aria-label="Saving" />}
+          </button>
+        </header>
 
-        {/* Vertically Scrollable Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6 sm:space-y-7 [scrollbar-gutter:stable]">
-          {/* Avatar Section */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 pb-6 border-b border-gray-100 dark:border-white/5">
-            <div 
-              className="relative group cursor-pointer shrink-0" 
-              onClick={() => fileInputRef.current?.click()}
-              title="Click to change profile picture"
+        <form
+          onSubmit={e => { e.preventDefault(); void save() }}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar pb-[max(2.5rem,env(safe-area-inset-bottom))]"
+        >
+          {saveError && <p role="alert" className="px-4 sm:px-6 py-3 text-[14px] leading-5 font-medium text-rose-700 dark:text-rose-300 bg-rose-500/10">{saveError}</p>}
+          <Preview banner={banner} avatar={avatar} name={fullName} onBanner={() => show("banner")} onAvatar={() => show("avatar")} />
+
+          <div className="pt-3">
+            <Row label="Name" htmlFor={`${ids}-name`}>
+              <input id={`${ids}-name`} value={fullName} onChange={e => put({ fullName: e.target.value })} maxLength={100} autoComplete="name" enterKeyHint="done" placeholder="Your name" className={`${FIELD} font-semibold`} />
+            </Row>
+            <Row
+              label="Username"
+              htmlFor={`${ids}-username`}
+              error={handle.available === false ? handle.error || "That username isn't available." : undefined}
+              note={handle.available ? "Available" : undefined}
             >
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-violet-100 dark:border-violet-900/30 bg-gray-50 dark:bg-[#161420] shadow-sm">
-                {previewUrl ? (
-                  <img src={previewUrl} alt="Avatar" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs font-semibold text-gray-400">No Image</div>
-                )}
+              <div className="flex items-center">
+                <span aria-hidden="true" className={`text-[16px] leading-6 ${MUTED}`}>@</span>
+                <input id={`${ids}-username`} value={username} onChange={e => changeUsername(e.target.value)} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="done" aria-invalid={handle.available === false} placeholder="username" className={FIELD} />
+                {handle.checking && <Loader2 className={`w-4 h-4 shrink-0 animate-spin ${MUTED}`} aria-label="Checking" />}
+                {handle.available && <Check className="w-[18px] h-[18px] shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2.6} aria-hidden="true" />}
               </div>
-              <div className="absolute inset-0 bg-black/45 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 backdrop-blur-xs">
-                <Camera className="w-6 h-6 text-white" />
-                <span className="text-[10px] font-semibold text-white/90">Change</span>
-              </div>
-            </div>
-
-            <div className="w-full min-w-0 space-y-1.5 text-center sm:text-left flex-1">
-              <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">Profile Photo</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed max-w-md">
-                A profile picture helps other students and tech peers recognize you across Trackr. JPG, PNG or WEBP up to 5MB.
-              </p>
-              <div className="pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="rounded-xl h-8 px-3 text-xs font-semibold border-gray-200 dark:border-white/10 hover:border-violet-500 hover:text-violet-600 transition-colors cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5 mr-1.5 text-violet-500" />
-                  Upload new photo
-                </Button>
-              </div>
-
-              {/* Trackr avatar set: the berry mascot in 12 looks, animated */}
-              <div className="pt-4">
-                <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Or pick a Trackr avatar</p>
-                <div role="radiogroup" aria-label="Trackr avatars" className="grid w-full grid-flow-col grid-rows-2 auto-cols-[calc((100%-3.125rem)/6)] gap-2.5 p-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-1.5 [scrollbar-width:thin] [scrollbar-color:#d4d4d8_transparent]">
-                  {TRACKR_AVATARS.map(a => {
-                    const selected = previewUrl === a.src
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={`${a.name} avatar`}
-                        title={a.name}
-                        onClick={() => {
-                          setChosenAvatar(a.src)
-                          setAvatarFile(null)
-                          setPreviewUrl(a.src)
-                          if (fileInputRef.current) fileInputRef.current.value = ''
-                        }}
-                        className={`relative aspect-square snap-start rounded-full transition-transform duration-150 active:scale-90 cursor-pointer ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#0d0c14] ${
-                          selected ? 'ring-violet-600 scale-105' : 'ring-transparent hover:ring-violet-200 dark:hover:ring-violet-900'
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- animated SVG */}
-                        <img src={a.src} alt="" loading="lazy" className="w-full h-full rounded-full" />
-                        {selected && (
-                          <span className="absolute -bottom-0.5 -right-0.5 grid place-items-center w-4 h-4 rounded-full bg-violet-600 text-white ring-2 ring-white dark:ring-[#0d0c14]">
-                            <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-            {/* Profile banner: animated scenes with a Trackr character */}
-            <div className="pt-5">
-              <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mb-2.5">Profile banner</p>
-              <div role="radiogroup" aria-label="Profile banner" className="grid w-full grid-flow-col grid-rows-2 auto-cols-[calc((100%-0.625rem)/2)] gap-x-2.5 gap-y-1 p-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-1.5 [scrollbar-width:thin] [scrollbar-color:#d4d4d8_transparent]">
-                {PROFILE_BANNERS.map(b => {
-                  const selected = banner === b.id
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setBanner(b.id)}
-                      className="group min-w-0 snap-start text-left cursor-pointer"
-                    >
-                      <span className={`relative block aspect-[3/1] overflow-hidden rounded-xl ring-2 ring-offset-2 ring-offset-white transition-[box-shadow,transform] duration-150 group-active:scale-[0.97] dark:ring-offset-[#0d0c14] ${
-                        selected ? 'ring-violet-600' : 'ring-transparent group-hover:ring-violet-200 dark:group-hover:ring-violet-900'
-                      }`}>
-                        <ProfileBanner banner={b.id} className="absolute inset-0" />
-                        {selected && (
-                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-violet-600 text-white ring-2 ring-white">
-                            <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
-                          </span>
-                        )}
-                      </span>
-                      <span className={`mt-1.5 block text-[12px] ${selected ? 'font-semibold text-[#0f1419] dark:text-white' : 'text-[#536471] dark:text-[#8b98a5]'}`}>{b.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            </div>
-
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              onChange={handleFileChange} 
-              accept="image/jpeg,image/png,image/webp,image/jpg" 
-              className="hidden" 
-            />
-          </div>
-
-          {/* Username (Unique Handle) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="username" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-                Username (Unique Handle)
-              </Label>
-              <span className="text-[11px] text-gray-400 font-normal">{username.length}/20</span>
-            </div>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400 select-none">@</span>
-              <Input 
-                id="username" 
-                value={username} 
-                onChange={(e) => handleUsernameChange(e.target.value)} 
-                maxLength={20} 
-                placeholder="username" 
-                className={`h-11 pl-8 pr-10 rounded-xl border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500 ${
-                  usernameStatus.available === false ? 'border-rose-400 focus-visible:ring-rose-400/20 focus-visible:border-rose-400' : 
-                  usernameStatus.available === true ? 'border-emerald-400 focus-visible:ring-emerald-400/20 focus-visible:border-emerald-400' : ''
-                }`} 
-              />
-              {usernameStatus.checking && (
-                <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
-              )}
-            </div>
-            {usernameStatus.available === false && (
-              <p className="text-[11px] font-medium text-rose-500 animate-in fade-in">
-                {usernameStatus.error || "Username is not available"}
-              </p>
-            )}
-            {usernameStatus.available === true && username.length >= 3 && (
-              <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in">
-                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>@{username} is available!</span>
-              </p>
-            )}
-          </div>
-
-          {/* Name */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="name" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-                Name
-              </Label>
-              <span className="text-[11px] text-gray-400 font-normal">{fullName.length}/100</span>
-            </div>
-            <Input 
-              id="name" 
-              value={fullName} 
-              onChange={(e) => setFullName(e.target.value)} 
-              maxLength={100} 
-              placeholder="Your display name"
-              className="h-11 rounded-xl border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500" 
-            />
-          </div>
-          
-          {/* College / Organization */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="college" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-                College / Organization
-              </Label>
-              <span className="text-[11px] text-gray-400 font-normal">{college.length}/150</span>
-            </div>
-            <CollegePicker
-              value={college}
-              onChange={setCollege}
-              className="h-11 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500 transition-[box-shadow,border-color]"
-            />
-          </div>
-
-          {/* Website / Link */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="website" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-violet-500" />
-                <span>Link / Website</span>
-              </Label>
-              <span className="text-[11px] text-gray-400 font-normal">{website.length}/200</span>
-            </div>
-            <Input 
-              id="website" 
-              value={website} 
-              onChange={(e) => setWebsite(e.target.value)} 
-              maxLength={200} 
-              placeholder="e.g. github.com/yourhandle, portfolio, or any link" 
-              className="h-11 rounded-xl border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500" 
-            />
-          </div>
-
-          {/* Bio */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="bio" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-                Bio
-              </Label>
-              <span className="text-[11px] text-gray-400 font-normal">{bio.length}/500</span>
-            </div>
-            <Textarea 
-              id="bio" 
-              value={bio} 
-              onChange={(e) => setBio(e.target.value)} 
-              placeholder="Tell us about yourself, what you're building, or your tech stack..."
-              maxLength={500}
-              rows={4}
-              className="resize-none rounded-xl border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white leading-relaxed p-3.5 focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500 h-28" 
-            />
-          </div>
-
-          {/* Resume Section */}
-          <div className="space-y-2 pt-1 pb-4">
-            <Label htmlFor="resume" className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">
-              Resume (PDF or Word)
-            </Label>
-            <div className="flex items-center gap-3">
-              {resumeFile || resumeName ? (
-                <div className="flex-1 min-w-0 flex items-center justify-between gap-2 p-3.5 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-[#161420] transition-all">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-violet-100 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-white truncate block">
-                        {resumeFile ? resumeFile.name : resumeName}
-                      </span>
-                      <span className="text-[11px] text-gray-400">Attached resume</span>
-                    </div>
-                  </div>
-                  <Button 
-                    type="button" 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => {
-                      setResumeFile(null)
-                      setResumeUrl(null)
-                      setResumeName(null)
-                      setIsDeletingResume(true)
-                      if (resumeInputRef.current) resumeInputRef.current.value = ""
-                    }} 
-                    className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg cursor-pointer shrink-0"
-                    title="Remove resume"
+            </Row>
+            <Row label="Bio" htmlFor={`${ids}-bio`} note={bio.length > BIO_MAX - 100 ? `${BIO_MAX - bio.length} characters left` : undefined}>
+              <textarea id={`${ids}-bio`} value={bio} onChange={e => put({ bio: e.target.value })} maxLength={BIO_MAX} rows={1} placeholder="What you study, what you're building" className={`${FIELD} block resize-none [field-sizing:content] min-h-6 max-h-48`} />
+            </Row>
+            <Row label="College">
+              <button type="button" data-offline-ok aria-label={college ? `College: ${college}. Change` : "Add your college"} onClick={() => show("college")} className="flex w-full items-start gap-2 text-left cursor-pointer">
+                <span className={`flex-1 min-w-0 text-[16px] leading-6 ${college ? INK : MUTED}`}>{college || "Add your college"}</span>
+                <ChevronRight className={`mt-0.5 w-5 h-5 shrink-0 ${MUTED}`} aria-hidden="true" />
+              </button>
+            </Row>
+            <Row label="Link" htmlFor={`${ids}-link`}>
+              <input id={`${ids}-link`} value={website} onChange={e => put({ website: e.target.value })} maxLength={200} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="url" enterKeyHint="done" placeholder="github.com/you" className={FIELD} />
+            </Row>
+            <Row label="Resume" error={resumeError || undefined} note={resumeName ? undefined : "PDF or Word, up to 5 MB"}>
+              {resumeName ? (
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+                  <span className={`flex-1 min-w-0 truncate text-[16px] leading-6 ${INK}`}>{resumeName}</span>
+                  <button type="button" data-offline-ok onClick={() => resumeInput.current?.click()} className="-my-2 h-10 px-2 text-[14px] font-semibold text-violet-700 dark:text-violet-400 cursor-pointer">Replace</button>
+                  <button
+                    type="button"
+                    data-offline-ok
+                    aria-label="Remove resume"
+                    onClick={() => { setResumeFile(null); setResumeRemoved(true); setSaveError(""); if (resumeInput.current) resumeInput.current.value = "" }}
+                    className={`-my-2 -mr-2 grid place-items-center w-10 h-10 rounded-full cursor-pointer hover:bg-rose-500/10 hover:text-rose-600 ${MUTED}`}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                    <Trash2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                  </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => resumeInputRef.current?.click()}
-                  className="group w-full min-w-0 flex items-center gap-3.5 p-3.5 rounded-2xl border-2 border-dashed border-violet-200 dark:border-violet-900/50 bg-violet-50/40 dark:bg-violet-950/10 hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/25 active:scale-[0.99] text-left transition-all duration-200 cursor-pointer"
-                >
-                  <span className="w-11 h-11 rounded-xl bg-white dark:bg-[#1A1A24] shadow-sm border border-violet-100 dark:border-violet-900/40 grid place-items-center shrink-0 transition-transform group-hover:-translate-y-0.5">
-                    <UploadCloud className="w-5 h-5 text-violet-600" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold text-gray-900 dark:text-white truncate">Upload resume</span>
-                    <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">PDF, DOC or DOCX · up to 5 MB</span>
-                  </span>
-                  <span className="hidden min-[400px]:inline shrink-0 text-xs font-bold text-violet-600 dark:text-violet-400">Browse</span>
-                </button>
+                <button type="button" data-offline-ok onClick={() => resumeInput.current?.click()} className="w-full text-left text-[16px] leading-6 font-semibold text-violet-700 dark:text-violet-400 cursor-pointer">Add a file</button>
               )}
-              <input 
-                type="file" 
-                ref={resumeInputRef} 
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    const file = e.target.files[0]
-                    const validation = validateFileSecurity(file, RESUME_UPLOAD_CONSTRAINTS)
-                    if (!validation.valid) {
-                      alert(validation.error || "Please select a valid resume file (PDF or Word document under 5MB)")
-                      return
-                    }
-                    setResumeFile(file)
-                    setIsDeletingResume(false)
-                  }
-                }} 
-                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" 
-                className="hidden" 
-              />
+            </Row>
+          </div>
+          {/* Enter in a field saves */}
+          <button type="submit" hidden />
+        </form>
+      </div>
+
+      {screen && (
+        <section aria-label={picking === "college" ? "College" : picking === "banner" ? "Banner" : "Photo"} data-out={!onTop || undefined} className="ep-screen absolute inset-0 z-10 flex flex-col bg-white dark:bg-black">
+          <header className={`shrink-0 flex items-center gap-2 h-14 px-2 sm:px-3 border-b ${LINE}`}>
+            <button type="button" data-offline-ok aria-label="Back to edit profile" onClick={back} className={ROUND}><ArrowLeft className="w-[22px] h-[22px]" aria-hidden="true" /></button>
+            <h2 className={`flex-1 text-[19px] font-extrabold tracking-[-0.01em] ${INK}`}>{picking === "college" ? "Your college" : picking === "banner" ? "Choose a banner" : "Choose a photo"}</h2>
+            {picking !== "college" && <button type="button" data-offline-ok onClick={back} className="mr-1.5 h-9 px-4 rounded-full text-[15px] font-bold text-violet-700 dark:text-violet-400 hover:bg-violet-500/10 cursor-pointer">Done</button>}
+          </header>
+          {picking === "college" ? (
+            <div className="flex-1 min-h-0"><CollegeSearch value={college} onPick={name => { put({ college: name }); back() }} /></div>
+          ) : (
+            <>
+              <div className="shrink-0"><Preview banner={banner} avatar={avatar} name={fullName} /></div>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                {picking === "avatar" ? (
+                  <>
+                    {photoError && <p role="alert" className="mb-3 text-[14px] leading-5 text-rose-600 dark:text-rose-400">{photoError}</p>}
+                    <div role="radiogroup" aria-label="Photo" className="grid grid-cols-4 sm:grid-cols-6 gap-4">
+                      <button type="button" data-offline-ok aria-label="Upload a photo" onClick={() => photoInput.current?.click()} className={`relative aspect-square rounded-full grid place-items-center cursor-pointer active:scale-95 transition-transform bg-violet-500/10 text-violet-700 dark:text-violet-300 ${avatarFile ? "ring-[3px] ring-violet-600 ring-offset-[3px] ring-offset-white dark:ring-offset-black" : ""}`}>
+                        <ImagePlus className="w-6 h-6" aria-hidden="true" />
+                      </button>
+                      {TRACKR_AVATARS.map(a => {
+                        const on = previewUrl === a.src
+                        return (
+                          <button key={a.id} type="button" role="radio" aria-checked={on} aria-label={a.name} data-offline-ok onClick={() => pickAvatar(a.src)} className={`aspect-square rounded-full cursor-pointer active:scale-95 transition-transform ${on ? "ring-[3px] ring-violet-600 ring-offset-[3px] ring-offset-white dark:ring-offset-black" : ""}`}>
+                            {/* #s shows the avatar standing still; the preview above is the live one */}
+                            {/* eslint-disable-next-line @next/next/no-img-element -- SVG */}
+                            <img src={`${a.src}#s`} alt="" width={76} height={76} decoding="async" className="w-full h-full rounded-full" />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div role="radiogroup" aria-label="Banner" className="grid grid-cols-2 gap-x-3 gap-y-4">
+                    {PROFILE_BANNERS.map(b => {
+                      const on = banner === b.id
+                      return (
+                        <button key={b.id} type="button" role="radio" aria-checked={on} data-offline-ok onClick={() => put({ banner: b.id })} className="text-left cursor-pointer active:scale-[0.98] transition-transform">
+                          <span className={`bn-still relative block aspect-[5/2] rounded-2xl overflow-hidden ${on ? "ring-[3px] ring-violet-600 ring-offset-[3px] ring-offset-white dark:ring-offset-black" : ""}`}>
+                            <ProfileBanner banner={b.id} className="absolute inset-0" />
+                          </span>
+                          <span className={`mt-2 flex items-center gap-1 text-[14px] leading-5 ${on ? `font-bold ${INK}` : MUTED}`}>{b.name}{on && <Check className="w-4 h-4 text-violet-600 dark:text-violet-400" strokeWidth={2.8} aria-hidden="true" />}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {asking && (
+        <div className="absolute inset-0 z-20 flex items-end bg-black/45 animate-in fade-in duration-150" onClick={onKeep}>
+          <div role="alertdialog" aria-labelledby={`${ids}-ask`} onClick={e => e.stopPropagation()} className="ep-ask w-full rounded-t-3xl bg-white dark:bg-[#16181c] px-5 sm:px-6 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <p id={`${ids}-ask`} className={`text-[19px] font-extrabold ${INK}`}>Discard your changes?</p>
+            <p className={`mt-1 text-[15px] leading-5 ${MUTED}`}>Your profile will stay the way it was.</p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" autoFocus data-offline-ok onClick={onKeep} className={`flex-1 h-12 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[15px] font-bold cursor-pointer ${INK}`}>Keep editing</button>
+              <button type="button" data-offline-ok onClick={onClose} className="flex-1 h-12 rounded-full bg-rose-600 text-white text-[15px] font-bold cursor-pointer">Discard</button>
             </div>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+
+      <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/jpg" className="hidden" onChange={e => pickPhoto(e.target.files?.[0])} />
+      <input ref={resumeInput} type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={e => pickResume(e.target.files?.[0])} />
+    </>
   )
 }

@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from "react"
-import { motion } from "framer-motion"
+import { useEffect, useMemo, useState, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { 
   Bell, 
@@ -50,6 +49,7 @@ export default function NotificationsPage() {
     return !cached || cached.length === 0
   })
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
+  const underlineRef = useRef<HTMLSpanElement>(null)
   const [markedAllToast, setMarkedAllToast] = useState(false)
   const supabase = createClient()
   const activeUserIdRef = useRef<string | null>(null)
@@ -404,7 +404,7 @@ export default function NotificationsPage() {
                                   src={actor.avatar_url || getFallbackAvatar(actor.full_name)}
                                   alt={actor.full_name}
                                   className="w-8 h-8 rounded-full object-cover border border-white/80 dark:border-white/20 shadow-2xs group-hover/avatar:scale-110 group-hover/avatar:opacity-90 transition-all duration-150"
-                                  loading="lazy"
+                                  decoding="async"
                                   onError={(e) => {
                                     e.currentTarget.src = getFallbackAvatar(actor.full_name)
                                   }}
@@ -441,7 +441,7 @@ export default function NotificationsPage() {
                           src={postImage}
                           alt="Post thumbnail"
                           className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-black/[0.06] dark:border-white/10 shadow-2xs hover:scale-105 transition-transform duration-150 cursor-default"
-                          loading="lazy"
+                          decoding="async"
                         />
                       </div>
                     )}
@@ -453,6 +453,10 @@ export default function NotificationsPage() {
       </>
     )
   }
+
+  // Built only when the notifications change, so switching tabs never redraws the lists
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const panels = useMemo(() => TABS.map(t => <div key={t.id}>{renderTab(t.id)}</div>), [notifications, loading])
 
   const unreadCount = notifications.filter(n => !n.is_read).length
 
@@ -472,7 +476,7 @@ export default function NotificationsPage() {
             </button>
           ) : undefined}
         >
-          <div role="tablist" className="flex">
+          <div role="tablist" className="relative flex">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id
               return (
@@ -485,16 +489,13 @@ export default function NotificationsPage() {
                   className="relative flex-1 h-[53px] px-3 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer select-none"
                 >
                   <span className={isActive ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{tab.label}</span>
-                  {isActive && (
-                    <motion.span
-                      layoutId="notification-tab-underline"
-                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                      className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-violet-600"
-                    />
-                  )}
                 </button>
               )
             })}
+            {/* Follows the finger together with the lists (moved by SwipePager) */}
+            <span ref={underlineRef} aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-1/3 flex justify-center will-change-transform">
+              <span className="h-1 w-14 rounded-full bg-violet-600" />
+            </span>
           </div>
         </ColumnHeader>
 
@@ -509,8 +510,9 @@ export default function NotificationsPage() {
         <SwipePager
           index={TABS.findIndex(t => t.id === activeTab)}
           onIndexChange={i => setActiveTab(TABS[i].id)}
+          indicatorRef={underlineRef}
         >
-          {TABS.map(t => <div key={t.id}>{renderTab(t.id)}</div>)}
+          {panels}
         </SwipePager>
     </TimelineLayout>
   )
