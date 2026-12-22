@@ -14,6 +14,8 @@ export type OpportunitiesResult = {
   limit: number
   sources: SourceReport[]
   fetchedAt: number
+  /** When this answer was made; the app asks again if it got an old copy */
+  servedAt: number
 }
 
 /** Higher is better: interest from the source, a bit of urgency, featured events. */
@@ -107,6 +109,9 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
       }
       sorted.splice(0, sorted.length, ...mixed)
     }
+    // The hand-picked channel posts come first, newest on top
+    const picked = sorted.filter(o => o.is_curated).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    sorted.splice(0, sorted.length, ...picked, ...sorted.filter(o => !o.is_curated))
   }
 
   const start = (page - 1) * limit
@@ -118,6 +123,7 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
     limit,
     sources,
     fetchedAt,
+    servedAt: Date.now(),
   }
 }
 

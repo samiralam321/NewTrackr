@@ -10,14 +10,14 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  *   Eligible Batches : 2027, 2028, 2029 Graduates
  *   Location : Bangalore
  *   Apply Link : https://bit.ly/...
- * Every listing links back to the original post, so the channel gets the credit.
+ * The app shows only the opportunity itself, never the channel's name; the apply link is the one from the post.
  */
 
-export const TELEGRAM_CHANNELS = [{ handle: "channel_1", name: "Learn with Anu" }]
+const TELEGRAM_CHANNELS = [{ handle: "channel_1" }]
 
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
-const REVALIDATE_SECONDS = 900
 const MAX_AGE_DAYS = 45
+const OLDER_PAGES = 4 // half of the messages are "pinned" notices, so one page holds only a few days
 const DAY = 86_400_000
 
 // Links that are never the place to apply
@@ -93,7 +93,13 @@ function parsePage(html: string, handle: string): Post[] {
   return posts
 }
 
-function toOpportunity(post: Post, channel: { handle: string; name: string }): Opportunity | null {
+// Lines that belong to the channel, not to the opportunity
+const CHATTER = /join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|anu\b|https?:\/\//i
+
+const TITLE_KEYS = ["role", "position", "job title", "program", "programme", "program name", "challenge", "challenge name", "hackathon", "hackathon name", "contest", "contest name", "competition", "competition name", "quiz", "quiz name", "event", "event name", "scholarship", "scholarship name", "fellowship", "internship"]
+const WHO_KEYS = ["eligible batches", "eligible batch", "batch", "batches", "eligibility", "who can apply"]
+
+function toOpportunity(post: Post, channel: { handle: string }): Opportunity | null {
   const { lines, posted } = post
   if (/ pinned «/.test(lines[0] || "") || / pinned /.test(lines[0] || "")) return null
 
@@ -105,6 +111,9 @@ function toOpportunity(post: Post, channel: { handle: string; name: string }): O
   }
   const get = (...keys: string[]) => keys.map(k => field[k]).find(Boolean)
 
+  // Announcements about the channel itself have none of the fields a listing has
+  if (!get("company", "organisation", "organization", ...TITLE_KEYS, ...WHO_KEYS)) return null
+
   // The link to apply: the "Apply Link" line, else the first link that isn't a community/social link
   const applyLine = lines.find(l => /apply|register|registration link|link to apply/i.test(l) && /https?:\/\//.test(l))
   const applyUrl =
@@ -113,18 +122,18 @@ function toOpportunity(post: Post, channel: { handle: string; name: string }): O
   if (!applyUrl || NOT_APPLY.test(applyUrl)) return null
 
   const company = get("company", "organisation", "organization", "organizer")
-  const role = get("role", "position", "program", "programme", "challenge", "hackathon", "contest", "event", "scholarship")
-  const firstLine = clean(lines.find(l => !/few (hours|days) left|last date|closing|hurry|^📌/i.test(l) && !/:\s*\S/.test(l)) || "")
+  const role = get(...TITLE_KEYS)
+  const firstLine = clean(lines.find(l => !/few (hours|days) left|last date|closing|hurry|^📌/i.test(l) && !/:\s*(\S|$)/.test(l) && !CHATTER.test(l) && !/^[^\p{L}]*rewards\b/iu.test(l)) || "")
   const title = (role || firstLine || "").replace(/\s+/g, " ").slice(0, 120)
   if (title.length < 4) return null
-  const organizer = company || title.match(/\bby\s+([A-Z][\w&.\- ]{1,30}?)(?:\s*\(|$)/)?.[1]?.trim() || channel.name
+  const organizer = company || title.match(/\bby\s+([A-Z][\w&.\- ]{1,30}?)(?:\s*\(|$)/)?.[1]?.trim() || "" // links.ts looks it up
 
   const all = `${title} ${lines.join(" ")}`
   const roleText = `${title} ${get("role", "position") || ""}`
   let category: OpportunityCategory
   if (/scholarship/i.test(roleText)) category = "Scholarships"
   else if (/hackathon/i.test(roleText)) category = "Hackathons"
-  else if (field["challenge"] || field["contest"] || /\b(challenge|contest|competition)\b/i.test(roleText)) category = "Coding Competitions"
+  else if (Object.keys(field).some(k => /^(challenge|contest|competition|quiz)/.test(k)) || /\b(challenge|contest|competition|quiz)\b/i.test(roleText)) category = "Coding Competitions"
   else if (/\bintern(ship)?\b|student researcher/i.test(roleText)) category = "Internships"
   else if (get("role", "position")) category = "Jobs"
   else if (/fellowship/i.test(roleText)) category = "Fellowships"
@@ -140,30 +149,38 @@ function toOpportunity(post: Post, channel: { handle: string; name: string }): O
   if (!deadline && /few hours left|last day|closes today|ends today/i.test(all)) deadline = new Date(posted.getTime() + DAY)
   if (!deadline) {
     estimated = true
-    deadline = new Date(posted.getTime() + (category === "Internships" || category === "Jobs" ? 21 : 14) * DAY)
+    deadline = new Date(posted.getTime() + (category === "Internships" || category === "Jobs" ? 30 : 21) * DAY)
   }
 
   const location = get("location", "locations", "work location")
   const remote = /remote|online|work from home|wfh/i.test(location || "")
   const mode: OpportunityMode = remote || !location ? (category === "Internships" || category === "Jobs" ? "Hybrid" : "Online") : "Offline"
-  const batches = get("eligible batches", "eligible batch", "batch", "batches", "eligibility")
-  const rewards = get("rewards", "prizes", "prize", "prize pool")
+  const batches = get(...WHO_KEYS)
+  let rewards = get("rewards", "prizes", "prize", "prize pool")
+  const perks = rewards ? [] : lines.filter(l => /^[•▪●*-]\s*\S/.test(l) && !CHATTER.test(l)).map(l => l.replace(/^[•▪●*-]\s*/, ""))
+  if (!rewards && perks.length) rewards = perks.find(l => /₹|\$|inr|cash|lakh/i.test(l)) || perks[0]
+  const duration = get("duration", "internship duration")
   const pay = get("stipend", "salary", "ctc", "package")
 
   const ageDays = (Date.now() - posted.getTime()) / DAY
   const num = post.id.split("/")[1]
-  const parts = [
-    batches && `Eligible: ${batches.replace(/\s*Graduates?\b/i, " graduates").trim()}`,
+  const who = batches?.replace(/\s*Graduates?\b/i, " graduates").replace(/^Open for /i, "").trim()
+  const summary = [who && `For ${who.replace(/^All\b/, "all")}`, duration && `Duration: ${duration}`, location && `Location: ${location}`].filter(Boolean)
+  const details = [
+    who && `Who can apply: ${who}`,
     location && `Location: ${location}`,
+    duration && `Duration: ${duration}`,
     pay && `Pay: ${pay}`,
+    timeline && `Dates: ${timeline}`,
+    perks.length ? `Rewards:\n${perks.map(p => `• ${p}`).join("\n")}` : rewards && `Rewards: ${rewards}`,
   ].filter(Boolean)
-  const postedOn = posted.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })
 
   return {
     id: `tg-${channel.handle}-${num}`,
     title: company && role && !role.toLowerCase().includes(company.toLowerCase()) ? `${role}` : title,
     slug: `tg-${channel.handle}-${num}`,
-    description: `${parts.length ? parts.join(" · ") + ". " : ""}Shared by ${channel.name} on Telegram, ${postedOn}.`,
+    description: summary.join(". ") || "Open the official page for the details.",
+    full_description: details.join("\n") || undefined,
     category,
     organizer,
     organizer_logo: logoFor(organizer),
@@ -178,10 +195,11 @@ function toOpportunity(post: Post, channel: { handle: string; name: string }): O
     registration_deadline: deadline.toISOString(),
     deadline_estimated: estimated,
     status: "Active",
-    source_name: channel.name,
-    source_url: `https://t.me/${post.id}`,
+    source_name: organizer,
+    source_url: applyUrl,
     external_id: `tg-${channel.handle}-${num}`,
     is_featured: false,
+    is_curated: true,
     is_paid: !!(rewards || pay),
     // Fresh posts rank higher; the channel has no registration counts
     popularity: ageDays <= 3 ? 2500 : ageDays <= 10 ? 900 : 300,
@@ -191,11 +209,11 @@ function toOpportunity(post: Post, channel: { handle: string; name: string }): O
   }
 }
 
-async function getPage(url: string): Promise<string> {
+async function getPage(url: string, init: RequestInit): Promise<string> {
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html" },
     signal: AbortSignal.timeout(12000),
-    next: { revalidate: REVALIDATE_SECONDS },
+    ...init,
   })
   if (!res.ok) throw new Error(`${url} -> ${res.status}`)
   return res.text()
@@ -205,22 +223,26 @@ async function getPage(url: string): Promise<string> {
 export async function fromTelegram(): Promise<Opportunity[]> {
   const out: Opportunity[] = []
   for (const channel of TELEGRAM_CHANNELS) {
-    const first = parsePage(await getPage(`https://t.me/s/${channel.handle}`), channel.handle)
-    // One older page too, so a burst of reposts doesn't push everything else out
-    const oldest = Math.min(...first.map(p => Number(p.id.split("/")[1])).filter(Number.isFinite))
-    let older: Post[] = []
-    if (Number.isFinite(oldest)) {
-      older = await getPage(`https://t.me/s/${channel.handle}?before=${oldest}`)
-        .then(h => parsePage(h, channel.handle))
-        .catch(() => [])
-    }
+    // The newest page is always read fresh, so a new post is here within a minute or two
+    const newest = await getPage(`https://t.me/s/${channel.handle}`, { cache: "no-store" })
+    const first = parsePage(newest, channel.handle)
+    // Older pages hardly change. Fixed steps of 20 keep their addresses, and so the cache, the same between posts
+    const ids = [...newest.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map(m => Number(m[1]))
+    const start = ids.length ? Math.ceil(Math.min(...ids) / 20) * 20 : 0
+    const older = (await Promise.all(
+      Array.from({ length: OLDER_PAGES }, (_, i) => start - i * 20).filter(n => n > 0).map(n =>
+        getPage(`https://t.me/s/${channel.handle}?before=${n}`, { next: { revalidate: 3600 } })
+          .then(h => parsePage(h, channel.handle))
+          .catch(() => [] as Post[])
+      )
+    )).flat()
     const seen = new Set<string>()
     // Newest first, so a repost keeps its latest copy
     for (const post of [...first, ...older].sort((a, b) => b.posted.getTime() - a.posted.getTime())) {
       if (Date.now() - post.posted.getTime() > MAX_AGE_DAYS * DAY) continue
       const o = toOpportunity(post, channel)
       if (!o) continue
-      const key = `${o.organizer}|${o.title}`.toLowerCase()
+      const key = `${o.organizer}|${o.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "")
       if (seen.has(key) || seen.has(o.application_url)) continue
       seen.add(key)
       seen.add(o.application_url)

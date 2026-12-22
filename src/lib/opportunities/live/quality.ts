@@ -27,6 +27,7 @@ const MIN_POPULARITY: Record<string, number> = {
 }
 
 function worthwhile(o: Opportunity): boolean {
+  if (o.is_curated) return true
   const title = o.title
   const minPop = MIN_POPULARITY[o.source_name]
   if (minPop !== undefined && (o.popularity ?? 0) < minPop) return false
@@ -59,6 +60,7 @@ export function capPerOrganizer(list: Opportunity[]): Opportunity[] {
   const counts = new Map<string, number>()
   const keep = new Set<string>()
   for (const o of sorted) {
+    if (o.is_curated) { keep.add(o.id); continue }
     const key = o.organizer.trim().toLowerCase()
     const cap = o.category === "Coding Competitions" ? 6 : 2
     const n = counts.get(key) ?? 0

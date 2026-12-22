@@ -14,9 +14,28 @@ import { TopCompanies } from "./top-companies"
 type Sort = 'most-relevant' | 'closing-soon' | 'latest'
 type Location = 'All' | 'India' | 'International' | 'Remote'
 type SourceReport = { name: string; count: number; ok: boolean }
-type ApiResult = { opportunities: Opportunity[]; total: number; stats: OpportunityStats; sources?: SourceReport[]; fetchedAt?: number }
+type ApiResult = { opportunities: Opportunity[]; total: number; stats: OpportunityStats; sources?: SourceReport[]; fetchedAt?: number; servedAt?: number }
 
 const PAGE = 20
+const REFRESH_MS = 2 * 60 * 1000 // new posts appear by themselves while the page is open
+
+/** Contests from Codeforces, LeetCode... begin at a set time; everything else has a date to apply by. */
+const startsAtSetTime = (o: Opportunity) => !!o.start_date && o.start_date === o.registration_deadline
+
+function kindLabel(o: Opportunity): string {
+  if (/\bquiz\b/i.test(o.title)) return 'Quiz'
+  if (o.category === 'Coding Competitions') return startsAtSetTime(o) ? 'Contest' : 'Challenge'
+  if (o.category === 'Student Programs') return 'Program'
+  return o.category.replace(/s$/, '')
+}
+
+function postedText(iso: string): { text: string; isNew: boolean } {
+  const hours = (Date.now() - new Date(iso).getTime()) / 3_600_000
+  if (hours < 1) return { text: 'Posted just now', isNew: true }
+  if (hours < 24) return { text: `Posted ${Math.floor(hours)}h ago`, isNew: true }
+  if (hours < 24 * 7) return { text: `Posted ${Math.floor(hours / 24)}d ago`, isNew: hours < 48 }
+  return { text: `Posted ${new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`, isNew: false }
+}
 
 const CATEGORIES: { id: OpportunityCategory | 'All'; label: string; stat?: keyof OpportunityStats }[] = [
   { id: 'All', label: 'All', stat: 'totalActive' },
@@ -34,9 +53,8 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: 'latest', label: 'New' },
 ]
 
-function deadlineText(deadline: string, category: string): { text: string; urgent: boolean } {
+function deadlineText(deadline: string, isContest: boolean): { text: string; urgent: boolean } {
   const days = computeDaysRemaining(deadline)
-  const isContest = category === 'Coding Competitions'
   if (days <= 0) return { text: isContest ? 'Starts today' : 'Closes today', urgent: true }
   if (days === 1) return { text: isContest ? 'Starts tomorrow' : 'Closes tomorrow', urgent: true }
   if (days <= 7) return { text: `${isContest ? 'Starts' : 'Closes'} in ${days}d`, urgent: true }
@@ -80,11 +98,11 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     return p.toString()
   }, [debouncedSearch, category, mode, location, paidOnly, sort])
 
-  // First page for the current filters (cached in the browser for 10 min)
+  // First page for the current filters (cached in the browser, so it shows at once)
   useEffect(() => {
     let alive = true
-    const key = `opps_v4_${query}`
-    const cached = getCacheEntry<ApiResult>(key, 10 * 60 * 1000)
+    const key = `opps_v5_${query}`
+    const cached = getCacheEntry<ApiResult>(key, 60 * 1000)
     if (cached) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached results instantly
       setResult({ key: query, data: cached.data })
@@ -101,6 +119,37 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       .catch(() => alive && setError("Couldn't load opportunities."))
     return () => { alive = false }
   }, [query, reloadTick])
+
+  // Keep the list current by itself: every two minutes, on coming back to the app, and once straight away when
+  // the server's answer was an old copy. New items slide in on top of whatever has been loaded already.
+  const servedAt = result?.key === query ? result.data.servedAt : undefined
+  useEffect(() => {
+    if (!servedAt) return
+    let alive = true
+    let last = Date.now()
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible' || navigator.onLine === false) return
+      last = Date.now()
+      try {
+        const res = await fetch(`/api/opportunities?${query}`)
+        if (!res.ok || !alive) return
+        const fresh: ApiResult = await res.json()
+        if (!alive || !fresh.opportunities?.length) return
+        setCacheEntry(`opps_v5_${query}`, fresh)
+        setResult(prev => {
+          if (!prev || prev.key !== query) return prev
+          const ids = new Set(fresh.opportunities.map(o => o.id))
+          const rest = prev.data.opportunities.length > PAGE ? prev.data.opportunities.filter(o => !ids.has(o.id)) : []
+          return { key: query, data: { ...fresh, opportunities: [...fresh.opportunities, ...rest] } }
+        })
+      } catch {}
+    }
+    const oldCopy = Date.now() - servedAt > 90_000
+    const t = setTimeout(refresh, oldCopy ? 5000 : REFRESH_MS)
+    const onShow = () => { if (document.visibilityState === 'visible' && Date.now() - last > 60_000) void refresh() }
+    document.addEventListener('visibilitychange', onShow)
+    return () => { alive = false; clearTimeout(t); document.removeEventListener('visibilitychange', onShow) }
+  }, [servedAt, query])
 
   // Reset paging whenever the filters change
   useEffect(() => {
@@ -262,7 +311,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       {/* Live listings */}
       <div className="px-4 pt-4">
         <h3 className="text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Open now</h3>
-        <p className="text-[13.5px] text-[#536471] dark:text-[#71767b]">Live listings with real deadlines, filtered for tech students.</p>
+        <p className="text-[13.5px] text-[#536471] dark:text-[#71767b]">New jobs, internships, quizzes and challenges, added as soon as they open.</p>
       </div>
 
       {/* Sort tabs, X-style underline */}
@@ -328,9 +377,10 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         <>
           <ul>
             {list.map(opp => {
+              const posted = postedText(opp.created_at)
               const dl = opp.deadline_estimated
-                ? { text: `Posted ${new Date(opp.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`, urgent: false }
-                : deadlineText(opp.registration_deadline, opp.category)
+                ? { text: posted.text, urgent: false }
+                : deadlineText(opp.registration_deadline, startsAtSetTime(opp))
               const saved = bookmarkedIds.has(opp.id)
               const reward = opp.stipend || opp.prize_pool
               return (
@@ -348,6 +398,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                         <span className={`shrink-0 inline-flex items-center gap-1 ${dl.urgent ? 'text-[#f4212e] font-semibold' : ''}`}>
                           {dl.urgent && <Clock className="w-3.5 h-3.5" />}{dl.text}
                         </span>
+                        {opp.is_curated && posted.isNew && <span className="shrink-0 ml-0.5 h-[18px] px-1.5 rounded-full bg-violet-600 text-white text-[11px] font-bold leading-[18px]">New</span>}
                       </p>
                       <h3 className="mt-0.5 text-[15.5px] font-bold leading-snug text-[#0f1419] dark:text-[#e7e9ea] group-hover:underline decoration-1 underline-offset-2">
                         {opp.title}
@@ -355,7 +406,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                       <p className="mt-1 text-[14.5px] leading-[1.45] text-[#0f1419]/80 dark:text-[#e7e9ea]/75 line-clamp-2">{opp.description}</p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#536471] dark:text-[#71767b]">
-                        <span className="font-semibold text-violet-600 dark:text-violet-300">{opp.category === 'Coding Competitions' ? 'Contest' : opp.category === 'Student Programs' ? 'Program' : opp.category.replace(/s$/, '')}</span>
+                        <span className="font-semibold text-violet-600 dark:text-violet-300">{kindLabel(opp)}</span>
                         <span className="inline-flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /><span className="truncate max-w-[180px]">{opp.location}</span></span>
                         {reward && <span className="inline-flex items-center gap-1 font-semibold text-[#00875a] dark:text-emerald-400"><Award className="w-3.5 h-3.5 shrink-0" />{reward}</span>}
                       </div>

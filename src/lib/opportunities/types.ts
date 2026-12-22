@@ -40,6 +40,8 @@ export interface Opportunity {
   source_url: string
   external_id?: string
   is_featured?: boolean
+  /** Picked by hand for students (the channel posts): shown first and never dropped by the quality rules */
+  is_curated?: boolean
   is_paid?: boolean
   /** Registrations / interest signal from the source, used for ranking */
   popularity?: number

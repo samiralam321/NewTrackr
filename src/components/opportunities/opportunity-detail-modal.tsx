@@ -40,10 +40,10 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
   if (!isOpen || !opportunity) return null
   const o = opportunity
   const days = computeDaysRemaining(o.registration_deadline)
-  const isContest = o.category === 'Coding Competitions'
+  const isContest = !!o.start_date && o.start_date === o.registration_deadline
   const reward = o.stipend || o.prize_pool
-  const deadlineLabel = isContest ? 'Starts' : 'Apply by'
-  const urgency = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : days <= 7 ? `In ${days} days` : null
+  const deadlineLabel = o.deadline_estimated ? 'Posted' : isContest ? 'Starts' : 'Apply by'
+  const urgency = o.deadline_estimated ? null : days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : days <= 7 ? `In ${days} days` : null
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="opp-title">
@@ -61,7 +61,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
           <OpportunityLogo src={o.organizer_logo} url={o.official_url} alt={o.organizer} size="lg" />
           <div className="min-w-0 flex-1">
             <p className="text-[14px] text-[#536471] dark:text-[#71767b] truncate">
-              <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea]">{o.organizer}</span> · {o.source_name}
+              <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea]">{o.organizer}</span>{o.source_name !== o.organizer && <> · {o.source_name}</>}
             </p>
             <h2 id="opp-title" className="mt-0.5 text-[19px] font-extrabold leading-tight text-[#0f1419] dark:text-[#e7e9ea] text-pretty">{o.title}</h2>
           </div>
@@ -77,7 +77,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
               <div>
                 <dt className="text-[13px] text-[#536471] dark:text-[#71767b]">{deadlineLabel}</dt>
                 <dd className="font-semibold">
-                  {fullDate(o.registration_deadline, isContest || o.source_name !== 'Unstop')}
+                  {o.deadline_estimated ? fullDate(o.created_at, false) : fullDate(o.registration_deadline, isContest || o.source_name !== 'Unstop')}
                   {urgency && <span className="ml-1.5 text-[#f4212e]">({urgency})</span>}
                 </dd>
               </div>
@@ -124,7 +124,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
           )}
 
           <p className="text-[13px] text-[#536471] dark:text-[#71767b]">
-            Listed on {o.source_name}. Check details and rules on the official page before applying.
+            {o.source_name !== o.organizer && `Listed on ${o.source_name}. `}{o.deadline_estimated && "No closing date was given, so apply early. "}Check details and rules on the official page before applying.
           </p>
         </div>
 
@@ -145,7 +145,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
             rel="noopener noreferrer"
             className="ml-auto flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-[15px] font-bold transition-colors"
           >
-            {isContest ? 'Register' : 'Apply'} on {o.source_name} <ExternalLink className="w-4 h-4" />
+            {isContest ? 'Register' : 'Apply'} {o.source_name !== o.organizer ? `on ${o.source_name}` : 'now'} <ExternalLink className="w-4 h-4" />
           </a>
         </div>
       </motion.div>

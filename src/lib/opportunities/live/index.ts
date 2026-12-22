@@ -1,5 +1,6 @@
 import { keepWorthwhile, capPerOrganizer } from "./quality"
 import { fromTelegram } from "./telegram"
+import { withLinkDetails } from "./links"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -22,6 +23,7 @@ export type SourceReport = { name: string; count: number; ok: boolean }
 
 const REVALIDATE_SECONDS = 1800
 const MEMORY_TTL_MS = 10 * 60 * 1000
+const TELEGRAM_TTL_MS = 60 * 1000 // new posts should show up as soon as they are out
 const TIMEOUT_MS = 15000 // a slow source keeps loading in the background
 const WAIT_MS = 4500 // ...but a request never waits longer than this
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
@@ -120,6 +122,15 @@ export function parseDevpostEnd(range: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+/** The day submissions opened, so "New" really means new. */
+function devpostStart(range: string, end: string): string {
+  const first = range.split(/\s+-\s+/)[0].replace(/,?\s*\d{4}$/, "")
+  const year = Number(range.split(/\s+-\s+/)[0].match(/\d{4}/)?.[0]) || new Date(end).getUTCFullYear()
+  let d = Date.parse(parseDevpostEnd(`${first}, ${year}`) || end)
+  if (d > Date.parse(end)) d = Date.parse(parseDevpostEnd(`${first}, ${year - 1}`) || end)
+  return new Date(Math.min(d, Date.now())).toISOString()
+}
+
 async function fromDevpost(): Promise<Opportunity[]> {
   const data = await getJson<{ hackathons: DevpostHackathon[] }>(
     "https://devpost.com/api/hackathons?status[]=open&status[]=upcoming&per_page=40"
@@ -161,7 +172,7 @@ async function fromDevpost(): Promise<Opportunity[]> {
       is_paid: hasPrize,
       popularity: h.registrations_count ?? 0,
       last_verified_at: nowIso(),
-      created_at: nowIso(),
+      created_at: devpostStart(h.submission_period_dates || "", deadline),
       updated_at: nowIso(),
     })
   }
@@ -315,7 +326,8 @@ function contest(o: {
     is_paid: false,
     popularity: 400,
     last_verified_at: nowIso(),
-    created_at: nowIso(),
+    // No publish date: well before the start, so contests don't always sit on top of "New"
+    created_at: new Date(Math.min(Date.now(), o.start.getTime() - 45 * 86400000)).toISOString(),
     updated_at: nowIso(),
   }
 }
@@ -391,13 +403,13 @@ async function fromLeetCode(): Promise<Opportunity[]> {
 
 // ---------------------------------------------------------------- merge
 
-const SOURCES: { name: string; run: () => Promise<Opportunity[]> }[] = [
+const SOURCES: { name: string; run: () => Promise<Opportunity[]>; ttl?: number }[] = [
   { name: "Devpost", run: fromDevpost },
   { name: "Unstop", run: fromUnstop },
   { name: "Codeforces", run: fromCodeforces },
   { name: "CodeChef", run: fromCodeChef },
   { name: "LeetCode", run: fromLeetCode },
-  { name: "Telegram", run: fromTelegram },
+  { name: "Picks", run: () => fromTelegram().then(withLinkDetails), ttl: TELEGRAM_TTL_MS },
 ]
 
 function refresh(name: string, run: () => Promise<Opportunity[]>): Promise<Opportunity[]> {
@@ -418,9 +430,9 @@ function refresh(name: string, run: () => Promise<Opportunity[]>): Promise<Oppor
 /** Live opportunities from every source that answered in time. */
 export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sources: SourceReport[]; fetchedAt: number }> {
   const results = await Promise.all(
-    SOURCES.map(async ({ name, run }) => {
+    SOURCES.map(async ({ name, run, ttl = MEMORY_TTL_MS }) => {
       const cached = sourceMemo.get(name)
-      if (cached && Date.now() - cached.at < MEMORY_TTL_MS) return { name, data: cached.data, ok: true, at: cached.at }
+      if (cached && Date.now() - cached.at < ttl) return { name, data: cached.data, ok: true, at: cached.at }
       const pending = refresh(name, run)
       try {
         const data = await Promise.race([
