@@ -1,6 +1,7 @@
 'use client'
 
 import React from "react"
+import { memo } from "react"
 import Link from "next/link"
 import { CarbonCodeBlock } from "@/components/ui/carbon-code-block"
 
@@ -166,7 +167,8 @@ function trimBlankEdges(root: Node) {
   }
 }
 
-export function RichTextRenderer({ content }: RichTextRendererProps) {
+/** Memoised: reading a post's text is the slowest part of drawing it, and it only changes when the text does. */
+export const RichTextRenderer = memo(function RichTextRenderer({ content }: RichTextRendererProps) {
   if (!content) return null
 
   const segments = parseSegments(content)
@@ -284,4 +286,4 @@ export function RichTextRenderer({ content }: RichTextRendererProps) {
       })}
     </div>
   )
-}
+})

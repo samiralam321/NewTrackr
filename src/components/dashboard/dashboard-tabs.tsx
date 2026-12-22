@@ -1,12 +1,13 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { Activity, memo, useState, useEffect, useLayoutEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { Feed } from "@/components/dashboard/feed"
 import { InlinePostComposer } from "@/components/dashboard/inline-post-composer"
 import { OpportunitiesFeed } from "@/components/opportunities/opportunities-feed"
 import { motion } from "framer-motion"
 import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
+import { onOpenMainFeed } from "@/lib/nav/main-feed"
 
 interface DashboardTabsProps {
   currentUserId?: string
@@ -16,6 +17,21 @@ interface DashboardTabsProps {
 
 type TabType = "for-you" | "following" | "college" | "opportunities" | "events"
 
+/** One tab's list. Memoised, so switching tabs never redraws the lists that did not change. */
+const Panel = memo(function Panel({ id, currentUserId, profile }: { id: TabType; currentUserId?: string; profile?: DashboardTabsProps["profile"] }) {
+  if (id === "opportunities") return <OpportunitiesFeed currentUserId={currentUserId} />
+  return (
+    <Feed
+      currentUserIdProp={currentUserId}
+      currentUserProfileProp={profile}
+      followingOnlyFilter={id === "following"}
+      collegeOnlyFilter={id === "college"}
+      eventsOnlyFilter={id === "events"}
+      sortBy="new"
+    />
+  )
+})
+
 export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsProps) {
   const searchParams = useSearchParams()
   const initialTab = (searchParams.get('feed') || searchParams.get('tab') || 'for-you') as TabType
@@ -24,6 +40,14 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
       ? initialTab
       : 'for-you'
   )
+
+  // Tabs stay alive once opened, each at its own place, so going back to one is instant
+  const [opened, setOpened] = useState<TabType[]>([activeTab])
+  if (!opened.includes(activeTab)) setOpened([...opened, activeTab])
+  const shownTab = useRef(activeTab)
+  const places = useRef<Partial<Record<TabType, number>>>({})
+  const panels = useRef<HTMLDivElement>(null)
+  const settleChrome = useRef<() => void>(() => {})
 
   const tabsContainerRef = useRef<HTMLDivElement>(null)
   const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -39,19 +63,20 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
   // Automatically scroll the active tab into view if outside the visible viewport
   useEffect(() => {
     const activeEl = tabButtonRefs.current[activeTab]
-    if (activeEl && tabsContainerRef.current) {
-      activeEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'nearest',
-        block: 'nearest'
-      })
-    }
+    const bar = tabsContainerRef.current
+    if (!activeEl || !bar) return
+    // Only the bar moves sideways: scrollIntoView would also stop the feed's own scrolling
+    const left = activeEl.offsetLeft
+    const right = left + activeEl.offsetWidth
+    if (left < bar.scrollLeft) bar.scrollTo({ left, behavior: 'smooth' })
+    else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollTo({ left: right - bar.clientWidth, behavior: 'smooth' })
   }, [activeTab])
 
   // Sync tab change to URL without full page reload
   const handleTabChange = (tabId: TabType) => {
+    if (tabId !== shownTab.current) places.current[shownTab.current] = visibleScroller()?.scrollTop ?? 0
     setActiveTab(tabId)
-    if (typeof window !== 'undefined') {
+    if (window.location.pathname === '/dashboard') {
       const url = new URL(window.location.href)
       if (tabId === 'for-you') {
         url.searchParams.delete('feed')
@@ -59,9 +84,27 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
       } else {
         url.searchParams.set('feed', tabId)
       }
-      window.history.replaceState({}, '', url.toString())
+      if (url.href !== window.location.href) window.history.replaceState({}, '', url.toString())
     }
   }
+
+  // Before the new tab is painted: put it back where it was left, with the bars in view
+  useLayoutEffect(() => {
+    if (shownTab.current === activeTab) return
+    shownTab.current = activeTab
+    const scroller = visibleScroller()
+    if (scroller) scroller.scrollTop = places.current[activeTab] ?? 0
+    settleChrome.current()
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    panels.current?.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: "ease-out" })
+  }, [activeTab])
+
+  // The Home button always leads to For You
+  useLayoutEffect(() => onOpenMainFeed(() => {
+    if (shownTab.current === "for-you") return false
+    handleTabChange("for-you")
+    return true
+  }), [])
 
   // Listen for custom tab switch events (e.g. from Upcoming Hackathons widget)
   useEffect(() => {
@@ -111,9 +154,11 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
         else if (travel < -INTENT) set(false)
       })
     }
+    settleChrome.current = () => { last = scroller.scrollTop; travel = 0; set(false) }
     scroller.addEventListener("scroll", onScroll, { passive: true })
     return () => {
       cancelAnimationFrame(frame)
+      settleChrome.current = () => {}
       scroller.removeEventListener("scroll", onScroll)
       root.removeAttribute("data-chrome-hidden")
     }
@@ -154,29 +199,19 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
         })}
       </div>
 
-      {/* When in Opportunities mode: Render the dedicated Opportunities Discovery Feed */}
-      {activeTab === "opportunities" ? (
-        <OpportunitiesFeed currentUserId={currentUserId} />
-      ) : (
-        <>
-          {/* Post Composer for Social Tabs */}
-          {/* Phones post from the floating button, like X; the inline box is for wide screens */}
+      <div ref={panels}>
+        {/* Phones post from the floating button, like X; the inline box is for wide screens */}
+        <Activity mode={activeTab === "opportunities" ? "hidden" : "visible"}>
           <div className="hidden md:block">
             <InlinePostComposer user={user} profile={profile} />
           </div>
-
-          {/* Feed Content with Tab Filter */}
-          <Feed 
-            key={activeTab}
-            currentUserIdProp={currentUserId}
-            currentUserProfileProp={profile}
-            followingOnlyFilter={activeTab === "following"}
-            collegeOnlyFilter={activeTab === "college"}
-            eventsOnlyFilter={activeTab === "events"}
-            sortBy="new" 
-          />
-        </>
-      )}
+        </Activity>
+        {opened.map(id => (
+          <Activity key={id} mode={id === activeTab ? "visible" : "hidden"}>
+            <Panel id={id} currentUserId={currentUserId} profile={profile} />
+          </Activity>
+        ))}
+      </div>
     </div>
   )
 }

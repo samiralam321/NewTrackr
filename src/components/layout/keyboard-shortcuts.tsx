@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Keyboard, X } from "lucide-react"
+import { openMainFeed } from "@/lib/nav/main-feed"
 
 const NAV_SHORTCUTS: Record<string, { href: string; label: string }> = {
   h: { href: "/dashboard", label: "Home feed" },
@@ -46,6 +47,7 @@ export function KeyboardShortcuts() {
         const target = NAV_SHORTCUTS[e.key.toLowerCase()]
         if (target) {
           e.preventDefault()
+          if (target.href === "/dashboard") openMainFeed()
           router.push(target.href)
         }
         return

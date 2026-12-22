@@ -99,7 +99,12 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   }, [debouncedSearch, category, mode, location, paidOnly, sort])
 
   // First page for the current filters (cached in the browser, so it shows at once)
+  const loaded = useRef({ key: '', tick: 0 })
+  useEffect(() => { if (result) loaded.current.key = result.key }, [result])
   useEffect(() => {
+    // Back on this tab with the list still here: keep it as it was, the live check below brings any news
+    if (loaded.current.key === query && loaded.current.tick === reloadTick) return
+    loaded.current.tick = reloadTick
     let alive = true
     const key = `opps_v5_${query}`
     const cached = getCacheEntry<ApiResult>(key, 60 * 1000)
@@ -161,6 +166,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
 
   // Reset paging whenever the filters change
   useEffect(() => {
+    if (loaded.current.key === query) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- paging follows the filters
     setPages(1)
   }, [query])
@@ -393,7 +399,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               const saved = bookmarkedIds.has(opp.id)
               const reward = opp.stipend || opp.prize_pool
               return (
-                <li key={opp.id} className="border-b border-[#eff3f4] dark:border-[#2f3336]">
+                <li key={opp.id} className="feed-item border-b border-[#eff3f4] dark:border-[#2f3336]">
                   <article
                     className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
                     onClick={() => setSelected(opp)}

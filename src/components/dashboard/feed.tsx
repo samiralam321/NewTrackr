@@ -118,7 +118,9 @@ export function Feed({
       const storedBlocked = localStorage.getItem(`blocked_users_${currentUserId}`)
       const muted = storedMuted ? JSON.parse(storedMuted) : []
       const blocked = storedBlocked ? JSON.parse(storedBlocked) : []
-      setHiddenUserIds(Array.from(new Set([...muted, ...blocked])))
+      const next = Array.from(new Set<string>([...muted, ...blocked]))
+      // Unchanged list: keep the old one, a new array would redraw every post each time the feed is shown again
+      setHiddenUserIds(prev => (prev.length === next.length && next.every((id, i) => id === prev[i]) ? prev : next))
     } catch (e) {
       console.warn("Failed to load muted or blocked users from localStorage", e)
     }
@@ -1057,7 +1059,7 @@ export function Feed({
                 )}
 
                 <article 
-                  className={`px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                  className={`${openMenuId === post.id || expandedComments[post.id] ? '' : 'feed-item '}px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
               {post.is_repost && !!post.reposters?.length && (

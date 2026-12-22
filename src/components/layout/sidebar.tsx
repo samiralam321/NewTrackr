@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User, Palette } from "lucide-react"
 import { AppearanceSheet } from "@/components/settings/appearance-sheet"
 import { tapTab, useShownPath } from "@/lib/nav/tabs"
+import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
@@ -245,8 +246,10 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    const changedTab = href === '/dashboard' && isPlainClick(e) && openMainFeed()
     if (shownPath === href && pathname === href) {
       e.preventDefault()
+      if (changedTab) return
       scrollToFeedTop()
       return
     }

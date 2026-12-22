@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { Home, Trophy, Bell, Mail } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { tapTab, useShownPath } from "@/lib/nav/tabs"
+import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 
@@ -122,8 +123,10 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   ]
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    const changedTab = href === '/dashboard' && isPlainClick(e) && openMainFeed()
     if (shownPath === href && pathname === href) {
       e.preventDefault()
+      if (changedTab) return
       const scroller = visibleScroller()
       // Already at the top: tapping again refreshes (X does the same)
       if (scroller && scroller.scrollTop <= 2) {

@@ -940,3 +940,7 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
   .side-post { margin-block: 8px; }
   .side-post button { height: 44px; }
 }
+
+/* Rows far outside the screen are not laid out until they come near, so opening a long list is instant.
+   The browser remembers each row's real height ("auto"), so the scroll position holds. */
+.feed-item { content-visibility: auto; contain-intrinsic-size: auto 210px; }

@@ -5,8 +5,7 @@ import { Greeting } from "@/components/dashboard/greeting"
 import { PullToRefresh, FeedRefreshButton } from "@/components/dashboard/feed-refresh"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { redirect } from "next/navigation"
-import Link from "next/link"
-import Image from "next/image"
+import { HomeLogo } from "@/components/dashboard/home-logo"
 
 export const dynamic = 'force-dynamic'
 
@@ -30,9 +29,7 @@ export default async function DashboardPage() {
           <div className="flex items-center justify-center">
             <MobileMenuDropdown profile={profile} />
           </div>
-          <Link href="/dashboard" aria-label="Trackr home" className="justify-self-center">
-            <Image src="/logo.png" alt="" width={30} height={30} priority />
-          </Link>
+          <HomeLogo />
           <span aria-hidden="true" />
         </div>
 
