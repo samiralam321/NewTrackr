@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { safePath } from "@/lib/security/safe-path"
+import { escapeLike } from "@/lib/utils/search"
 import { createClient } from "@/lib/supabase/client"
 import { useState, useEffect, useRef } from "react"
 import { motion } from "framer-motion"
@@ -60,9 +62,7 @@ export function AuthForm() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
       const target = params.get('redirectTo') || params.get('next')
-      if (target && target.startsWith('/') && !target.startsWith('//')) {
-        setRedirectTo(target)
-      }
+      if (target) setRedirectTo(safePath(target))
 
       // Check URL error params
       const urlError = params.get('error_description') || params.get('error')
@@ -163,7 +163,7 @@ export function AuthForm() {
         const { data, error } = await supabase
           .from('profiles')
           .select('id')
-          .ilike('username', clean)
+          .ilike('username', escapeLike(clean))
           .maybeSingle()
         
         if (error) {
@@ -292,7 +292,7 @@ export function AuthForm() {
           const { data: existingUser } = await supabase
             .from('profiles')
             .select('id')
-            .ilike('username', chosenUsername)
+            .ilike('username', escapeLike(chosenUsername))
             .maybeSingle()
           
           if (existingUser) {

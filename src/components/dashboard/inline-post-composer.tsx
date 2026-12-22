@@ -1,5 +1,8 @@
 'use client'
 
+import { searchText } from "@/lib/utils/search"
+import { shrinkImage } from "@/lib/shrink-image"
+import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakBadge } from "@/components/ui/streak-flame"
@@ -184,7 +187,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
           .select('id, full_name, username, avatar_url, consistency_score, college')
           .limit(8)
 
-        const cleanQ = mentionQuery.trim().replace(/^@/, '')
+        const cleanQ = searchText(mentionQuery)
         if (cleanQ.length > 0) {
           query = query.or(`username.ilike.%${cleanQ}%,full_name.ilike.%${cleanQ}%`)
         } else {
@@ -440,23 +443,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       if (imageFile) {
         setIsUploadingImage(true)
         await checkPhoto(imageFile)
-        const fileExt = imageFile.name.split('.').pop() || 'png'
-        const fileName = `${user.id}-${Date.now()}.${fileExt}`
-
-        const { error: uploadError } = await supabase.storage
-          .from('post_images')
-          .upload(fileName, imageFile, {
-            cacheControl: '3600',
-            upsert: false
-          })
-
-        if (uploadError) {
-          throw new Error(`Image upload failed: ${uploadError.message}`)
-        }
-
-        const { data: { publicUrl } } = supabase.storage
-          .from('post_images')
-          .getPublicUrl(fileName)
+        const publicUrl = await uploadFile(supabase, 'post_images', user.id, await shrinkImage(imageFile))
 
         imageUrl = publicUrl
         setIsUploadingImage(false)

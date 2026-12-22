@@ -8,6 +8,8 @@
  * preview, and their pictures stand still. The phone Back button goes back one screen.
  */
 
+import { shrinkImage } from "@/lib/shrink-image"
+import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
@@ -43,9 +45,6 @@ type ProfileProps = {
 type Screen = "avatar" | "banner" | "college"
 type FormState = { dirty: boolean; back: (() => void) | null }
 type HandleState = { checking: boolean; available: boolean | null; error?: string }
-
-/** A new name every time, so a replaced file is never served from a cache */
-const fileName = (owner: string, file: File, fallback: string) => `${owner}-${Date.now()}.${file.name.split(".").pop()?.toLowerCase() || fallback}`
 
 const BIO_MAX = 500
 const INK = "text-[#0f1419] dark:text-[#e7e9ea]"
@@ -263,12 +262,6 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
     setResumeRemoved(false)
   }
 
-  const upload = async (bucket: string, name: string, file: File) => {
-    const { error } = await supabase.storage.from(bucket).upload(name, file, { upsert: true })
-    if (error) throw error
-    return supabase.storage.from(bucket).getPublicUrl(name).data.publicUrl
-  }
-
   const save = async () => {
     if (saving || !changed) return
     const cleanU = cleanUsername(username)
@@ -298,8 +291,8 @@ function EditProfileForm({ profile, formRef, asking, onKeep, onRequestClose, onC
 
       // The uploads and the account's own copy of the link don't depend on each other
       const [avatarUrl, finalResumeUrl] = await Promise.all([
-        avatarFile ? upload("avatars", fileName(profile.id, avatarFile, "jpg"), avatarFile) : chosenAvatar ?? profile.avatar_url,
-        resumeFile ? upload("resumes", fileName(`${profile.id}-resume`, resumeFile, "pdf"), resumeFile) : resumeRemoved ? null : profile.resume_url ?? null,
+        avatarFile ? shrinkImage(avatarFile).then(photo => uploadFile(supabase, "avatars", profile.id, photo)) : chosenAvatar ?? profile.avatar_url,
+        resumeFile ? uploadFile(supabase, "resumes", profile.id, resumeFile) : resumeRemoved ? null : profile.resume_url ?? null,
         website !== start.website
           ? supabase.auth.updateUser({ data: { website: cleanWebsite, link: cleanWebsite } }).catch(err => console.warn("Could not update auth user_metadata:", err))
           : null,

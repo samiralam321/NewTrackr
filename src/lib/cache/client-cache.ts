@@ -206,7 +206,8 @@ export function clearTrackrClientCaches(): void {
       const keysToRemove: string[] = []
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i)
-        if (k && k.startsWith('trackr_notifications_')) {
+        // Chats, drafts and account details must not stay behind on a shared phone or computer
+        if (k && /^user_notifications_cache|^profile_meta_|^trackr[_:-](chat_cache|recent_convos|latest_msgs|notifications|current_user|last_user|read_timestamps|opp_bookmarks|user_reposts|.*draft)/.test(k)) {
           keysToRemove.push(k)
         }
       }

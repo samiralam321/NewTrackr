@@ -6,6 +6,7 @@
  * (see getUserHandle). Both are resolved here so every way of tagging someone reaches them.
  */
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { escapeLike } from "@/lib/utils/search"
 import { getUserHandle } from "@/lib/utils/user"
 
 /** Handles mentioned in a post or comment (HTML or plain text), lowercased and without duplicates */
@@ -21,8 +22,6 @@ export function extractMentionHandles(text: string): string[] {
   }
   return Array.from(found).slice(0, 20)
 }
-
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, c => `\\${c}`)
 
 /** Profile ids for the given handles */
 export async function resolveMentionIds(supabase: SupabaseClient, handles: string[]): Promise<string[]> {

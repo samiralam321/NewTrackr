@@ -1,3 +1,4 @@
+import { escapeLike, searchText } from "@/lib/utils/search"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
@@ -30,7 +31,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
     const { data: userByHandle } = await supabase
       .from('profiles')
       .select('*')
-      .ilike('username', cleanHandle)
+      .ilike('username', escapeLike(cleanHandle))
       .limit(1)
       .maybeSingle()
 
@@ -38,7 +39,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
       profile = userByHandle
     } else {
       // 2. Fallback to full_name search
-      const cleanSearch = cleanHandle.replace(/_/g, ' ')
+      const cleanSearch = searchText(cleanHandle)
       const { data: userByName } = await supabase
         .from('profiles')
         .select('*')

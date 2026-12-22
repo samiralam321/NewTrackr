@@ -1,5 +1,7 @@
 'use client'
 
+import { shrinkImage } from "@/lib/shrink-image"
+import { uploadFile } from "@/lib/upload"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { layoutWidth } from "@/lib/layout-width"
@@ -614,9 +616,14 @@ function MessagesContent() {
       .channel(`chat_room:${chatRoom}`, {
         config: { broadcast: { ack: true } }
       })
-      .on('broadcast', { event: 'chat_message' }, (payload) => {
-        const incomingMsg = payload.payload as Message
-        if (incomingMsg && incomingMsg.sender_id === currentChatUser.id) {
+      // This channel is open to anyone who knows its name, so it only says "message X is there". The text comes
+      // from the database, which shows it to the two people in the chat and nobody else.
+      .on('broadcast', { event: 'chat_message' }, async (payload) => {
+        const id = payload.payload?.id
+        if (typeof id !== 'string') return
+        const { data } = await supabase.from('messages').select('*').eq('id', id).maybeSingle()
+        const incomingMsg = data as Message | null
+        if (!isCancelled && incomingMsg?.sender_id === currentChatUser.id && incomingMsg.receiver_id === currentUser.id) {
           setMessages(prev => {
             const updated = mergeMessage(prev, incomingMsg)
             if (updated === prev) return prev
@@ -677,7 +684,7 @@ function MessagesContent() {
 
   // Straight to the other person's open chat, once the database has accepted the message
   const deliver = (saved: Message) => {
-    activeRoomChannelRef.current?.send({ type: 'broadcast', event: 'chat_message', payload: saved })
+    activeRoomChannelRef.current?.send({ type: 'broadcast', event: 'chat_message', payload: { id: saved.id } })
   }
   const explain = (err: unknown) => {
     const text = moderationMessage(err)
@@ -786,20 +793,7 @@ function MessagesContent() {
 
     try {
       await checkPhoto(file)
-      const fileExt = file.name.split('.').pop()
-      const fileName = `chat-${currentUser.id}-${Date.now()}.${fileExt}`
-      
-      const { error: uploadError } = await supabase.storage
-        .from('post_images')
-        .upload(fileName, file)
-      
-      if (uploadError) throw uploadError
-
-      const { data } = supabase.storage
-        .from('post_images')
-        .getPublicUrl(fileName)
-      
-      const publicUrl = data.publicUrl
+      const publicUrl = await uploadFile(supabase, 'post_images', currentUser.id, await shrinkImage(file), true)
       const finalContent = `[IMAGE]: ${publicUrl}`
 
       const { data: dbMsg, error: insertError } = await supabase.from('messages').insert({

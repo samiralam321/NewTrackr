@@ -24,6 +24,11 @@ const securityHeaders = [
     value: "strict-origin-when-cross-origin",
   },
   {
+    // Another site that opens Trackr in a new window gets no handle on it
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin-allow-popups",
+  },
+  {
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(), browsing-topics=(), payment=(), usb=()",
   },

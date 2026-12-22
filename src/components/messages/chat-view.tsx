@@ -14,7 +14,7 @@ import { ConfirmSheet } from "@/components/ui/ask-sheets"
 import { blockExplained } from "@/lib/post-actions"
 import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
-import { parseContact } from "@/lib/chat-message"
+import { chatImage, parseContact } from "@/lib/chat-message"
 
 export type ChatPerson = { id: string; full_name: string; avatar_url: string; college?: string }
 export type ChatMessage = {
@@ -286,7 +286,7 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
   openImage: (url: string) => void
 }) {
   const [broken, setBroken] = useState(false)
-  const image = m.content.startsWith("[IMAGE]: ") ? m.content.slice(9) : null
+  const image = chatImage(m.content)
   const contact = image ? null : parseContact(m.content)
   const failed = m.status === "error"
   const big = !image && !contact && isBigEmoji(m.content)

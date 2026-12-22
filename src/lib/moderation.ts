@@ -10,6 +10,11 @@ const REASONS: Record<string, string> = {
   report_rate_limit: "You've sent many reports today. Please try again tomorrow.",
   photo_slow: "Your photo is still being checked because the connection is slow. Wait a minute, then post again.",
   photo_unchecked: "We couldn't check this photo. Check your connection and try again.",
+  photo_invalid: "This file isn't a picture we can use. Pick a JPG, PNG, WebP or GIF.",
+  photo_too_large: "This photo has too many pixels. Pick a smaller one.",
+  upload_limit: "You've uploaded a lot today. Please try again later.",
+  bad_link: "That picture or file link isn't allowed here.",
+  too_fast: "You're doing that very fast. Wait a minute and try again.",
   photo_refused: "This photo looks like it has nudity, so it can't be shared here. If that's wrong, try another photo.",
 }
 

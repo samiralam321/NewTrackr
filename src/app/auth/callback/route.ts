@@ -1,33 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { safePath } from '@/lib/security/safe-path'
 import { formatAuthError } from '@/lib/auth/auth-errors'
 
 export const dynamic = 'force-dynamic'
-
-/**
- * Sanitizes and validates internal redirect target to prevent open redirect attacks.
- * Rejects external URLs, protocol-relative '//', and backslash paths.
- */
-function getSafeRedirectUrl(next: string | null, fallback = '/dashboard'): string {
-  if (!next || typeof next !== 'string') return fallback
-  const trimmed = next.trim()
-
-  // Must begin with single forward slash, not '//' or '/\'
-  if (
-    trimmed.startsWith('/') &&
-    !trimmed.startsWith('//') &&
-    !trimmed.startsWith('/\\') &&
-    !trimmed.includes('\\')
-  ) {
-    // Prevent redirect loops back to auth pages
-    if (trimmed === '/auth' || trimmed.startsWith('/auth/callback')) {
-      return fallback
-    }
-    return trimmed
-  }
-
-  return fallback
-}
 
 function getAllowedForwardedOrigin(forwardedHost: string | null, fallbackOrigin: string): string {
   if (!forwardedHost) return fallbackOrigin
@@ -60,7 +36,7 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
   const rawNext = searchParams.get('next')
-  const safeNext = getSafeRedirectUrl(rawNext, '/dashboard')
+  const safeNext = safePath(rawNext)
 
   if (code) {
     try {

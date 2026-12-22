@@ -8,6 +8,7 @@
  * A photo that could not be checked is not uploaded: the person is asked to try again.
  */
 
+import { checkImageFile } from "@/lib/image-size"
 import { isExplicit, isSuspicious, photoViews, secondLook, type Scores, type View } from "@/lib/photo-views"
 
 type Model = { classify: (img: HTMLCanvasElement, top?: number) => Promise<{ className: string; probability: number }[]> }
@@ -63,6 +64,7 @@ async function* pictures(file: Blob): AsyncGenerator<Picture> {
 }
 
 async function look(file: Blob): Promise<boolean> {
+  await checkImageFile(file)
   const canvas = document.createElement("canvas")
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   const score = async (size: Size, picture: Picture, v: View): Promise<Scores> => {
@@ -103,13 +105,13 @@ export function startPhotoCheck(file: Blob): Promise<boolean> {
   return result
 }
 
-/** Throws "photo_refused", "photo_slow" or "photo_unchecked" (see lib/moderation.ts) when the photo should not be uploaded */
+/** Throws one of the "photo_" reasons (see lib/moderation.ts) when the photo should not be uploaded */
 export async function checkPhoto(file: Blob) {
   let refused: boolean
   try {
     refused = await Promise.race([startPhotoCheck(file), new Promise<never>((_, no) => setTimeout(() => no(new Error("photo_slow")), WAIT))])
   } catch (err) {
-    throw new Error(err instanceof Error && err.message === "photo_slow" ? "photo_slow" : "photo_unchecked")
+    throw new Error(err instanceof Error && /^photo_(slow|invalid|too_large)$/.test(err.message) ? err.message : "photo_unchecked")
   }
   if (refused) throw new Error("photo_refused")
 }

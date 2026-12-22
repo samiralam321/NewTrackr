@@ -4,6 +4,13 @@ export function parseContact(content: string): { name: string; email: string; me
   return m ? { name: m[1], email: m[2] === "noreply@trackr.app" ? "" : m[2], message: m[3].trim() } : null
 }
 
+/** The photo in a message. Only files from this app's own storage: any other address would tell its owner who opened the chat. */
+export function chatImage(content: string): string | null {
+  if (!content.startsWith("[IMAGE]: ")) return null
+  const url = content.slice(9).trim()
+  return url.startsWith("blob:") || url.startsWith(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`) ? url : null
+}
+
 /** One line for the conversation list */
 export function messagePreview(content: string) {
   if (content.startsWith("[IMAGE]: ")) return "Photo"

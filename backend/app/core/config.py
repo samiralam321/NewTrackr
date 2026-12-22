@@ -1,4 +1,5 @@
 import os
+import secrets
 from typing import List
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,10 +18,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
 
     # Security & Auth
-    SECRET_KEY: str = os.getenv(
-        "SECRET_KEY", 
-        "trackr-production-super-secret-jwt-key-2026-hyper-secure"
-    )
+    # No built-in value: a key that is in the code lets anyone sign in as anyone. Without one set, each start makes
+    # its own, so sign-ins end when the server restarts.
+    SECRET_KEY: str = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days session
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 60 # 60 days
@@ -46,7 +46,7 @@ class Settings(BaseSettings):
         "http://localhost:19006",
         "https://trackr-ten-eta.vercel.app",
         "https://trackr.vercel.app",
-        "*"
+        "https://trackr-connect.vercel.app",
     ]
 
     # WebRTC STUN / TURN Configuration

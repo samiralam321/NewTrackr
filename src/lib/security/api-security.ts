@@ -45,24 +45,6 @@ function checkTimingSafeToken(request: Request, expectedToken: string): boolean 
 }
 
 /**
- * Validates that an external or user-provided URL has a safe protocol.
- * Rejects javascript:, data:, vbscript:, and relative protocol (//) attacks.
- */
-export function isSafeUrl(urlStr: string): boolean {
-  if (!urlStr || typeof urlStr !== 'string') return false
-  const trimmed = urlStr.trim()
-  if (trimmed.startsWith('//') || trimmed.toLowerCase().startsWith('javascript:') || trimmed.toLowerCase().startsWith('data:')) {
-    return false
-  }
-  try {
-    const parsed = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`)
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
-
-/**
  * File validation options for user uploads
  */
 export interface FileValidationOptions {
@@ -129,17 +111,27 @@ export function sanitizeText(text: string, maxLength = 2000): string {
     .trim()
 }
 
+const UNSAFE_TAGS = "script,iframe,frame,object,embed,svg,math,style,link,meta,base,form,input,button,textarea,select,video,audio,img,template,noscript"
+
 /**
- * Strips dangerous HTML tags, event handlers, and unsafe URI schemes
- * before writing controlled markup into contentEditable elements.
+ * Removes anything that could run code before a draft is put into the editor. The browser's own parser reads it
+ * (without running it), because text patterns can be fooled: "<img/onerror=...>" has no space to look for.
  */
 export function sanitizeEditorHtml(html: string): string {
-  if (!html || typeof html !== 'string') return ''
-  return html
-    .replace(/<\s*(script|iframe|object|embed|svg|math|style|link|meta|base)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(script|iframe|object|embed|svg|math|style|link|meta|base)[^>]*\/?>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*')/gi, '')
+  if (!html || typeof html !== 'string' || !html.includes('<')) return html || ''
+  const body = new DOMParser().parseFromString(`<body>${html}`, 'text/html').body
+  let changed = false
+  body.querySelectorAll(UNSAFE_TAGS).forEach(el => { el.remove(); changed = true })
+  body.querySelectorAll('*').forEach(el => {
+    for (const { name, value } of Array.from(el.attributes)) {
+      if (/^on|^(src|srcdoc|action|formaction|xlink:href)$/i.test(name) || (name === 'href' && !/^(https?:\/\/|\/(?!\/))/i.test(value))) {
+        el.removeAttribute(name)
+        changed = true
+      }
+    }
+  })
+  // Untouched text goes back exactly as it was, so the cursor never jumps
+  return changed ? body.innerHTML : html
 }
 
 // Lightweight per-instance sliding-window rate limiter for public API routes

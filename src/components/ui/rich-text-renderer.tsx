@@ -26,6 +26,14 @@ function shortenUrlForDisplay(url: string, max = 32): string {
   return bare.length > max ? `${bare.slice(0, max - 1)}…` : bare
 }
 
+/** A link that reads "google.com" but opens another site shows where it really goes */
+function linkText(text: string, href: string): string {
+  const site = (url: string) => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, "") } catch { return "" } }
+  const shown = text.trim()
+  const looksLikeLink = URL_REGEX.test(shown) || /^\S+\.\S+$/.test(shown)
+  return shortenUrlForDisplay(!shown || (looksLikeLink && !href.startsWith("/") && site(shown) !== site(href)) ? href : shown)
+}
+
 function renderFormattedText(text: string, baseKey: string | number): React.ReactNode[] {
   if (!text) return []
 
@@ -206,11 +214,10 @@ export const RichTextRenderer = memo(function RichTextRenderer({ content }: Rich
 
             if (tagName === "a") {
               const href = el.getAttribute("href") || ""
-              const isExternal = href.startsWith("http://") || href.startsWith("https://")
-              const safeHref = href.startsWith("http://") || href.startsWith("https://")
-                ? href
-                : (href.startsWith("/") ? href : `https://${href}`)
-              const displayText = shortenUrlForDisplay(el.textContent || href)
+              const isLocal = /^\/(?![\/\\])/.test(href) && !href.startsWith("/api/")
+              const isExternal = !isLocal
+              const safeHref = isLocal || /^https?:\/\//i.test(href) ? href : `https://${href.replace(/^[\/\\]+/, "")}`
+              const displayText = linkText(el.textContent || "", safeHref)
               return (
                 <a
                   key={currentKey}

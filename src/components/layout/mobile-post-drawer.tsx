@@ -1,5 +1,6 @@
 'use client'
 
+import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakFlame } from "@/components/ui/streak-flame"
@@ -198,9 +199,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Plain text, for the character count (the editor value is HTML)
   const plainText = useMemo(() => {
     if (typeof window === 'undefined') return content.replace(/<[^>]*>/g, '')
-    const div = document.createElement('div')
-    div.innerHTML = content.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p)>/gi, '\n')
-    return (div.textContent || '').replace(/\n$/, '')
+    // A parsed document never loads or runs anything, unlike an element's innerHTML
+    const { body } = new DOMParser().parseFromString(`<body>${content.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p)>/gi, '\n')}`, 'text/html')
+    return (body.textContent || '').replace(/\n$/, '')
   }, [content])
 
   const previewUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : null), [imageFile])
@@ -389,20 +390,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         // Phone photos are often 4-8 MB: shrink to 1600px WebP first, so posting is quick on
         // mobile data and the feed loads light images for everyone
         await checkPhoto(imageFile)
-        const upload = await shrinkImage(imageFile)
-        const fileExt = upload.type === 'image/webp' ? 'webp' : imageFile.name.split('.').pop()
-        const fileName = `${user.id}-${Date.now()}.${fileExt}`
-        const { error: uploadError } = await supabase.storage
-          .from('post_images')
-          .upload(fileName, upload, { contentType: upload.type, cacheControl: '31536000' })
-        
-        if (uploadError) throw uploadError
-
-        const { data: publicUrl } = supabase.storage
-          .from('post_images')
-          .getPublicUrl(fileName)
-        
-        imageUrl = publicUrl.publicUrl
+        imageUrl = await uploadFile(supabase, 'post_images', user.id, await shrinkImage(imageFile))
       }
 
       const finalSnippetBlock = attachedSnippet 

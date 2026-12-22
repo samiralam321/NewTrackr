@@ -1,5 +1,6 @@
 'use client'
 
+import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -198,11 +199,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
       let imageUrl: string | null = null
       if (image) {
         await checkPhoto(image)
-        const upload = await shrinkImage(image)
-        const name = `${user.id}-${Date.now()}.${upload.type === 'image/webp' ? 'webp' : image.name.split('.').pop()}`
-        const { error: uploadError } = await supabase.storage.from('post_images').upload(name, upload, { contentType: upload.type, cacheControl: '31536000' })
-        if (uploadError) throw uploadError
-        imageUrl = supabase.storage.from('post_images').getPublicUrl(name).data.publicUrl
+        imageUrl = await uploadFile(supabase, 'post_images', user.id, await shrinkImage(image))
       }
 
       const body = text.trim()

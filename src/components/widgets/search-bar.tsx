@@ -1,5 +1,6 @@
 'use client'
 
+import { searchText } from "@/lib/utils/search"
 import { stillAvatar } from "@/lib/still-avatar"
 import { useState, useEffect, useRef } from "react"
 import { Search, Bell, Sun, Moon, X, User } from "lucide-react"
@@ -163,7 +164,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
 
     const timer = setTimeout(async () => {
       setIsSearching(true)
-      const q = query.trim()
+      const q = searchText(query)
       const { data: profiles } = await supabase
         .from('profiles')
         .select('id, full_name, avatar_url, college')

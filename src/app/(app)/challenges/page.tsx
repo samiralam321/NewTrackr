@@ -17,6 +17,14 @@ function pickRandom<T>(items: T[], count: number): T[] {
   return copy.slice(0, count)
 }
 
+async function ownAnswers(supabase: Awaited<ReturnType<typeof createClient>>, userId: string, date: string) {
+  const { data, error } = await supabase.rpc('get_my_arena_answers', { p_date: date })
+  if (!error) return data || []
+  // Before migrations/20261226_security_v3.sql
+  const { data: row } = await supabase.from('attempts').select('answers').eq('user_id', userId).eq('challenge_date', date).maybeSingle()
+  return row?.answers || []
+}
+
 export default async function ChallengesPage() {
   const { user, profile } = await getAuthenticatedUserAndProfile()
 
@@ -64,15 +72,16 @@ export default async function ChallengesPage() {
   // Independent lookups go out together: each one is a round trip to the database
   const [attemptRes, solvedRes, questionsRes] = await Promise.all([
     dailyChallenge
-      ? supabase.from('attempts').select('*').eq('user_id', user.id).eq('challenge_date', challengeDate).maybeSingle()
+      ? supabase.from('attempts').select('user_id, challenge_date, score, time_taken, accuracy, created_at').eq('user_id', user.id).eq('challenge_date', challengeDate).maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from('attempts').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+    supabase.from('attempts').select('user_id', { count: 'exact', head: true }).eq('user_id', user.id),
     dailyChallenge
       ? supabase.from('questions').select('id, topic, difficulty, question, options').in('id', dailyChallenge.question_ids)
       : Promise.resolve({ data: [] }),
   ])
 
-  const attempt = attemptRes.data
+  // Other people's answers are not readable (they would give today's away), so your own come from a function
+  const attempt = attemptRes.data ? { ...attemptRes.data, answers: await ownAnswers(supabase, user.id, challengeDate) } : null
   const solvedCount = solvedRes.count || 0
   // Questions never include answers; answers are merged in only after this
   // user has submitted (get_arena_review enforces that in the database).
@@ -82,7 +91,7 @@ export default async function ChallengesPage() {
 
   if (dailyChallenge && attempt) {
     const [earlierRes, reviewRes] = await Promise.all([
-      supabase.from('attempts').select('*', { count: 'exact', head: true })
+      supabase.from('attempts').select('user_id', { count: 'exact', head: true })
         .eq('challenge_date', today).lt('created_at', attempt.created_at),
       questions.length > 0 ? supabase.rpc('get_arena_review', { p_date: challengeDate }) : Promise.resolve({ data: null, error: null }),
     ])
