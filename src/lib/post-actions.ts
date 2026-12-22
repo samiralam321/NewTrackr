@@ -45,6 +45,14 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
 const failed = (text: string, retry?: () => void) =>
   showToast({ text: offline() ? "You're offline. Try again when you're connected." : text, tone: "error", action: retry ? { label: "Try again", onClick: retry } : undefined })
 
+/** The picture file of a post that no longer uses it; its link would keep working otherwise */
+async function removePicture(url: string | null | undefined) {
+  const name = url?.split("/storage/v1/object/public/post_images/")[1]
+  if (!name) return
+  const { error } = await createClient().storage.from("post_images").remove([decodeURIComponent(name)])
+  if (error) console.warn("Could not remove the picture file:", error.message)
+}
+
 // ---- Edit ----
 
 export type PostEdit = { content: string; image_url: string | null }
@@ -70,6 +78,7 @@ export async function savePostEdit(post: Post, next: PostEdit) {
     return
   }
   showToast({ text: "Post updated" })
+  if (post.image_url && !next.image_url) void removePicture(post.image_url)
   // Only people who were not tagged before
   const known = new Set(extractMentionHandles(extractCleanPlainText(post.content)))
   const added = extractMentionHandles(extractCleanPlainText(next.content)).filter(h => !known.has(h))
@@ -134,6 +143,7 @@ export async function deletePost(post: Post) {
     return
   }
   announce({ id: post.id, deleted: true })
+  void removePicture(post.image_url)
   const quoted = quoteIdOf(post)
   if (quoted) announceRepostChange({ postId: quoted, uid: post.user_id, quotes: -1 })
   showToast({ text: "Post deleted" })

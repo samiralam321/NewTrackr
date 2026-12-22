@@ -1,60 +1,115 @@
 'use client'
 
 /**
- * Looks for nudity in a photo before it is uploaded. Free and private: a small open-source model (nsfwjs, MIT) runs on
- * the person's own device and is only downloaded the first time someone picks a photo.
+ * Looks for nudity in a photo before it is uploaded. Free and private: open-source models (nsfwjs, MIT) run on the
+ * person's own device, and are only downloaded the first time someone picks a photo.
  *
- * If it can't run (old phone, slow connection) the photo goes through; reports are the second line of defence.
+ * A small model (3 MB) looks at every photo. Only when it suspects something, a large one (22 MB) decides.
+ * A photo that could not be checked is not uploaded: the person is asked to try again.
  */
 
-type Model = { classify: (img: HTMLCanvasElement, top?: number) => Promise<{ className: string; probability: number }[]> }
-let model: Promise<Model> | null = null
-const results = new WeakMap<Blob, Promise<boolean>>()
-const WAIT = 12_000
+import { isExplicit, isSuspicious, photoViews, secondLook, type Scores, type View } from "@/lib/photo-views"
 
-function loadModel() {
-  model ??= (async () => {
-    const [nsfw, { MobileNetV2Model }, tf, wasm] = await Promise.all([
-      import("nsfwjs/core"), import("nsfwjs/models/mobilenet_v2"), import("@tensorflow/tfjs"), import("@tensorflow/tfjs-backend-wasm"),
-    ])
+type Model = { classify: (img: HTMLCanvasElement, top?: number) => Promise<{ className: string; probability: number }[]> }
+type Size = "small" | "large"
+const FILES = "/photo-check/v1" // written by scripts/photo-check-files.mjs
+const INPUT = { small: 224, large: 299 }
+const WAIT = 60_000
+const models: Partial<Record<Size, Promise<Model>>> = {}
+const results = new WeakMap<Blob, Promise<boolean>>()
+
+let engine: Promise<typeof import("nsfwjs/core")> | null = null
+function loadEngine() {
+  engine ??= (async () => {
+    const [nsfw, tf, wasm] = await Promise.all([import("nsfwjs/core"), import("@tensorflow/tfjs"), import("@tensorflow/tfjs-backend-wasm")])
     // The processor, not the graphics chip: starting up on a phone's graphics chip takes many seconds.
-    // The files in public/photo-check are copied from @tensorflow/tfjs-backend-wasm and must match its version.
     // One thread, because more need headers that would block pictures from other sites.
-    const file = "/photo-check/tfjs-backend-wasm"
+    const file = `${FILES}/tfjs-backend-wasm`
     wasm.setWasmPaths({ "tfjs-backend-wasm.wasm": `${file}.wasm`, "tfjs-backend-wasm-simd.wasm": `${file}-simd.wasm`, "tfjs-backend-wasm-threaded-simd.wasm": `${file}-simd.wasm` })
     await tf.setBackend("wasm").catch(() => false)
-    return nsfw.load("MobileNetV2", { modelDefinitions: [MobileNetV2Model] }) as Promise<Model>
+    return nsfw
   })()
-  model.catch(() => { model = null }) // try again with the next photo
+  engine.catch(() => { engine = null })
+  return engine
+}
+
+function loadModel(size: Size): Promise<Model> {
+  const model = (models[size] ??= loadEngine().then(nsfw => nsfw.load(`${FILES}/${size}/model.json`, { size: INPUT[size] }) as Promise<Model>))
+  model.catch(() => { delete models[size] }) // try again with the next photo
   return model
 }
 
-async function isExplicit(file: Blob): Promise<boolean> {
-  const [m, bitmap] = await Promise.all([loadModel(), createImageBitmap(file)])
+type Picture = { source: CanvasImageSource; width: number; height: number; close: () => void }
+
+/** The picture, or a few moments of an animated one */
+async function* pictures(file: Blob): AsyncGenerator<Picture> {
+  if (/gif|webp/.test(file.type) && "ImageDecoder" in window) {
+    const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type })
+    try {
+      await decoder.tracks.ready
+      await decoder.completed
+      const frames = decoder.tracks.selectedTrack?.frameCount || 1
+      if (frames > 1) {
+        for (const at of new Set([0, 0.33, 0.66, 1].map(f => Math.round(f * (frames - 1))))) {
+          const { image } = await decoder.decode({ frameIndex: at })
+          yield { source: image, width: image.displayWidth, height: image.displayHeight, close: () => image.close() }
+        }
+        return
+      }
+    } finally { decoder.close() }
+  }
+  const bitmap = await createImageBitmap(file)
+  yield { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
+}
+
+async function look(file: Blob): Promise<boolean> {
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 224
-  const ctx = canvas.getContext("2d")!
-  ctx.fillStyle = "#fff" // see-through pictures would turn black
-  ctx.fillRect(0, 0, 224, 224)
-  ctx.drawImage(bitmap, 0, 0, 224, 224)
-  bitmap.close()
-  const score: Record<string, number> = {}
-  for (const p of await m.classify(canvas, 5)) score[p.className] = p.probability
-  return (score.Porn || 0) > 0.75 || (score.Hentai || 0) > 0.8 || (score.Porn || 0) + (score.Hentai || 0) > 0.88
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!
+  const score = async (size: Size, picture: Picture, v: View): Promise<Scores> => {
+    const model = await loadModel(size)
+    canvas.width = canvas.height = INPUT[size]
+    ctx.imageSmoothingQuality = "high"
+    ctx.fillStyle = "#fff" // see-through pictures would turn black
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(picture.source, v.x, v.y, v.w, v.h, 0, 0, canvas.width, canvas.height)
+    const answer = await model.classify(canvas, 5)
+    await new Promise(r => setTimeout(r)) // keep typing smooth in between
+    return Object.fromEntries(answer.map(p => [p.className, p.probability]))
+  }
+  for await (const picture of pictures(file)) {
+    try {
+      const views = photoViews(picture.width, picture.height)
+      const first: Scores[] = []
+      for (const v of views) first.push(await score("small", picture, v))
+      if (!isSuspicious(first)) continue
+      const second: Scores[] = []
+      for (const i of secondLook(first)) {
+        second.push(await score("large", picture, views[i]))
+        if (isExplicit(second)) return true
+      }
+    } finally { picture.close() }
+  }
+  return false
 }
 
 /** Call when a photo is picked, so the answer is ready by the time it is posted */
 export function startPhotoCheck(file: Blob): Promise<boolean> {
   let result = results.get(file)
   if (!result) {
-    result = isExplicit(file).catch(err => { console.warn("Photo check skipped:", err); return false })
+    result = look(file)
     results.set(file, result)
+    result.catch(err => { console.warn("Photo check failed:", err); results.delete(file) }) // posting again checks again
   }
   return result
 }
 
-/** Throws "photo_refused" (see lib/moderation.ts) when the photo should not be uploaded */
+/** Throws "photo_refused" or "photo_unchecked" (see lib/moderation.ts) when the photo should not be uploaded */
 export async function checkPhoto(file: Blob) {
-  const refused = await Promise.race([startPhotoCheck(file), new Promise<boolean>(r => setTimeout(() => r(false), WAIT))])
+  let refused: boolean
+  try {
+    refused = await Promise.race([startPhotoCheck(file), new Promise<never>((_, no) => setTimeout(() => no(new Error("too slow")), WAIT))])
+  } catch {
+    throw new Error("photo_unchecked")
+  }
   if (refused) throw new Error("photo_refused")
 }

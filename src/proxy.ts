@@ -18,8 +18,9 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - PWA files: sw.js, manifest.json, manifest.webmanifest, offline
+     * - photo-check: the files of the photo check
      * - static image/font/pdf extensions
      */
-    '/((?!_next/static|_next/image|_vercel|favicon.ico|sw.js|manifest.json|manifest.webmanifest|offline|icon-.*|apple-touch-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|wasm|pdf)$).*)',
+    '/((?!_next/static|_next/image|_vercel|favicon.ico|sw.js|photo-check/|manifest.json|manifest.webmanifest|offline|icon-.*|apple-touch-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|pdf)$).*)',
   ],
 }

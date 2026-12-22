@@ -72,6 +72,11 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
+        // The folder name carries the version (scripts/photo-check-files.mjs)
+        source: "/photo-check/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           {

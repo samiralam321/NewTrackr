@@ -8,6 +8,7 @@ const REASONS: Record<string, string> = {
   message_rate_limit: "You're sending messages very fast. Wait a minute and try again.",
   message_spam: "You've sent this same message to several people. Write something different.",
   report_rate_limit: "You've sent many reports today. Please try again tomorrow.",
+  photo_unchecked: "We couldn't check this photo. Check your connection and try again.",
   photo_refused: "This photo looks like it has nudity, so it can't be shared here. If that's wrong, try another photo.",
 }
 
