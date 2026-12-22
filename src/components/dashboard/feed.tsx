@@ -75,6 +75,7 @@ export function Feed({
   const phone = useIsPhone()
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [menuUp, setMenuUp] = useState(false)
+  const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [menuPost, setMenuPost] = useState<Post | null>(null) // stays while the phone sheet slides away
   const [ask, setAsk] = useState<{ kind: 'delete' | 'report' | 'block'; post: Post } | null>(null)
   const [asking, setAsking] = useState(false)
@@ -702,16 +703,16 @@ export function Feed({
     const icon = "w-[19px] h-[19px]"
     const pick = (fn: () => void) => () => { setOpenMenuId(null); fn() }
     const copyItems: PostMenuItem[] = [
-      { key: 'copy', label: 'Copy text', tile: 'Copy text', icon: <Copy className={icon} />, onSelect: pick(() => void copyPostText(post)) },
-      { key: 'link', label: 'Copy link', tile: 'Copy link', icon: <Link2 className={icon} />, onSelect: pick(() => void copyPostLink(post)) },
+      { key: 'copy', label: 'Copy text', icon: <Copy className={icon} />, onSelect: pick(() => void copyPostText(post)) },
+      { key: 'link', label: 'Copy link', icon: <Link2 className={icon} />, onSelect: pick(() => void copyPostLink(post)) },
     ]
     // A picture on its own has no text to copy
     if (!extractCleanPlainText(post.content)) copyItems.shift()
     if (post.user_id === currentUserId) {
       const pinned = isPinned(post)
       return [
-        { key: 'edit', label: 'Edit post', tile: 'Edit', icon: <Edit2 className={icon} />, onSelect: pick(() => openEditPost(post)) },
-        { key: 'pin', label: pinned ? 'Unpin from profile' : 'Pin to profile', tile: pinned ? 'Unpin' : 'Pin', icon: <Pin className={`${icon} ${pinned ? 'fill-current' : ''}`} />, onSelect: pick(() => void setPinned(post, !pinned)) },
+        { key: 'edit', label: 'Edit post', icon: <Edit2 className={icon} />, onSelect: pick(() => openEditPost(post)) },
+        { key: 'pin', label: pinned ? 'Unpin from profile' : 'Pin to profile', icon: <Pin className={`${icon} ${pinned ? 'fill-current' : ''}`} />, onSelect: pick(() => void setPinned(post, !pinned)) },
         ...copyItems,
         { key: 'delete', label: 'Delete post', danger: true, icon: <Trash2 className={icon} />, onSelect: pick(() => askAbout('delete', post)) },
       ]
@@ -719,7 +720,7 @@ export function Feed({
     const handle = getUserHandle(post.profiles)
     const saved = !!post.user_has_bookmarked
     return [
-      { key: 'save', label: saved ? 'Remove from saved' : 'Save post', tile: saved ? 'Unsave' : 'Save', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => void toggleBookmark(post.id, saved)) },
+      { key: 'save', label: saved ? 'Remove from saved' : 'Save post', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => void toggleBookmark(post.id, saved)) },
       ...copyItems,
       { key: 'mute', label: `Mute ${handle}`, icon: <BellOff className={icon} />, onSelect: pick(() => { if (currentUserId) void hideUser('muted', currentUserId, post.user_id, handle) }) },
       { key: 'block', label: `Block ${handle}`, danger: true, icon: <UserX className={icon} />, onSelect: pick(() => askAbout('block', post)) },
@@ -871,9 +872,9 @@ export function Feed({
                     
                     <div className="relative post-menu-container shrink-0">
                       <button 
-                        onClick={e => { setMenuUp(opensUp(e.currentTarget, 6)); setMenuPost(post); setOpenMenuId(openMenuId === post.id ? null : post.id) }}
+                        onClick={e => { setMenuUp(opensUp(e.currentTarget, 6)); setMenuButton(e.currentTarget); setMenuPost(post); setOpenMenuId(openMenuId === post.id ? null : post.id) }}
                         aria-expanded={openMenuId === post.id}
-                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 transition-colors cursor-pointer"
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 aria-expanded:text-violet-600 aria-expanded:bg-violet-600/12 dark:aria-expanded:text-violet-400 transition-colors cursor-pointer"
                         aria-label="More options"
                       >
                         <MoreVertical className="w-4 h-4" />
@@ -1014,7 +1015,7 @@ export function Feed({
         </div>
       )})}
 
-      {phone && menuPost && <PostMenu open={!!openMenuId} onClose={() => setOpenMenuId(null)} items={menuItems(posts.find(p => p.id === menuPost.id) || menuPost)} />}
+      {phone && menuPost && <PostMenu open={!!openMenuId} anchor={menuButton} onClose={() => setOpenMenuId(null)} items={menuItems(posts.find(p => p.id === menuPost.id) || menuPost)} />}
       <ConfirmSheet
         open={asking && ask?.kind === 'delete'}
         onClose={() => setAsking(false)}

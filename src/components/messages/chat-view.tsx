@@ -86,6 +86,7 @@ export function ChatView({
   const router = useRouter()
   const phone = useIsPhone()
   const [menu, setMenu] = useState(false)
+  const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [blocking, setBlocking] = useState(false)
   const closeMenu = useCallback(() => setMenu(false), [])
   const handlers = useRef({ onRetry, onOpenImage })
@@ -155,11 +156,11 @@ export function ChatView({
           </span>
         </Link>
         <div className="relative shrink-0">
-          <button type="button" onClick={() => setMenu(v => !v)} aria-label="Chat options" aria-expanded={menu} className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
+          <button type="button" onClick={e => { setMenuButton(e.currentTarget); setMenu(v => !v) }} aria-label="Chat options" aria-expanded={menu} className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
             <MoreVertical className="w-5 h-5" aria-hidden="true" />
           </button>
           {menu && !phone && <div className="fixed inset-0 z-40" onClick={closeMenu} />}
-          <PostMenu open={menu} onClose={closeMenu} label="Chat options" zIndex={210} items={[
+          <PostMenu open={menu} anchor={menuButton} onClose={closeMenu} label="Chat options" zIndex={210} items={[
             { key: "profile", label: "View profile", icon: <UserRound className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); router.push(`/profile/${person.id}`) } },
             { key: "block", label: `Block ${person.full_name}`, danger: true, icon: <UserX className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); setBlocking(true) } },
           ]} />

@@ -26,7 +26,7 @@ type Actions = {
   onReply: (c: ThreadComment) => void
   onEdit: (c: ThreadComment) => void
   like: (c: ThreadComment) => void
-  openMenu: (c: ThreadComment | null, up?: boolean) => void
+  openMenu: (c: ThreadComment | null, button?: Element) => void
   more: (rootId: string) => void
 }
 type Shared = Actions & {
@@ -53,7 +53,8 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   const rich = useRichComments()
   const phone = useIsPhone()
   const [menu, setMenu] = useState<Shared["menu"]>(null)
-  const [menuFor, setMenuFor] = useState<ThreadComment | null>(null) // stays while the phone sheet slides away
+  const [menuFor, setMenuFor] = useState<ThreadComment | null>(null) // stays while the menu fades out
+  const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [deleting, setDeleting] = useState<ThreadComment | null>(null)
   const [reporting, setReporting] = useState<ThreadComment | null>(null)
   const [hidden, setHidden] = useState<string[]>([])
@@ -108,7 +109,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   const shared = useMemo<Shared>(() => ({
     uid, ownerId: post.user_id, rich, phone, menu, menuItems, onReply, onEdit,
     like: c => setCommentLike(c, uid, !c.liked, text => showToast({ text, tone: "error", over: true })),
-    openMenu: (c, up = false) => { if (c) setMenuFor(c); setMenu(c ? { id: c.id, up } : null) },
+    openMenu: (c, button) => { if (c && button) { setMenuFor(c); setMenuButton(button) } setMenu(c ? { id: c.id, up: !!button && opensUp(button) } : null) },
     more: rootId => void showReplies(post.id, rootId, uid),
   }), [uid, post.id, post.user_id, rich, phone, menu, menuItems, onReply, onEdit])
 
@@ -157,6 +158,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
       {phone && menuFor && (
         <PostMenu
           open={!!menu}
+          anchor={menuButton}
           onClose={() => setMenu(null)}
           items={menuItems(menuFor)}
           label="Comment options"
@@ -288,7 +290,7 @@ const Item = memo(function Item({ comment: c, size, line, answers, shared }: {
             <button
               type="button"
               disabled={c.sending}
-              onClick={e => shared.openMenu(open ? null : c, opensUp(e.currentTarget))}
+              onClick={e => shared.openMenu(open ? null : c, e.currentTarget)}
               aria-label="Comment options"
               aria-expanded={open}
               className="w-9 h-9 -my-2 -mr-2 rounded-full grid place-items-center text-[#536471] dark:text-[#71767b] cursor-pointer hover:text-violet-600 hover:bg-violet-600/10 transition-colors"

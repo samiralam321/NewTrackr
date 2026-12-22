@@ -1,12 +1,13 @@
 'use client'
 
 /**
- * The ⋮ menu on a post or comment. Phones get a short sheet from the bottom: the everyday actions side by side,
- * the rest as rows. Tapping outside, swiping down or Back closes it. Desktop gets a compact popover by the button.
+ * The ⋮ menu on a post, comment or chat: a small card that grows out of the button, so it opens right under the
+ * finger and the post stays in view. On phones a tap outside, a scroll or Back closes it.
  */
 
-import { useEffect, useRef, useSyncExternalStore } from "react"
-import { BottomSheet } from "@/components/ui/smooth-sheet"
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
+import { useBackToClose } from "@/lib/overlay-history"
 
 export type PostMenuItem = {
   key: string
@@ -14,8 +15,6 @@ export type PostMenuItem = {
   icon: React.ReactNode
   onSelect: () => void
   danger?: boolean
-  /** On phones: a square button with this short name, next to the others */
-  tile?: string
 }
 
 const query = "(max-width: 767px)"
@@ -31,22 +30,44 @@ export function useIsPhone() {
 /** Desktop: is there too little room under this button for a menu? */
 export const opensUp = (button: Element, rows = 5) => button.getBoundingClientRect().bottom + rows * 42 + 24 > window.innerHeight
 
-export function PostMenu({ open, onClose, items, up = false, zIndex, label = "Post options" }: {
+const CARD = "rounded-[20px] bg-white dark:bg-[#1c1e22] py-1.5 overflow-hidden shadow-[0_12px_40px_rgba(15,20,25,0.22),0_0_0_1px_rgba(15,20,25,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.09)]"
+
+function Rows({ items }: { items: PostMenuItem[] }) {
+  return items.map((item, i) => (
+    <div key={item.key} role="none">
+      {/* A line before the actions that remove or report */}
+      {item.danger && i > 0 && !items[i - 1].danger && <div role="separator" className="my-1.5 mx-4 h-px bg-[#e6eaed] dark:bg-white/10" />}
+      <button
+        type="button"
+        role="menuitem"
+        onClick={item.onSelect}
+        className={`w-full flex items-center gap-3.5 pl-4 pr-6 h-[46px] md:h-10 text-left text-[16px] md:text-[15px] font-medium cursor-pointer outline-none hover:bg-black/[0.04] focus-visible:bg-black/[0.05] active:bg-black/[0.07] dark:hover:bg-white/[0.06] dark:focus-visible:bg-white/[0.07] dark:active:bg-white/10 ${item.danger ? "text-[#d91c2a] dark:text-[#ff6b75]" : "text-[#0f1419] dark:text-[#e7e9ea]"}`}
+      >
+        <span className={`w-5 h-5 grid place-items-center shrink-0 ${item.danger ? "" : "text-[#536471] dark:text-[#8b98a5]"}`}>{item.icon}</span>
+        <span className="truncate">{item.label}</span>
+      </button>
+    </div>
+  ))
+}
+
+export function PostMenu({ open, onClose, items, up = false, anchor, zIndex = 200, label = "Post options" }: {
   open: boolean
   onClose: () => void
   items: PostMenuItem[]
   /** Desktop: open above the button */
   up?: boolean
+  /** Phones: the ⋮ button the menu grows out of */
+  anchor?: Element | null
   zIndex?: number
   label?: string
 }) {
   const isPhone = useIsPhone()
   const box = useRef<HTMLDivElement>(null)
-  const popover = open && !isPhone
+  useBackToClose(open && isPhone, onClose)
 
-  // Desktop keyboard: Escape closes, arrows move
+  // Escape closes, arrows move
   useEffect(() => {
-    if (!popover) return
+    if (!open) return
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") return onClose()
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
@@ -57,37 +78,37 @@ export function PostMenu({ open, onClose, items, up = false, zIndex, label = "Po
     }
     window.addEventListener("keydown", key)
     return () => window.removeEventListener("keydown", key)
-  }, [popover, onClose])
+  }, [open, onClose])
+
+  // Phones: right under the button, or above it when there is no room. Measured before it is painted.
+  useLayoutEffect(() => {
+    const card = box.current
+    if (!open || !isPhone || !card || !anchor) return
+    const b = anchor.getBoundingClientRect()
+    const h = card.offsetHeight
+    const below = b.bottom + 4 + h <= window.innerHeight - 12
+    const top = below ? b.bottom + 4 : Math.max(12, b.top - 4 - h)
+    card.style.top = `${top}px`
+    card.style.right = `${Math.max(10, window.innerWidth - b.right)}px`
+    card.style.transformOrigin = `calc(100% - ${b.width / 2}px) ${below ? "0" : "100%"}`
+  }, [open, isPhone, anchor, items.length])
 
   if (isPhone) {
-    const tiles = items.filter(i => i.tile)
-    const rows = items.filter(i => !i.tile)
-    return (
-      <BottomSheet open={open} onClose={onClose} label={label} zIndex={zIndex} className="post-menu-container">
-        {tiles.length > 0 && (
-          <div className="grid gap-2 px-4 pt-1.5 pb-1.5" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
-            {tiles.map(item => (
-              <button key={item.key} type="button" onClick={item.onSelect} aria-label={item.label} className="h-[68px] rounded-2xl bg-[#f3f1f9] dark:bg-[#1b1a21] flex flex-col items-center justify-center gap-1.5 text-[#0f1419] dark:text-[#e7e9ea] active:scale-[0.96] active:bg-violet-600/15 transition-[transform,background-color] duration-150">
-                <span className="grid place-items-center text-violet-600 dark:text-violet-400">{item.icon}</span>
-                <span className="text-[13px] leading-4 font-semibold">{item.tile}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="pb-2">
-          {rows.map(item => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={item.onSelect}
-              className={`w-full flex items-center gap-3.5 px-5 h-12 text-left text-[16px] font-semibold active:bg-black/[0.04] dark:active:bg-white/[0.06] ${item.danger ? "text-[#f4212e]" : "text-[#0f1419] dark:text-[#e7e9ea]"}`}
-            >
-              <span className={`w-5 h-5 grid place-items-center shrink-0 ${item.danger ? "" : "text-[#536471] dark:text-[#71767b]"}`}>{item.icon}</span>
-              <span className="truncate">{item.label}</span>
-            </button>
-          ))}
+    if (typeof document === "undefined") return null
+    return createPortal(
+      <div
+        className="smooth-layer pop-layer post-menu-container fixed inset-0"
+        style={{ zIndex }}
+        data-state={open ? "open" : "closed"}
+        aria-hidden={!open}
+        inert={!open}
+      >
+        <div className="pop-shade absolute inset-0 bg-black/20 dark:bg-black/45 touch-none" onClick={onClose} onTouchMove={onClose} />
+        <div ref={box} role="menu" aria-label={label} className={`pop-card absolute w-max min-w-[216px] max-w-[min(300px,calc(100vw-20px))] ${CARD}`}>
+          <Rows items={items} />
         </div>
-      </BottomSheet>
+      </div>,
+      document.body
     )
   }
 
@@ -97,20 +118,9 @@ export function PostMenu({ open, onClose, items, up = false, zIndex, label = "Po
       ref={box}
       role="menu"
       aria-label={label}
-      className={`absolute right-0 ${up ? "bottom-9 origin-bottom-right" : "top-9 origin-top-right"} w-max min-w-[200px] max-w-[280px] bg-white dark:bg-black rounded-2xl shadow-[0_0_15px_rgba(101,119,134,0.2),0_0_3px_1px_rgba(101,119,134,0.15)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12),0_0_3px_1px_rgba(255,255,255,0.08)] py-1 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden`}
+      className={`absolute right-0 ${up ? "bottom-9 origin-bottom-right" : "top-9 origin-top-right"} w-max min-w-[200px] max-w-[280px] z-50 animate-in fade-in zoom-in-95 duration-150 ${CARD}`}
     >
-      {items.map(item => (
-        <button
-          key={item.key}
-          type="button"
-          role="menuitem"
-          onClick={item.onSelect}
-          className={`w-full flex items-center gap-3 px-4 h-10 text-left text-[15px] font-semibold transition-colors cursor-pointer outline-none hover:bg-[#f7f9f9] focus-visible:bg-[#f7f9f9] dark:hover:bg-[#16181c] dark:focus-visible:bg-[#16181c] ${item.danger ? "text-[#f4212e]" : "text-[#0f1419] dark:text-[#e7e9ea]"}`}
-        >
-          <span className={`w-[18px] h-[18px] grid place-items-center shrink-0 ${item.danger ? "" : "text-[#536471] dark:text-[#71767b]"}`}>{item.icon}</span>
-          <span className="truncate">{item.label}</span>
-        </button>
-      ))}
+      <Rows items={items} />
     </div>
   )
 }
