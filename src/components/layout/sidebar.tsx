@@ -267,7 +267,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       </Link>
 
       {/* Nav Items - Twitter Navigation Rhythm (20-21px bold typography, 24px icons, rounded-full hover) */}
-      <nav className="side-nav flex flex-col gap-2 xl:gap-2.5 my-1 min-h-0 overflow-y-auto no-scrollbar">
+      <nav className="side-nav flex flex-col my-1 min-h-0 overflow-y-auto no-scrollbar">
         {navItems.map((item) => {
           const isActive = shownPath === item.href
           return (
@@ -292,7 +292,7 @@ export function Sidebar({ profile }: { profile?: any }) {
                   }
                 } catch {} 
               }}
-              className={`side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
+              className={`side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
                 isActive 
                   ? 'text-violet-600 dark:text-violet-400 font-semibold bg-violet-50/70 dark:bg-violet-950/30' 
                   : 'text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
@@ -319,7 +319,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         {/* Contact Button */}
         <button 
           onClick={() => setIsContactOpen(true)}
-          className="side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
         >
           <div className="relative flex items-center justify-center shrink-0">
             <MessageSquare className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
@@ -330,7 +330,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         {/* Display: colour, background, snow */}
         <button
           onClick={() => setIsDisplayOpen(true)}
-          className="side-item shrink-0 flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
         >
           <div className="relative flex items-center justify-center shrink-0">
             <Palette className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
@@ -340,7 +340,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       </nav>
 
       {/* Twitter-style Large "Post" Button */}
-      <div className="side-post mt-4 mb-3 w-full pr-1 shrink-0">
+      <div className="side-post w-full pr-1 shrink-0">
         <button
           type="button"
           onClick={handlePostClick}

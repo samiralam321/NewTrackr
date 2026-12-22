@@ -907,15 +907,21 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 }
 @media (prefers-reduced-motion:reduce){.message-btn,.follow-btn,.follow-face,.follow-check path{transition:none!important}}
 
-/* Desktop sidebar on shorter laptop screens: a tighter menu, so the profile card at the bottom always fits */
-@media (max-height: 840px) {
-  .side-nav { gap: 4px; }
-  .side-item { padding-block: 10px; }
-  .side-post { margin-block: 10px 8px; }
+/* Desktop sidebar: the menu spreads out to fill the height between the logo and the Post button, up to a
+   comfortable maximum, and tightens on short screens so the profile card at the bottom always fits. */
+.side-nav {
+  flex: 1 1 0;
+  max-height: 640px;
+  gap: 2px;
+  justify-content: space-between;
 }
+.side-item {
+  flex: 1 0 38px;
+  max-height: 50px;
+  padding-block: 0;
+}
+.side-post { margin-block: 12px 14px; }
 @media (max-height: 710px) {
-  .side-nav { gap: 1px; }
-  .side-item { padding-block: 7px; }
-  .side-post { margin-block: 6px 4px; }
+  .side-post { margin-block: 8px; }
   .side-post button { height: 44px; }
 }
