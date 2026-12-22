@@ -14,7 +14,7 @@ type Model = { classify: (img: HTMLCanvasElement, top?: number) => Promise<{ cla
 type Size = "small" | "large"
 const FILES = "/photo-check/v1" // written by scripts/photo-check-files.mjs
 const INPUT = { small: 224, large: 299 }
-const WAIT = 60_000
+const WAIT = 90_000 // on a slow connection the large model can take longer: the check carries on, and posting again picks it up
 const models: Partial<Record<Size, Promise<Model>>> = {}
 const results = new WeakMap<Blob, Promise<boolean>>()
 
@@ -103,13 +103,13 @@ export function startPhotoCheck(file: Blob): Promise<boolean> {
   return result
 }
 
-/** Throws "photo_refused" or "photo_unchecked" (see lib/moderation.ts) when the photo should not be uploaded */
+/** Throws "photo_refused", "photo_slow" or "photo_unchecked" (see lib/moderation.ts) when the photo should not be uploaded */
 export async function checkPhoto(file: Blob) {
   let refused: boolean
   try {
-    refused = await Promise.race([startPhotoCheck(file), new Promise<never>((_, no) => setTimeout(() => no(new Error("too slow")), WAIT))])
-  } catch {
-    throw new Error("photo_unchecked")
+    refused = await Promise.race([startPhotoCheck(file), new Promise<never>((_, no) => setTimeout(() => no(new Error("photo_slow")), WAIT))])
+  } catch (err) {
+    throw new Error(err instanceof Error && err.message === "photo_slow" ? "photo_slow" : "photo_unchecked")
   }
   if (refused) throw new Error("photo_refused")
 }
