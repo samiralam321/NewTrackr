@@ -78,6 +78,11 @@ function onClickCapture(e: MouseEvent) {
   ;[...stack].reverse().forEach(o => o.close())
 }
 
+/** Is the current history entry only there for an open overlay? Its place can be taken over with replaceState. */
+export function onOverlayEntry() {
+  return !!(window.history.state as Record<string, unknown> | null)?.[MARK]
+}
+
 /** Mounted once in the app layout; gives the helper the router so it can navigate after removing the guard. */
 export function installOverlayHistory(nav: (href: string) => void) {
   navigate = nav

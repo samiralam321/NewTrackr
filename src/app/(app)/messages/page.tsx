@@ -6,6 +6,7 @@ import { layoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useRef, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Search, MailPlus, Loader2, X, User } from "lucide-react"
+import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { ChatView } from "@/components/messages/chat-view"
 import { confirmMessage, mergeMessage, messagePreview } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
@@ -33,6 +34,9 @@ type Message = {
   status?: 'sending' | 'sent' | 'error'
   client_id?: string
 }
+
+// Marks the history entry of a chat opened on a phone
+const CHAT_ENTRY = '__trackrChat'
 
 // In-memory instant cache for zero-lag conversation switching
 const chatMemoryCache = new Map<string, Message[]>()
@@ -168,14 +172,42 @@ function MessagesContent() {
         setIsLoadingMessages(false)
       } else {
         const found = users.find(u => u.id === uId) || allProfiles.find(u => u.id === uId)
-        if (found) selectUserAndUrl(found)
+        if (found) showChat(found)
       }
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [users, allProfiles])
 
+  // Phones: an open chat is its own step in the history, always with the list underneath, so the phone's Back
+  // button and the arrow both lead to the list. It gets there however the chat was opened (list, profile, resume).
+  useEffect(() => {
+    if (!selectedUser || layoutWidth() >= 768 || window.location.pathname !== '/messages') return
+    if (window.history.state?.[CHAT_ENTRY]) return
+    if (new URLSearchParams(window.location.search).get('userId') !== selectedUser.id) return
+    window.history.replaceState(null, '', '/messages')
+    window.history.pushState({ [CHAT_ENTRY]: true }, '', `/messages?userId=${selectedUser.id}`)
+  }, [selectedUser])
+
+  useBackToClose(!!selectedImageModal, () => setSelectedImageModal(null))
+  useBackToClose(isNewChatOpen, () => setIsNewChatOpen(false))
+
   const selectUserAndUrl = (user: Profile | null) => {
+    if (selectedUser?.id === user?.id) return
+    showChat(user)
+    if (!user) {
+      if (window.history.state?.[CHAT_ENTRY]) window.history.back()
+      else window.history.replaceState(null, '', '/messages')
+      return
+    }
+    const url = `/messages?userId=${user.id}`
+    if (layoutWidth() >= 768) window.history.replaceState(null, '', url)
+    else if (window.history.state?.[CHAT_ENTRY] || onOverlayEntry()) window.history.replaceState({ [CHAT_ENTRY]: true }, '', url)
+    else window.history.pushState({ [CHAT_ENTRY]: true }, '', url)
+  }
+
+  /** Shows a chat (or the list) without touching the address */
+  const showChat = (user: Profile | null) => {
     if (selectedUser?.id === user?.id) return
     hasUserManuallySelected.current = true
     setSelectedUser(user)
@@ -215,14 +247,6 @@ function MessagesContent() {
     } else {
       setMessages([])
       setIsLoadingMessages(false)
-    }
-
-    if (typeof window !== 'undefined') {
-      if (user) {
-        window.history.replaceState(null, '', `/messages?userId=${user.id}`)
-      } else {
-        window.history.replaceState(null, '', `/messages`)
-      }
     }
   }
 
