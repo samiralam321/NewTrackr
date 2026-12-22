@@ -502,6 +502,18 @@ body {
   .quote-screen { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(0.97); transition: opacity 0.14s linear, transform 0.14s ease-in, visibility 0s linear 0.14s; }
   .quote-screen[data-state="open"] { opacity: 1; transform: translate3d(-50%, 0, 0); transition: opacity 0.14s linear, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
 }
+/* Comments (components/comments): lines that join a reply to the comment above it */
+.comment-rail { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e1e8ed; }
+.comment-elbow { position: absolute; top: 0; margin-left: -1px; border-left: 2px solid #e1e8ed; border-bottom: 2px solid #e1e8ed; border-bottom-left-radius: 12px; }
+.dark .comment-rail { background: #2f3336; }
+.dark .comment-elbow { border-color: #2f3336; }
+.comment { scroll-margin: 72px 0; }
+.comment-input { scrollbar-width: none; }
+.comment-input::-webkit-scrollbar { display: none; }
+.comment-liked { animation: comment-liked 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes comment-liked { 0% { transform: scale(0.6); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .comment-liked { animation: none; } }
+
 .repost-pop { animation: repost-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes repost-pop {
   0% { transform: scale(0.7) rotate(-60deg); }

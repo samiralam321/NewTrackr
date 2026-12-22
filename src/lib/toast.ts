@@ -1,6 +1,8 @@
 export type Toast = {
   text: string
   tone?: "done" | "repost" | "plain" | "error"
+  /** Show it above a full-screen sheet such as the comments */
+  over?: boolean
   action?: { label: string; onClick?: () => void; href?: string }
 }
 

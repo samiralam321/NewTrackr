@@ -28,7 +28,7 @@ export function AppToast() {
   const { action, tone = "done" } = toast
   const button = "h-8 px-3.5 rounded-full bg-white/15 dark:bg-black/10 hover:bg-white/25 dark:hover:bg-black/15 flex items-center font-bold cursor-pointer active:scale-95 transition"
   return (
-    <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-8 z-[95] flex justify-center pointer-events-none pl-4 pr-[5.25rem] md:px-4">
+    <div className={`fixed inset-x-0 flex justify-center pointer-events-none ${toast?.over ? "top-[calc(4rem+env(safe-area-inset-top,0px))] z-[10050] px-4" : "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-8 z-[95] pl-4 pr-[5.25rem] md:px-4"}`}>
       <div
         key={toast.key}
         role={tone === "error" ? "alert" : "status"}

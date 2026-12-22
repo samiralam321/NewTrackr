@@ -14,6 +14,7 @@ import {
   CheckCheck,
   Check
 } from "lucide-react"
+import { openComments } from "@/lib/comments"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
 import { stillAvatar } from "@/lib/still-avatar"
 import { SwipePager } from "@/components/ui/swipe-pager"
@@ -141,7 +142,8 @@ export default function NotificationsPage() {
   }
 
   const handleNotificationClick = (n: GroupedNotification) => {
-    // Only mark group as read if unread, never navigate away
+    // Comments and replies open their conversation on top of this page; nothing navigates away
+    if ((n.type === 'comment' || n.type === 'reply') && n.post_id) openComments(n.post_id)
     if (!n.is_read) {
       setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, is_read: true } : item))
       markNotificationsAsRead(n.raw_ids)
@@ -158,6 +160,7 @@ export default function NotificationsPage() {
       case 'like': 
         return <Heart className="w-6 h-6 text-[#F91880] fill-[#F91880] shrink-0" />
       case 'comment': 
+      case 'reply': 
         return <MessageCircle className="w-6 h-6 text-sky-500 fill-sky-500 shrink-0" />
       case 'follow': 
         return <UserPlus className="w-6 h-6 text-emerald-500 shrink-0" />
@@ -282,12 +285,12 @@ export default function NotificationsPage() {
       )
     }
 
-    if (n.type === 'comment') {
+    if (n.type === 'comment' || n.type === 'reply') {
       return (
         <span>
           <Link href={actor1Url} onClick={(e) => e.stopPropagation()} className="font-bold text-gray-900 dark:text-white hover:underline cursor-pointer">
             {actor1.full_name}
-          </Link> commented on your post
+          </Link> {n.type === 'reply' ? 'replied to your comment' : 'commented on your post'}
         </span>
       )
     }
@@ -318,7 +321,7 @@ export default function NotificationsPage() {
   // Filtered notifications for one tab
   const filterFor = (tab: FilterTab) => notifications.filter(n => {
     if (tab === 'likes') return n.type === 'like'
-    if (tab === 'mentions') return ['mention', 'quote', 'comment', 'repost'].includes(n.type)
+    if (tab === 'mentions') return ['mention', 'quote', 'comment', 'reply', 'repost'].includes(n.type)
     return true
   })
 
@@ -374,7 +377,7 @@ export default function NotificationsPage() {
                   <article
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left cursor-default hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
+                    className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left ${notification.type === 'comment' || notification.type === 'reply' ? 'cursor-pointer' : 'cursor-default'} hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
                       !notification.is_read ? 'bg-violet-500/[0.06] dark:bg-violet-500/[0.1]' : ''
                     }`}
                   >

@@ -24,10 +24,7 @@ export default async function PostDetailPage({
       *,
       profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
       likes(user_id),
-      comments(
-        *,
-        profiles(id, full_name, username, avatar_url, bio, college, consistency_score, streak)
-      ),
+      comments(id),
       bookmarks(user_id)
     `)
     .eq('id', id)

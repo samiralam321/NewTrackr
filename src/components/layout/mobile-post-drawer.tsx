@@ -466,7 +466,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   }
 
   // No floating button on Messages (it has its own composer) or in the Arena (it would cover the quiz)
-  const hideFab = pathname?.startsWith('/messages') || pathname?.startsWith('/challenges')
+  const hideFab = pathname?.startsWith('/messages') || pathname?.startsWith('/challenges') || pathname?.startsWith('/post/')
 
   const LIMIT = 500
   const used = plainText.length

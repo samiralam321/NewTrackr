@@ -19,7 +19,7 @@ export type PostSnippet = {
 export type GroupedNotification = {
   id: string
   raw_ids: string[]
-  type: 'like' | 'comment' | 'follow' | 'mention' | 'badge' | 'repost' | 'quote'
+  type: 'like' | 'comment' | 'reply' | 'follow' | 'mention' | 'badge' | 'repost' | 'quote'
   user_id: string
   post_id?: string | null
   actors: NotificationActor[]
@@ -109,6 +109,9 @@ export function formatGroupedNotificationText(n: GroupedNotification): {
     }
     case 'comment':
       headline = `${actor1} commented on your post`
+      break
+    case 'reply':
+      headline = `${actor1} replied to your comment`
       break
     case 'mention':
       headline = `${actor1} mentioned you`

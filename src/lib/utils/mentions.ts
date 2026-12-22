@@ -67,14 +67,15 @@ export async function resolveMentionIds(supabase: SupabaseClient, handles: strin
  */
 export async function notifyMentions(
   supabase: SupabaseClient,
-  { text, actorId, postId, knownIds = [] }: { text: string; actorId: string; postId: string; knownIds?: string[] }
+  { text, actorId, postId, knownIds = [], commentId, skipIds = [] }: { text: string; actorId: string; postId: string; knownIds?: string[]; commentId?: string; skipIds?: string[] }
 ): Promise<number> {
   try {
     const ids = new Set<string>(knownIds)
     for (const id of await resolveMentionIds(supabase, extractMentionHandles(text))) ids.add(id)
     ids.delete(actorId)
+    skipIds.forEach(id => ids.delete(id))
     if (ids.size === 0) return 0
-    const rows = Array.from(ids).map(user_id => ({ user_id, actor_id: actorId, type: "mention", post_id: postId, is_read: false }))
+    const rows = Array.from(ids).map(user_id => ({ user_id, actor_id: actorId, type: "mention", post_id: postId, is_read: false, ...(commentId ? { comment_id: commentId } : {}) }))
     const { error } = await supabase.from("notifications").insert(rows)
     if (error) {
       console.warn("Could not send mention notifications:", error.message)

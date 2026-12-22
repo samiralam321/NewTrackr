@@ -26,7 +26,7 @@ function subscribe(cb: () => void) {
   m.addEventListener("change", cb)
   return () => m.removeEventListener("change", cb)
 }
-function useIsPhone() {
+export function useIsPhone() {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false)
 }
 
@@ -35,17 +35,26 @@ export function PostMenu({
   onClose,
   items,
   author,
+  up = false,
+  zIndex,
+  label = "Post options",
+  cancel = true,
 }: {
   open: boolean
   onClose: () => void
   items: PostMenuItem[]
   author: { name: string; handle: string; avatar: string }
+  /** Desktop: open above the button, for rows near the bottom of the screen */
+  up?: boolean
+  zIndex?: number
+  label?: string
+  cancel?: boolean
 }) {
   const isPhone = useIsPhone()
 
   if (isPhone) {
     return (
-      <BottomSheet open={open} onClose={onClose} label="Post options" className="post-menu-container">
+      <BottomSheet open={open} onClose={onClose} label={label} zIndex={zIndex} className="post-menu-container">
         <div className="flex items-center gap-3 px-5 pt-1 pb-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={author.avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
@@ -71,7 +80,7 @@ export function PostMenu({
             </div>
           ))}
         </div>
-        <div className="px-4 pt-1 pb-3">
+        {cancel ? <div className="px-4 pt-1 pb-3">
           <button
             type="button"
             onClick={onClose}
@@ -79,7 +88,7 @@ export function PostMenu({
           >
             Cancel
           </button>
-        </div>
+        </div> : <div className="h-3" />}
       </BottomSheet>
     )
   }
@@ -88,7 +97,7 @@ export function PostMenu({
   return (
     <div
       role="menu"
-      className="absolute right-0 top-9 w-60 bg-white dark:bg-black rounded-2xl shadow-[0_0_15px_rgba(101,119,134,0.2),0_0_3px_1px_rgba(101,119,134,0.15)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12),0_0_3px_1px_rgba(255,255,255,0.08)] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right overflow-hidden"
+      className={`absolute right-0 ${up ? "bottom-9 origin-bottom-right" : "top-9 origin-top-right"} w-60 bg-white dark:bg-black rounded-2xl shadow-[0_0_15px_rgba(101,119,134,0.2),0_0_3px_1px_rgba(101,119,134,0.15)] dark:shadow-[0_0_15px_rgba(255,255,255,0.12),0_0_3px_1px_rgba(255,255,255,0.08)] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden`}
     >
       {items.map(item => (
         <div key={item.key}>

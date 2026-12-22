@@ -3,16 +3,16 @@
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
-import { Bookmark, Heart, MessageCircle, Repeat2, Send, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, AlertTriangle, Share2, Copy, Check, Link2 } from "lucide-react"
+import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, AlertTriangle, Share2, Copy, Check, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { Post, Comment } from "@/lib/supabase/types"
+import { Post } from "@/lib/supabase/types"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
-import { notifyMentions } from "@/lib/utils/mentions"
+import { applyCommentCount, onCommentCount, openComments } from "@/lib/comments"
 import { PostMenu } from "@/components/dashboard/post-menu"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
@@ -63,11 +63,6 @@ export function Feed({
   })
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(currentUserProfileProp || null)
-  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({})
-  useEffect(() => { expandedCommentsRef.current = expandedComments }, [expandedComments])
-  const [commentTexts, setCommentTexts] = useState<Record<string, string>>({})
-  const [postComments, setPostComments] = useState<Record<string, Comment[]>>({})
-  const [isLoadingComments, setIsLoadingComments] = useState<Record<string, boolean>>({})
   const [postToDelete, setPostToDelete] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   
@@ -92,7 +87,6 @@ export function Feed({
   // you read, and nobody's feed reloads because someone else posted (that would be 1,000 reloads
   // per post with 1,000 people online).
   const [newPostsCount, setNewPostsCount] = useState(0)
-  const expandedCommentsRef = useRef<Record<string, boolean>>({})
   const likingPendingRef = useRef<Set<string>>(new Set())
   const likeDesiredRef = useRef<Map<string, boolean>>(new Map())
   const bookmarkPendingRef = useRef<Set<string>>(new Set())
@@ -191,21 +185,6 @@ export function Feed({
           return p
         }))
       })
-      .on('broadcast', { event: 'comment_added' }, ({ payload }) => {
-        if (!payload) return
-        setPosts(prev => prev.map(p => {
-          if (p.id === payload.postId) {
-            return {
-              ...p,
-              comments_count: ((p as any).comments_count || 0) + 1
-            }
-          }
-          return p
-        }))
-        if (payload.postId) {
-          fetchComments(payload.postId)
-        }
-      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, (payload) => {
         const me = currentUserIdProp || currentUserId
         const row = (payload.new || {}) as any
@@ -230,19 +209,11 @@ export function Feed({
             : p))
         }
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, (payload) => {
-        const me = currentUserIdProp || currentUserId
-        const row = (payload.new || {}) as any
-        const old = (payload.old || {}) as any
-        const pid = row.post_id || old.post_id
-        if (!pid) return
-        // Only a thread you have open is reloaded; everyone else just sees the count move
-        if (expandedCommentsRef.current[pid]) fetchComments(pid)
-        if (payload.eventType === 'INSERT' && row.user_id !== me) {
-          setPosts(prev => prev.map(p => p.id === pid ? { ...p, comments_count: ((p as any).comments_count || 0) + 1 } as Post : p))
-        } else if (payload.eventType === 'DELETE') {
-          setPosts(prev => prev.map(p => p.id === pid ? { ...p, comments_count: Math.max(0, ((p as any).comments_count || 0) - 1) } as Post : p))
-        }
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comments' }, (payload) => {
+        // Your own comments, and everything in an open conversation, arrive through onCommentCount
+        const row = payload.new as { post_id: string; user_id: string }
+        if (row.user_id === (currentUserIdProp || currentUserId)) return
+        setPosts(prev => prev.map(p => applyCommentCount(p, { postId: row.post_id, delta: 1 })))
       })
       .subscribe()
 
@@ -259,6 +230,7 @@ export function Feed({
   }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
 
   // Reposts and quotes made anywhere in the app (this list, the post page, the quote screen)
+  useEffect(() => onCommentCount(ch => setPosts(prev => prev.map(p => applyCommentCount(p, ch)))), [])
   useEffect(() => onRepostChange(ch => {
     setPosts(prev => prev
       .map(p => applyRepostChange(p, ch))
@@ -578,90 +550,6 @@ export function Feed({
 
   const fetchPostsRef = useRef(fetchPosts)
   useEffect(() => { fetchPostsRef.current = fetchPosts })
-
-  const fetchComments = async (postId: string) => {
-    const { data, error } = await supabase
-      .from('comments')
-      .select(`*, profiles(id, full_name, avatar_url, bio, college, consistency_score, streak)`)
-      .eq('post_id', postId)
-      .order('created_at', { ascending: true })
-    
-    if (data && !error) {
-      setPostComments(prev => ({ ...prev, [postId]: data as any }))
-    }
-    setIsLoadingComments(prev => ({ ...prev, [postId]: false }))
-  }
-
-  const toggleComments = (postId: string) => {
-    const isExpanding = !expandedComments[postId]
-    setExpandedComments(prev => ({ ...prev, [postId]: isExpanding }))
-    if (isExpanding && !postComments[postId]) {
-      setIsLoadingComments(prev => ({ ...prev, [postId]: true }))
-      fetchComments(postId)
-    }
-  }
-
-  const submitComment = async (postId: string) => {
-    const text = commentTexts[postId]?.trim()
-    const uid = currentUserId || currentUserIdProp
-    if (!text || !uid) return
-
-    const newComment = {
-      id: `temp-${Date.now()}`,
-      post_id: postId,
-      user_id: uid,
-      content: text,
-      created_at: new Date().toISOString(),
-      profiles: {
-        full_name: "You",
-        avatar_url: ""
-      }
-    }
-
-    // 1. Optimistically append new comment to comments list
-    setPostComments(prev => ({
-      ...prev,
-      [postId]: [...(prev[postId] || []), newComment as any]
-    }))
-    setCommentTexts(prev => ({ ...prev, [postId]: "" }))
-
-    // 2. Optimistically increment comments_count on post card
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        return {
-          ...p,
-          comments_count: ((p as any).comments_count || 0) + 1
-        }
-      }
-      return p
-    }))
-
-    // 3. Persist to Supabase comments table
-    try {
-      const { data: inserted, error } = await supabase.from('comments').insert({
-        post_id: postId,
-        user_id: uid,
-        content: text
-      }).select(`*, profiles(*)`).single()
-
-      if (inserted && !error) {
-        void notifyMentions(supabase, { text, actorId: uid, postId })
-        setPostComments(prev => ({
-          ...prev,
-          [postId]: (prev[postId] || []).map(c => c.id === newComment.id ? inserted : c)
-        }))
-
-        // Broadcast comment to all connected users
-        liveChannelRef.current?.send({
-          type: 'broadcast',
-          event: 'comment_added',
-          payload: { postId, comment: inserted }
-        })
-      }
-    } catch (err) {
-      console.error("Comment submit error:", err)
-    }
-  }
 
   const toggleLike = async (postId: string, currentlyLiked: boolean) => {
     const uid = currentUserId || currentUserIdProp
@@ -1059,7 +947,7 @@ export function Feed({
                 )}
 
                 <article 
-                  className={`${openMenuId === post.id || expandedComments[post.id] ? '' : 'feed-item '}px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
               {post.is_repost && !!post.reposters?.length && (
@@ -1256,11 +1144,11 @@ export function Feed({
                 <div className="flex items-center justify-between pt-1 -mb-1 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
                   {/* Comment */}
                   <button 
-                    onClick={() => toggleComments(post.id)} 
-                    aria-label={`Reply, ${(post as any).comments_count || 0} replies`}
+                    onClick={() => openComments(post)} 
+                    aria-label={`Comments, ${(post as any).comments_count || 0}`}
                     className="flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
                   >
-                    <ActionTooltip label="Reply">
+                    <ActionTooltip label="Comment">
                       <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
                         <MessageCircle className="w-[19px] h-[19px]" />
                       </div>
@@ -1309,67 +1197,6 @@ export function Feed({
 
                 </div>
 
-          {/* Comments Section */}
-            {expandedComments[post.id] && (
-              <div className="mt-4 pt-4 border-t border-gray-50 dark:border-[#2D2B3B] flex flex-col gap-4 transition-colors">
-                {/* Comment List */}
-                <div className="flex flex-col gap-3">
-                  {isLoadingComments[post.id] ? (
-                    <div className="flex justify-center p-4">
-                      <div className="w-5 h-5 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"></div>
-                    </div>
-                  ) : (postComments[post.id] || []).length === 0 ? (
-                    <p className="text-[13px] text-[#536471] dark:text-[#71767b]">No comments yet. Start the conversation!</p>
-                  ) : (
-                    postComments[post.id].map(comment => (
-                      <div key={comment.id} className="flex gap-3">
-                        <img src={comment.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(comment.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} className="w-8 h-8 rounded-full object-cover shrink-0 mt-0.5" alt="" width={32} height={32} loading="lazy" decoding="async" />
-                        <div className="bg-gray-50 dark:bg-[#1A1A24] rounded-2xl rounded-tl-none px-4 py-2.5 flex-1 transition-colors">
-                          <p className="text-[14px] font-bold text-[#0f1419] dark:text-[#e7e9ea] mb-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span>{comment.profiles?.full_name}</span>
-                            <VerifiedBadge level={getBadgeLevel(comment.profiles?.consistency_score, comment.profiles)} nameOrHandle={comment.profiles} />
-                            {(comment as any).created_at && (
-                              <>
-                                <span className="text-[#536471] dark:text-[#71767b] text-[12px] font-normal">·</span>
-                                <span 
-                                  className="text-[12px] text-[#536471] dark:text-[#71767b] font-normal hover:underline"
-                                  title={formatFullDateTime((comment as any).created_at)}
-                                  suppressHydrationWarning
-                                >
-                                  {formatTimeCompact((comment as any).created_at)}
-                                </span>
-                              </>
-                            )}
-                          </p>
-                          <div className="text-[14.5px] font-normal leading-[1.5] text-[#0f1419] dark:text-[#e7e9ea]">
-                            <RichTextRenderer content={comment.content} />
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-                
-                {/* Comment Input */}
-                <div className="flex items-center gap-2 mt-2">
-                  <input 
-                    type="text" 
-                    value={commentTexts[post.id] || ""}
-                    onChange={(e) => setCommentTexts(prev => ({ ...prev, [post.id]: e.target.value }))}
-                    onKeyDown={(e) => e.key === 'Enter' && submitComment(post.id)}
-                    placeholder="Write a comment..." 
-                    className="flex-1 bg-gray-50 dark:bg-[#1A1A24] border border-gray-100 dark:border-[#2D2B3B] text-gray-900 dark:text-white dark:placeholder-gray-500 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-violet-500 transition-all"
-                  />
-                  <button 
-                    onClick={() => submitComment(post.id)}
-                    disabled={!commentTexts[post.id]?.trim()}
-                    className="w-8 h-8 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center disabled:opacity-50 hover:bg-violet-200 transition-colors"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
             </div>
           </div>
         </article>
