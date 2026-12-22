@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, type ReactNode } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 
 /*
  * Profile banners: quiet, minimal scenes, each with one Trackr berry character in it.
@@ -406,8 +406,17 @@ export function ProfileBanner({ banner, userId, className = "" }: { banner?: str
   const uid = useId().replace(/:/g, "")
   const id = resolveBannerId(banner, userId)
   const { Scene: S } = PROFILE_BANNERS.find(b => b.id === id)!
+  const root = useRef<HTMLDivElement>(null)
+  // A moving banner makes a phone redraw on every frame, also when it is scrolled away: then it stands still
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const seen = new IntersectionObserver(([e]) => el.toggleAttribute("data-away", !e.isIntersecting))
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
   return (
-    <div className={`bn-root overflow-hidden ${className}`}>
+    <div ref={root} className={`bn-root overflow-hidden ${className}`}>
       <S uid={uid} />
     </div>
   )

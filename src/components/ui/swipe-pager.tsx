@@ -271,6 +271,81 @@ export function SwipePager({
     }
   }, [count, barRef, ready, flow, stickyTop, place])
 
+  // Posts outside the screen are not drawn (`.feed-item` in globals.css), and to the browser that includes everything
+  // in the other tabs. A tab therefore slid in empty and its posts appeared half a second later. So whenever the page
+  // is at rest, the posts that would be on screen in each tab (and a screen further, which the browser draws as soon as
+  // a tab peeks in) are drawn ahead of time, a few per idle moment.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !ready) return
+    const page = flow ? el.closest("main") : null
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 60))
+    const stop = window.cancelIdleCallback ?? window.clearTimeout
+    let timer = 0
+    let job = 0
+    const draw = (order: number[]) => {
+      const i = order.shift()
+      const panel = i === undefined ? null : el.children[i]
+      if (!panel || !el.clientWidth) return
+      const view = (page ?? panel).getBoundingClientRect()
+      const add: Element[] = []
+      const drop: Element[] = []
+      panel.querySelectorAll(".feed-item").forEach(post => {
+        const r = post.getBoundingClientRect()
+        const near = r.bottom > view.top - view.height / 2 && r.top < view.bottom + view.height / 2
+        if (near !== post.hasAttribute("data-near")) (near ? add : drop).push(post)
+      })
+      drop.forEach(post => post.removeAttribute("data-near"))
+      const some = () => {
+        add.splice(0, 3).forEach(post => post.setAttribute("data-near", ""))
+        if (add.length) job = idle(some, { timeout: 600 })
+        else if (order.length) job = idle(() => draw(order), { timeout: 600 })
+      }
+      some()
+    }
+    // A profile's moving banner stands still while the tabs below it move (globals.css). Marked on the banner itself:
+    // a mark on the whole page would make the browser look at every element again, in the middle of the swipe.
+    let held = false
+    const moving = (on: boolean) => {
+      if (on === held) return
+      held = on
+      page?.querySelectorAll(".bn-root").forEach(banner => banner.toggleAttribute("data-hold", on))
+    }
+    const plan = () => {
+      clearTimeout(timer)
+      stop(job)
+      const resting = () => Math.abs(el.scrollLeft - at.current * el.clientWidth) <= 1
+      if (!resting()) moving(true)
+      timer = window.setTimeout(() => {
+        moving(false)
+        if (!resting()) return // held by a finger: the next scroll event plans it again
+        if (page) place(page.scrollTop)
+        // The open tab last: its posts are drawn already, this only keeps them drawn when it is left
+        const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - at.current) - Math.abs(b - at.current))
+        order.push(order.shift()!)
+        job = idle(() => draw(order), { timeout: 600 })
+      }, 200)
+    }
+    plan()
+    // Lists that load, grow or change
+    const sizes = new ResizeObserver(plan)
+    const watch = () => Array.from(el.children).forEach(panel => Array.from(panel.children).forEach(list => sizes.observe(list)))
+    watch()
+    const lists = new MutationObserver(() => { watch(); plan() })
+    Array.from(el.children).forEach(panel => lists.observe(panel, { childList: true }))
+    // Scroll events don't bubble, but they can be caught on the way down
+    const box = page ?? el
+    box.addEventListener("scroll", plan, { passive: true, capture: true })
+    return () => {
+      clearTimeout(timer)
+      stop(job)
+      moving(false)
+      sizes.disconnect()
+      lists.disconnect()
+      box.removeEventListener("scroll", plan, { capture: true })
+    }
+  }, [count, flow, ready, place])
+
   // Keyboard users must not end up in a tab that isn't on screen. Only with a mouse or trackpad: switching a long
   // list off and on restyles all of it, which a cheap phone would feel in the middle of a swipe.
   useEffect(() => {

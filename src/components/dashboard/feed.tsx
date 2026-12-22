@@ -540,7 +540,8 @@ export function Feed({
     }
 
     formattedPosts = pinnedFirst(mergeReposts(formattedPosts), onProfile)
-    setPosts(formattedPosts)
+    // Loaded again and nothing changed: keep the list, drawing every post anew would stutter right after a swipe
+    setPosts(prev => (prev.length === formattedPosts.length && JSON.stringify(prev) === JSON.stringify(formattedPosts) ? prev : formattedPosts))
     // Save to client cache with current user isolation
     setCacheEntry(currentFeedKey, formattedPosts, currentUid)
     if (showLoading) setIsLoading(false)
