@@ -1406,7 +1406,7 @@ export function Feed({
                 )}
         
                 {/* Content Section - 15-16px Typography */}
-                <div className="mb-2">
+                <div className="mb-1">
                   {editingPostId === post.id ? (
                     <div className="flex flex-col gap-3">
                       <RichTextEditor 
@@ -1455,7 +1455,7 @@ export function Feed({
                 )}
                   
                 {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
-                <div className="flex items-center justify-between pt-1 sm:pt-1.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
+                <div className="flex items-center justify-between pt-1 -mb-1 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
                   {/* Comment */}
                   <button 
                     onClick={() => toggleComments(post.id)} 

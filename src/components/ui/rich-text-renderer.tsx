@@ -147,6 +147,25 @@ function parseSegments(rawContent: string): ContentSegment[] {
   return segments.length > 0 ? segments : [{ type: 'text', text: rawContent }]
 }
 
+/**
+ * Removes empty lines at the start and end. The phone editor leaves an invisible one behind (<div><br></div>),
+ * which showed up as a gap under the post. Blank lines between paragraphs stay.
+ */
+function trimBlankEdges(root: Node) {
+  const isBlank = (n: Node) => !(n.textContent || "").replace(/[\s\u200B\uFEFF]/g, "") && !(n instanceof Element && n.querySelector("img"))
+  for (const edge of ["firstChild", "lastChild"] as const) {
+    let parent: Node | null = root
+    while (parent) {
+      let child: ChildNode | null = parent[edge]
+      while (child && isBlank(child)) {
+        child.remove()
+        child = parent[edge]
+      }
+      parent = child
+    }
+  }
+}
+
 export function RichTextRenderer({ content }: RichTextRendererProps) {
   if (!content) return null
 
@@ -156,6 +175,7 @@ export function RichTextRenderer({ content }: RichTextRendererProps) {
     try {
       const parser = new DOMParser()
       const doc = parser.parseFromString(html, "text/html")
+      trimBlankEdges(doc.body)
 
       const parseNodes = (nodes: NodeList, parentKey = baseParentKey): React.ReactNode[] => {
         return Array.from(nodes).map((node, index) => {
