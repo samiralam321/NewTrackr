@@ -68,7 +68,7 @@ export function TopCompanies({ query = "" }: { query?: string }) {
                 <span className="grid place-items-center w-11 h-11 rounded-xl bg-white dark:bg-[#16181c] shadow-[0_2px_8px_rgba(15,20,25,0.08)] border border-black/[0.04] dark:border-white/[0.06]">
                   <OpportunityLogo src={logoFor(c.domain)} alt={c.name} size="sm" />
                 </span>
-                <ArrowUpRight className="w-[18px] h-[18px] text-[#536471] group-hover:text-[#7C3AED] transition-colors" aria-hidden="true" />
+                <ArrowUpRight className="w-[18px] h-[18px] text-[#536471] group-hover:text-violet-600 transition-colors" aria-hidden="true" />
               </div>
               <p className="mt-3 text-[16px] font-extrabold leading-5 text-[#0f1419] dark:text-[#e7e9ea] truncate">{c.name}</p>
               <p className="mt-0.5 text-[12.5px] leading-4 text-[#536471] dark:text-[#71767b] line-clamp-2 min-h-8">{c.tagline}</p>

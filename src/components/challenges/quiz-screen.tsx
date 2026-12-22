@@ -252,89 +252,105 @@ export function QuizScreen({
 
   // ======================= INTRO =======================
   if (!started) {
+    const dateLabel = new Date(`${challengeDate}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })
     return (
       <div className="flex flex-col w-full">
         {topBarNode}
 
         <section
           aria-labelledby="arena-title"
-          className="arena-stage relative overflow-hidden rounded-[28px] px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-12"
+          className="arena-stage relative overflow-hidden rounded-[24px] md:rounded-[28px] px-4 py-5 sm:px-8 sm:py-8 lg:px-11 lg:py-10"
         >
           <StageBackdrop />
-          <div className="relative grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-center">
-            <div>
-              <p className="text-[13px] font-medium text-[#B9AEDB]">
-                {new Date(`${challengeDate}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
-              </p>
-              <h1 id="arena-title" className="mt-2 text-[40px] sm:text-[52px] font-extrabold leading-[1.02] tracking-[-0.035em] text-white text-balance">
-                Daily Arena
-              </h1>
-              <p className="mt-3 max-w-[46ch] text-[16px] leading-relaxed text-[#CFC6EA]">
+          <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center">
+            <div className="min-w-0">
+              {/* Heading with the mascot beside it (phones); large mascot on the right from lg up */}
+              <div className="flex items-center gap-3 lg:block">
+                <div className="lg:hidden shrink-0 -my-1">
+                  <ArenaMascot mood="idle" size={78} className="drop-shadow-[0_12px_22px_rgba(124,58,237,0.5)]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="lg:hidden mb-1.5 inline-block rounded-xl rounded-bl-sm bg-white px-2.5 py-1 text-[12px] font-semibold leading-tight text-[#1E1640] shadow-[0_6px_18px_-8px_rgba(17,10,40,0.5)]">
+                    Ready when you are.
+                  </div>
+                  <p className="text-[12.5px] md:text-[13px] font-medium text-[#B9AEDB] truncate">{dateLabel}</p>
+                  <h1 id="arena-title" className="mt-0.5 md:mt-2 text-[30px] sm:text-[44px] lg:text-[52px] font-extrabold leading-[1.02] tracking-[-0.035em] text-white">
+                    Daily Arena
+                  </h1>
+                </div>
+              </div>
+
+              <p className="mt-3 max-w-[46ch] text-[14.5px] md:text-[16px] leading-[1.45] md:leading-relaxed text-[#CFC6EA]">
                 Five questions, ten minutes, one shot. A fresh set every day, scored on the server the moment you finish.
               </p>
 
-              <ul className="mt-6 flex flex-wrap gap-2" aria-label="Today's topics">
+              <ul className="mt-3.5 md:mt-5 flex flex-wrap gap-1.5 md:gap-2" aria-label="Today's topics">
                 {topics.map(t => (
-                  <li key={t} className="rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-[12.5px] font-semibold text-[#E6DEFF]">
+                  <li key={t} className="rounded-full border border-white/12 bg-white/[0.06] px-2.5 md:px-3 py-0.5 md:py-1 text-[12px] md:text-[12.5px] font-semibold text-[#E6DEFF]">
                     {t}
                   </li>
                 ))}
               </ul>
 
-              <dl className="mt-7 grid max-w-md grid-cols-3 gap-3">
+              {/* Questions · Minutes · Attempt in one strip */}
+              <dl className="mt-4 md:mt-6 grid max-w-md grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04]">
                 {[
                   { icon: Layers, label: "Questions", value: "5" },
                   { icon: Clock3, label: "Minutes", value: "10" },
                   { icon: Repeat2, label: "Attempt", value: "1" },
                 ].map(({ icon: Icon, label, value }) => (
-                  <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                    <dt className="flex items-center gap-1.5 text-[12px] font-medium text-[#B9AEDB]">
+                  <div key={label} className="flex flex-col items-center md:items-start px-2 md:px-4 py-2.5 md:py-3">
+                    <dt className="flex items-center gap-1.5 text-[11.5px] md:text-[12px] font-medium text-[#B9AEDB]">
                       <Icon className="h-3.5 w-3.5" /> {label}
                     </dt>
-                    <dd className="mt-1 text-[22px] font-bold tabular-nums text-white">{value}</dd>
+                    <dd className="mt-0.5 md:mt-1 text-[19px] md:text-[22px] font-bold leading-tight tabular-nums text-white">{value}</dd>
                   </div>
                 ))}
               </dl>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-4 md:mt-7 flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
                 <motion.button
                   type="button"
                   onClick={handleStart}
                   disabled={questions.length === 0}
                   whileHover={reduce ? undefined : { y: -2 }}
                   whileTap={reduce ? undefined : { scale: 0.97 }}
-                  className="group inline-flex h-14 items-center gap-3 rounded-2xl bg-white pl-6 pr-5 text-[16px] font-bold text-[#1E1640] shadow-[0_12px_30px_-10px_rgba(167,139,250,0.7)] transition-shadow hover:shadow-[0_18px_40px_-12px_rgba(167,139,250,0.9)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/60 disabled:opacity-50 cursor-pointer"
+                  className="group inline-flex h-12 md:h-14 w-full md:w-auto items-center justify-center md:justify-start gap-3 rounded-2xl bg-white pl-6 pr-4 md:pr-5 text-[16px] font-bold text-[#1E1640] shadow-[0_12px_30px_-10px_rgba(167,139,250,0.7)] transition-shadow hover:shadow-[0_18px_40px_-12px_rgba(167,139,250,0.9)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/60 disabled:opacity-50 cursor-pointer"
                 >
                   Enter the arena
-                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#7C3AED] text-white transition-transform group-hover:translate-x-0.5">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-600 text-white transition-transform group-hover:translate-x-0.5">
                     <Play className="h-4 w-4 fill-white" />
                   </span>
                 </motion.button>
-                <p className="text-[13px] text-[#B9AEDB]">The timer starts when you enter.</p>
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  aria-pressed={isMuted}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 text-[12.5px] font-semibold text-[#E6DEFF] hover:bg-white/[0.1] active:scale-95 transition cursor-pointer"
-                >
-                  {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                  {isMuted ? "Sound off" : "Sound on"}
-                </button>
+                <p className="text-center md:text-left text-[12.5px] md:text-[13px] text-[#B9AEDB]">The timer starts when you enter.</p>
               </div>
             </div>
 
-            <div className="relative flex flex-col items-center">
-              <div className="mb-3 self-center lg:self-start lg:ml-6">
+            <div className="relative hidden lg:flex flex-col items-center">
+              <div className="mb-3 self-start ml-6">
                 <MascotBubble>Ready when you are.</MascotBubble>
               </div>
-              <ArenaMascot mood="idle" size={190} className="max-lg:!h-auto max-lg:!w-[130px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
+              <ArenaMascot mood="idle" size={190} className="drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
             </div>
           </div>
 
-          <div className="relative mt-8 md:mt-10 grid gap-3 border-t border-white/10 pt-6 text-[13.5px] text-[#CFC6EA] sm:grid-cols-3">
-            <p className="flex gap-2.5"><Eye className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Stay on this tab. Leaving twice submits your answers.</p>
-            <p className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Correct +100, wrong −20, skipped 0.</p>
-            <p className="flex gap-2.5"><Timer className="mt-0.5 h-4 w-4 shrink-0 text-[#A78BFA]" /> Every second costs 0.5 points.</p>
+          {/* Sound + scoring rules in one compact bar */}
+          <div className="relative mt-4 md:mt-8 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 md:px-5 md:py-4">
+            <div className="min-w-0 flex-1 grid gap-1.5 md:gap-x-6 md:gap-y-2 md:grid-cols-3 text-[12.5px] md:text-[13.5px] leading-snug text-[#CFC6EA]">
+              <p className="flex gap-2"><Eye className="mt-0.5 h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-violet-400" /> Stay on this tab. Leaving twice submits your answers.</p>
+              <p className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-violet-400" /> Correct +100, wrong −20, skipped 0.</p>
+              <p className="flex gap-2"><Timer className="mt-0.5 h-3.5 w-3.5 md:h-4 md:w-4 shrink-0 text-violet-400" /> Every second costs 0.5 points.</p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-pressed={isMuted}
+              data-offline-ok
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1.5 text-[12.5px] font-semibold text-[#E6DEFF] hover:bg-white/[0.1] active:scale-95 transition cursor-pointer"
+            >
+              {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              {isMuted ? "Sound off" : "Sound on"}
+            </button>
           </div>
         </section>
       </div>
@@ -399,7 +415,7 @@ export function QuizScreen({
         <div className="mt-4 max-md:mt-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
           <div
             className={`h-full rounded-full transition-[width,background-color] duration-1000 ease-linear ${
-              timeTone === "danger" ? "bg-[#F87171]" : timeTone === "warn" ? "bg-[#FBBF24]" : "bg-[#A78BFA]"
+              timeTone === "danger" ? "bg-[#F87171]" : timeTone === "warn" ? "bg-[#FBBF24]" : "bg-violet-400"
             }`}
             style={{ width: `${timeFraction * 100}%` }}
           />
@@ -421,7 +437,7 @@ export function QuizScreen({
               >
                 <span
                   className={`absolute inset-x-0 bottom-0 h-1.5 rounded-full transition-colors ${
-                    active ? "bg-white" : done ? "bg-[#A78BFA]" : "bg-white/12 group-hover:bg-white/25"
+                    active ? "bg-white" : done ? "bg-violet-400" : "bg-white/12 group-hover:bg-white/25"
                   }`}
                 />
                 <span className={`relative ${active ? "text-white" : done ? "text-[#CDBEFF]" : "text-[#8F84B5]"}`}>
@@ -502,13 +518,13 @@ export function QuizScreen({
                         whileTap={reduce ? undefined : { scale: 0.985 }}
                         className={`group flex w-full items-center gap-4 max-md:gap-3 rounded-2xl border px-4 py-3.5 max-md:px-3 max-md:py-2.5 text-left transition-[background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 cursor-pointer ${
                           isSelected
-                            ? "border-[#A78BFA] bg-[#7C3AED]/25"
+                            ? "border-violet-400 bg-violet-600/25"
                             : "border-white/10 bg-white/[0.035] hover:border-white/25 hover:bg-white/[0.07] hover:translate-x-1"
                         }`}
                       >
                         <span
                           className={`grid h-9 w-9 max-md:h-8 max-md:w-8 shrink-0 place-items-center rounded-xl text-[14px] font-bold transition-colors ${
-                            isSelected ? "bg-[#A78BFA] text-[#1E1640]" : "bg-white/[0.08] text-[#CFC6EA] group-hover:bg-white/15"
+                            isSelected ? "bg-violet-400 text-[#1E1640]" : "bg-white/[0.08] text-[#CFC6EA] group-hover:bg-white/15"
                           }`}
                         >
                           {isSelected ? <Check className="h-4.5 w-4.5" strokeWidth={3} /> : LETTERS[idx]}
@@ -617,7 +633,7 @@ export function QuizScreen({
               onClick={() => goTo(currentIndex + 1)}
               disabled={submitting}
               whileTap={reduce ? undefined : { scale: 0.97 }}
-              className="ml-auto inline-flex h-12 items-center gap-2 rounded-2xl bg-[#7C3AED] px-6 text-[15px] font-bold text-white transition-colors hover:bg-[#6D28D9] cursor-pointer"
+              className="ml-auto inline-flex h-12 items-center gap-2 rounded-2xl bg-violet-600 px-6 text-[15px] font-bold text-white transition-colors hover:bg-violet-700 cursor-pointer"
             >
               {picked ? "Next" : "Skip"} <ArrowRight className="h-4 w-4" />
             </motion.button>
@@ -633,7 +649,7 @@ export function StageBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       {/* Big blurs are costly to paint on phones; phones get the same glow as plain gradients */}
-      <div className="hidden md:block absolute -top-32 -left-24 h-[420px] w-[420px] rounded-full bg-[#7C3AED]/30 blur-[110px]" />
+      <div className="hidden md:block absolute -top-32 -left-24 h-[420px] w-[420px] rounded-full bg-violet-600/30 blur-[110px]" />
       <div className="hidden md:block absolute -bottom-40 right-0 h-[380px] w-[480px] rounded-full bg-[#4F46E5]/20 blur-[120px]" />
       <div className="md:hidden absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(124,58,237,0.32),transparent_55%),radial-gradient(circle_at_100%_100%,rgba(79,70,229,0.2),transparent_55%)]" />
       <div

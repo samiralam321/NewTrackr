@@ -209,7 +209,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
           placeholder="Search"
           aria-label="Search people and posts"
           data-global-search
-          className="w-full h-[44px] pl-11 pr-8 text-[15px] font-normal rounded-full bg-[#eff3f4] dark:bg-[#202327] border border-transparent text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder-[#536471] dark:placeholder-[#71767b] focus:bg-white dark:focus:bg-black focus:border-[#7C3AED] focus:outline-none transition-all"
+          className="w-full h-[44px] pl-11 pr-8 text-[15px] font-normal rounded-full bg-[#eff3f4] dark:bg-[#202327] border border-transparent text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder-[#536471] dark:placeholder-[#71767b] focus:bg-white dark:focus:bg-black focus:border-violet-600 focus:outline-none transition-all"
         />
         {query && (
           <button
@@ -254,7 +254,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
             <Link
               href={`/explore?q=${encodeURIComponent(query.trim())}`}
               onClick={() => setShowDropdown(false)}
-              className="block text-center text-[14px] font-semibold text-[#7C3AED] hover:text-[#6D28D9] py-2.5 border-t border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
+              className="block text-center text-[14px] font-semibold text-violet-600 hover:text-violet-700 py-2.5 border-t border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
             >
               Search all posts for &ldquo;{query}&rdquo; →
             </Link>
@@ -271,7 +271,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
       >
         <div className="relative w-4 h-4 flex items-center justify-center">
           <Sun className={`w-4 h-4 text-amber-400 absolute transition-all duration-300 transform ${isDark ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-0 opacity-0'}`} />
-          <Moon className={`w-4 h-4 text-[#7C3AED] absolute transition-all duration-300 transform ${isDark ? 'rotate-90 scale-0 opacity-0' : 'rotate-0 scale-100 opacity-100'}`} />
+          <Moon className={`w-4 h-4 text-violet-600 absolute transition-all duration-300 transform ${isDark ? 'rotate-90 scale-0 opacity-0' : 'rotate-0 scale-100 opacity-100'}`} />
         </div>
       </button>
 
@@ -283,7 +283,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#7C3AED] ring-2 ring-white dark:ring-black" />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-violet-600 ring-2 ring-white dark:ring-black" />
         )}
       </Link>
 
@@ -291,7 +291,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
       <Link
         href="/profile"
         title="Your Profile"
-        className="w-9 h-9 rounded-full overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] hover:ring-2 hover:ring-[#7C3AED] hover:ring-offset-2 dark:hover:ring-offset-black transition-all shrink-0 bg-[#eff3f4] dark:bg-[#202327]"
+        className="w-9 h-9 rounded-full overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] hover:ring-2 hover:ring-violet-600 hover:ring-offset-2 dark:hover:ring-offset-black transition-all shrink-0 bg-[#eff3f4] dark:bg-[#202327]"
       >
         <img
           src={

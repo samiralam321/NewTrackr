@@ -7,14 +7,14 @@ export default function Loading() {
     <TimelineSkeletonFrame>
       <div className="border-b border-[#eff3f4] dark:border-[#2f3336] px-4 pt-3 pb-3">
         <div className="flex items-center gap-2 mb-3">
-          <Compass className="w-5 h-5 text-[#7C3AED]" />
+          <Compass className="w-5 h-5 text-violet-600" />
           <p className="text-[20px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Explore</p>
         </div>
         <div className="h-11 rounded-full bg-[#eff3f4] dark:bg-[#202327] flex items-center pl-11 text-[15px] text-[#536471] dark:text-[#71767b]">
           Search students, colleges and posts
         </div>
         <div className="flex gap-2 mt-3 overflow-hidden">
-          <div className="shrink-0 h-8 w-[68px] rounded-full bg-[#7C3AED]" />
+          <div className="shrink-0 h-8 w-[68px] rounded-full bg-violet-600" />
           {Array.from({ length: 5 }).map((_, i) => <Bone key={i} className="shrink-0 h-8 w-24" />)}
         </div>
       </div>

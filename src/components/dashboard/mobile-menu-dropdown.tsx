@@ -4,9 +4,9 @@ import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useRef, useCallback } from "react"
 import { SideDrawer } from "@/components/ui/smooth-sheet"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
-import { Compass, Medal, Bookmark, Bell, MessageSquare, Sun, Moon, User, LogOut, X } from "lucide-react"
+import { Compass, Medal, Bookmark, Bell, MessageSquare, Palette, User, LogOut, X } from "lucide-react"
+import { AppearanceSheet } from "@/components/settings/appearance-sheet"
 import Link from "next/link"
-import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { LogoutModal } from "@/components/auth/logout-modal"
@@ -17,8 +17,7 @@ import { getUserHandle } from "@/lib/utils/user"
 export function MobileMenuDropdown({ profile }: { profile?: any }) {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const { theme, setTheme } = useTheme()
-  const isDark = theme === 'dark'
+  const [isDisplayOpen, setIsDisplayOpen] = useState(false)
 
   // Contact States
   const [isContactOpen, setIsContactOpen] = useState(false)
@@ -47,7 +46,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
         onClick={() => setIsOpen(true)}
         aria-label="Open menu"
         aria-expanded={isOpen}
-        className="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+        className="block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
         <img
@@ -121,16 +120,14 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                     Contact the creator
                   </button>
                   <button
-                    onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                    onClick={() => { setIsOpen(false); setIsDisplayOpen(true) }}
                     className="w-full flex items-center justify-between px-5 h-12 text-[16px] font-semibold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
                   >
                     <span className="flex items-center gap-4">
-                      {isDark ? <Sun className="w-5 h-5" strokeWidth={1.9} /> : <Moon className="w-5 h-5" strokeWidth={1.9} />}
-                      Dark mode
+                      <Palette className="w-5 h-5" strokeWidth={1.9} />
+                      Display &amp; theme
                     </span>
-                    <span className={`relative w-10 h-6 rounded-full transition-colors ${isDark ? 'bg-[#7C3AED]' : 'bg-[#cfd9de]'}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isDark ? 'left-[18px]' : 'left-0.5'}`} />
-                    </span>
+                    <span className="w-5 h-5 rounded-full bg-violet-600 ring-2 ring-white dark:ring-black shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => { setIsOpen(false); setIsLogoutOpen(true) }}
@@ -144,6 +141,8 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
       </SideDrawer>
 
       <LogoutModal isOpen={isLogoutOpen} onClose={() => setIsLogoutOpen(false)} onConfirm={confirmLogout} profile={profile} />
+
+      <AppearanceSheet open={isDisplayOpen} onClose={() => setIsDisplayOpen(false)} isPhone />
 
       <ContactCreatorDialog open={isContactOpen} onClose={() => setIsContactOpen(false)} defaultName={profile?.full_name || ""} />
     </div>

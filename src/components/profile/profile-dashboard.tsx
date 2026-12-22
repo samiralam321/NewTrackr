@@ -41,7 +41,7 @@ export function ProfileDashboard({
   currentUserId: string
 }) {
   const cacheKey = `profile_meta_${profile?.id || 'unknown'}`
-  const cached = getCacheEntry<any>(cacheKey, 120_000, currentUserId)
+  const cached = getCacheEntry<any>(cacheKey, 120_000, currentUserId, false)
 
   const [profileState, setProfileState] = useState(cached?.data?.profile || profile)
   const [postsCountState, setPostsCountState] = useState<number>(cached?.data?.postsCount ?? postsCount ?? posts?.length ?? 0)
@@ -348,7 +348,7 @@ export function ProfileDashboard({
               href={/^https?:\/\//.test(profileState.website) ? profileState.website : `https://${profileState.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[#7C3AED] hover:underline"
+              className="inline-flex items-center gap-1 text-violet-600 hover:underline"
             >
               <Link2 className="w-[18px] h-[18px] text-[#536471]" />
               <span className="truncate max-w-[220px]">{profileState.website.replace(/^https?:\/\/(www\.)?/, '')}</span>
@@ -356,7 +356,7 @@ export function ProfileDashboard({
           )}
           <span className="inline-flex items-center gap-1"><Calendar className="w-[18px] h-[18px]" />Joined {joinedDate}</span>
           {profileState?.resume_url && (
-            <a href={profileState.resume_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#7C3AED] hover:underline">
+            <a href={profileState.resume_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-violet-600 hover:underline">
               <FileText className="w-[18px] h-[18px] text-[#536471]" />{profileState.resume_name || 'Resume'}
             </a>
           )}
@@ -390,7 +390,7 @@ export function ProfileDashboard({
                 <span
                   key={i}
                   title={day}
-                  className={`w-2.5 h-6 rounded-full ${i <= todayIndex && i > todayIndex - displayStreak ? 'bg-[#7C3AED]' : 'bg-[#eff3f4] dark:bg-[#2f3336]'}`}
+                  className={`w-2.5 h-6 rounded-full ${i <= todayIndex && i > todayIndex - displayStreak ? 'bg-violet-600' : 'bg-[#eff3f4] dark:bg-[#2f3336]'}`}
                 />
               ))}
             </div>
@@ -401,7 +401,7 @@ export function ProfileDashboard({
                 initial={{ width: 0 }}
                 animate={{ width: `${progressPercentage}%` }}
                 transition={{ duration: 0.8, ease: 'easeOut', delay: 0.15 }}
-                className="h-full rounded-full bg-[#7C3AED]"
+                className="h-full rounded-full bg-violet-600"
               />
             </div>
           )}
@@ -437,7 +437,7 @@ export function ProfileDashboard({
               className="relative flex-1 min-w-fit h-[53px] px-4 text-[15px] whitespace-nowrap hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
             >
               <span className={on ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{t.label}</span>
-              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-[#7C3AED]" />}
+              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-violet-600" />}
             </button>
           )
         })}

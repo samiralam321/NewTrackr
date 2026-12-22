@@ -116,7 +116,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                   </h2>
                   <p id="logout-desc" className="mt-2 text-[15px] leading-5 text-[#536471] dark:text-[#71767b]">Logging you out…</p>
                   <div className="mt-7 h-[100px] grid place-items-center" aria-live="polite">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#7C3AED]" aria-label="Logging out" />
+                    <Loader2 className="w-6 h-6 animate-spin text-violet-600" aria-label="Logging out" />
                   </div>
                 </motion.div>
               ) : (
@@ -133,7 +133,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="h-[50px] sm:h-11 rounded-full bg-[#0f1419] dark:bg-[#eff3f4] text-white dark:text-[#0f1419] text-[16px] sm:text-[15px] font-bold hover:bg-[#272c30] dark:hover:bg-[#d7dbdc] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#7C3AED]"
+                      className="h-[50px] sm:h-11 rounded-full bg-[#0f1419] dark:bg-[#eff3f4] text-white dark:text-[#0f1419] text-[16px] sm:text-[15px] font-bold hover:bg-[#272c30] dark:hover:bg-[#d7dbdc] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-violet-600"
                     >
                       Log out
                     </button>
@@ -141,7 +141,7 @@ export function LogoutModal({ isOpen, onClose, onConfirm, profile }: LogoutModal
                       ref={cancelRef}
                       type="button"
                       onClick={close}
-                      className="h-[50px] sm:h-11 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] sm:text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:bg-[#0f1419]/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                      className="h-[50px] sm:h-11 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[16px] sm:text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:bg-[#0f1419]/[0.04] dark:hover:bg-white/[0.06] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
                     >
                       Cancel
                     </button>

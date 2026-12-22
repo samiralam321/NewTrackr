@@ -208,7 +208,7 @@ export default async function LandingPage() {
                   {/* Step 1: Learn */}
                   <div className="flex flex-col items-center text-center group">
                     <div className="w-14 h-14 bg-[#ECE8FD] rounded-2xl flex items-center justify-center mb-3.5 shadow-sm group-hover:scale-110 transition-transform duration-300 shrink-0">
-                      <BookOpen className="w-6 h-6 text-[#7C3AED]" />
+                      <BookOpen className="w-6 h-6 text-violet-600" />
                     </div>
                     <h3 className="font-bold text-[#1E1738] text-[13.5px] lg:text-[13.5px] xl:text-[14.5px] mb-1.5 tracking-tight whitespace-nowrap">
                       1. Learn

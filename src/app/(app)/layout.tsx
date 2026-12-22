@@ -9,6 +9,9 @@ import { CongratulationsModal } from "@/components/ui/congratulations-modal"
 import { redirect } from "next/navigation"
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 import { ViewerProvider } from "@/components/layout/viewer-context"
+import { OfflineStatus } from "@/components/pwa/offline-status"
+import { Snowfall } from "@/components/settings/snowfall"
+import { Suspense } from "react"
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +43,9 @@ export default async function AppLayout({
         <PostModal user={user} profile={profile} />
         <CongratulationsModal />
         <KeyboardShortcuts />
-        <AppShellEffects />
+        <Suspense fallback={null}><AppShellEffects /></Suspense>
+        <OfflineStatus />
+        <Snowfall />
       </ViewerProvider>
       </PresenceProvider>
     </div>

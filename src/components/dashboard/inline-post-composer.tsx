@@ -667,7 +667,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 title="Upload image (JPG, PNG, WEBP)"
-                className={`p-2 rounded-full text-[#7C3AED] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
+                className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
               >
                 <ImageIcon className="w-[19px] h-[19px]" />
               </button>
@@ -677,7 +677,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 type="button"
                 onClick={triggerMentionButton}
                 title="Tag people (@mention)"
-                className="p-2 rounded-full text-[#7C3AED] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer"
+                className="p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer"
               >
                 <AtSign className="w-[19px] h-[19px]" />
               </button>
@@ -689,7 +689,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                   ref={emojiButtonRef}
                   onClick={() => setShowEmojiPicker(!showEmojiPicker)}
                   title="Add emoji"
-                  className={`p-2 rounded-full text-[#7C3AED] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${showEmojiPicker ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
+                  className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${showEmojiPicker ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
                 >
                   <Smile className="w-[19px] h-[19px]" />
                 </button>
@@ -730,7 +730,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 type="button"
                 onClick={() => setIsCodeModalOpen(true)}
                 title="Add code snippet"
-                className={`p-2 rounded-full text-[#7C3AED] hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${
+                className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${
                   attachedSnippet ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-300 dark:ring-violet-700' : ''
                 }`}
               >
@@ -768,8 +768,8 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 disabled={isSubmitting || (!content.trim() && !imageFile && !attachedSnippet)}
                 className={`px-5 py-2 rounded-full text-[14px] font-bold transition-all duration-150 flex items-center gap-1.5 select-none ${
                   content.trim() || imageFile || attachedSnippet
-                    ? 'bg-[#7C3AED] hover:bg-violet-700 active:scale-95 text-white shadow-none cursor-pointer'
-                    : 'bg-[#7C3AED]/40 dark:bg-[#7C3AED]/30 text-white/60 dark:text-white/40 cursor-not-allowed shadow-none'
+                    ? 'bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-none cursor-pointer'
+                    : 'bg-violet-600/40 dark:bg-violet-600/30 text-white/60 dark:text-white/40 cursor-not-allowed shadow-none'
                 }`}
               >
                 {isSubmitting ? (

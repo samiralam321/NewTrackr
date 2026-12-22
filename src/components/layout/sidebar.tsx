@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User } from "lucide-react"
+import { Home, Compass, Trophy, Medal, Bookmark, Mail, Bell, CheckCircle2, LogOut, MessageSquare, User, Palette } from "lucide-react"
+import { AppearanceSheet } from "@/components/settings/appearance-sheet"
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
@@ -28,6 +29,7 @@ export function Sidebar({ profile }: { profile?: any }) {
 
   // Contact Creator states
   const [isContactOpen, setIsContactOpen] = useState(false)
+  const [isDisplayOpen, setIsDisplayOpen] = useState(false)
 
   // Sync state if initial props change (prevent stale server refreshes from overwriting local state)
   useEffect(() => {
@@ -288,7 +290,7 @@ export function Sidebar({ profile }: { profile?: any }) {
               }}
               className={`flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
                 isActive 
-                  ? 'text-[#7C3AED] dark:text-[#A78BFA] font-semibold bg-violet-50/70 dark:bg-violet-950/30' 
+                  ? 'text-violet-600 dark:text-violet-400 font-semibold bg-violet-50/70 dark:bg-violet-950/30' 
                   : 'text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
               }`}
             >
@@ -321,6 +323,17 @@ export function Sidebar({ profile }: { profile?: any }) {
           <span className="text-[18px] xl:text-[19px] leading-tight">Contact</span>
         </button>
 
+        {/* Display: colour, background, snow */}
+        <button
+          onClick={() => setIsDisplayOpen(true)}
+          className="flex items-center gap-4 px-4.5 py-3 xl:px-5 xl:py-3 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+        >
+          <div className="relative flex items-center justify-center shrink-0">
+            <Palette className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
+          </div>
+          <span className="text-[18px] xl:text-[19px] leading-tight">Display</span>
+        </button>
+
         {/* PWA Install Button */}
         <div className="w-fit">
           <InstallButton 
@@ -336,7 +349,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         <button
           type="button"
           onClick={handlePostClick}
-          className="w-full h-[52px] rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-[17px] active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer select-none"
+          className="w-full h-[52px] rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-[17px] active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer select-none"
         >
           Post
         </button>
@@ -396,6 +409,8 @@ export function Sidebar({ profile }: { profile?: any }) {
         onConfirm={confirmLogout} 
         profile={profileState}
       />
+
+      <AppearanceSheet open={isDisplayOpen} onClose={() => setIsDisplayOpen(false)} isPhone={false} />
 
       <ContactCreatorDialog open={isContactOpen} onClose={() => setIsContactOpen(false)} defaultName={profileState?.full_name || ""} />
     </aside>

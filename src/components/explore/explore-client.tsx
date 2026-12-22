@@ -184,7 +184,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
             onChange={e => setQuery(e.target.value)}
             placeholder="Search students, colleges and posts"
             aria-label="Search students, colleges and posts"
-            className="w-full h-11 pl-11 pr-10 text-[15px] rounded-full bg-[#eff3f4] dark:bg-[#202327] border border-transparent text-[#0f1419] dark:text-[#e7e9ea] placeholder-[#536471] dark:placeholder-[#71767b] focus:bg-white dark:focus:bg-black focus:border-[#7C3AED] focus:outline-none transition-all"
+            className="w-full h-11 pl-11 pr-10 text-[15px] rounded-full bg-[#eff3f4] dark:bg-[#202327] border border-transparent text-[#0f1419] dark:text-[#e7e9ea] placeholder-[#536471] dark:placeholder-[#71767b] focus:bg-white dark:focus:bg-black focus:border-violet-600 focus:outline-none transition-all"
           />
           {query && (
             <button
@@ -201,12 +201,12 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
         <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-1 px-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]">
           <button
             onClick={() => selectTag(null)}
-            className={`shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${!tag ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-white dark:bg-black text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#2f3336] hover:bg-[#f7f9f9] dark:hover:bg-[#16181c]'}`}
+            className={`shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${!tag ? 'bg-violet-600 text-white border-violet-600' : 'bg-white dark:bg-black text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#2f3336] hover:bg-[#f7f9f9] dark:hover:bg-[#16181c]'}`}
           >
             Latest
           </button>
           {tag && !(trending || []).some(t => t.tag.toLowerCase() === tag.toLowerCase()) && (
-            <button className="shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border bg-[#7C3AED] text-white border-[#7C3AED]">
+            <button className="shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border bg-violet-600 text-white border-violet-600">
               #{tag}
             </button>
           )}
@@ -218,7 +218,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                   <button
                     key={t.tag}
                     onClick={() => selectTag(active ? null : t.tag)}
-                    className={`shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-white dark:bg-black text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#2f3336] hover:bg-[#f7f9f9] dark:hover:bg-[#16181c]'}`}
+                    className={`shrink-0 h-8 px-3.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1 ${active ? 'bg-violet-600 text-white border-violet-600' : 'bg-white dark:bg-black text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#2f3336] hover:bg-[#f7f9f9] dark:hover:bg-[#16181c]'}`}
                   >
                     <Hash className="w-3.5 h-3.5 opacity-70" />{t.tag}
                     <span className={`text-[11px] font-medium ${active ? 'text-white/80' : 'text-[#536471] dark:text-[#71767b]'}`}>{t.count}</span>
@@ -231,7 +231,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
       {/* People */}
       <section className="px-4 pt-4 pb-2 border-b border-[#eff3f4] dark:border-[#2f3336]">
         <h2 className="flex items-center gap-2 text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] mb-3">
-          {debounced ? <><Users className="w-4 h-4 text-[#7C3AED]" /> People</> : <><Flame className="w-4 h-4 text-orange-500" /> Most consistent students</>}
+          {debounced ? <><Users className="w-4 h-4 text-violet-600" /> People</> : <><Flame className="w-4 h-4 text-orange-500" /> Most consistent students</>}
         </h2>
         {peopleToShow === null ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-3">
@@ -247,7 +247,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                 <Link
                   key={p.id}
                   href={`/profile/${p.id}`}
-                  className="group rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] p-3.5 hover:border-[#7C3AED]/40 hover:bg-[#faf8ff] dark:hover:bg-[#16181c] transition-colors flex flex-col items-center text-center"
+                  className="group rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] p-3.5 hover:border-violet-600/40 hover:bg-[#faf8ff] dark:hover:bg-[#16181c] transition-colors flex flex-col items-center text-center"
                 >
                   <ProfileImage profile={p} className="w-14 h-14 rounded-full object-cover mb-2" />
                   <div className="flex items-center gap-1 max-w-full">
@@ -272,7 +272,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
         </h2>
 
         {loadingPosts && (
-          <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-[#7C3AED]" /></div>
+          <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-violet-600" /></div>
         )}
 
         {!loadingPosts && posts && posts.length === 0 && (
@@ -283,7 +283,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
             </p>
             <button
               onClick={() => window.dispatchEvent(new CustomEvent('open-post-modal'))}
-              className="mt-5 inline-flex items-center h-10 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold cursor-pointer"
+              className="mt-5 inline-flex items-center h-10 px-5 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold cursor-pointer"
             >
               Write a post
             </button>
@@ -346,7 +346,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                       <button
                         key={t}
                         onClick={() => selectTag(normaliseTag(t))}
-                        className="text-[#7C3AED] hover:underline cursor-pointer"
+                        className="text-violet-600 hover:underline cursor-pointer"
                       >
                         {t.startsWith('#') ? t : `#${t}`}
                       </button>

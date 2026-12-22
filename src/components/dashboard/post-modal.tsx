@@ -749,7 +749,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
           {/* Bottom Toolbar: Attachments + Post Button */}
           <div className="px-4 py-3 border-t border-[#eff3f4] dark:border-[#2f3336] flex items-center justify-between bg-white dark:bg-[#000000] sm:rounded-b-2xl">
             {/* Action Icons */}
-            <div className="flex items-center gap-1 text-[#7C3AED] relative">
+            <div className="flex items-center gap-1 text-violet-600 relative">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -856,7 +856,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
                 type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting || (!content.trim() && !imageFile && !attachedSnippet)}
-                className="px-5 py-2 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-[15px] disabled:opacity-50 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5 shadow-none"
+                className="px-5 py-2 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-[15px] disabled:opacity-50 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5 shadow-none"
               >
                 {isSubmitting ? (
                   <>

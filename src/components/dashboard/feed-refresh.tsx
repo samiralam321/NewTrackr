@@ -162,7 +162,7 @@ export function PullToRefresh({
         <circle cx="18" cy="18" r="14" fill="none" strokeWidth="3.4" className="stroke-[#eff3f4] dark:stroke-[#2f3336]" />
         <circle
           cx="18" cy="18" r="14" fill="none" strokeWidth="3.4" strokeLinecap="round"
-          className="ptr-arc stroke-[#7C3AED]"
+          className="ptr-arc stroke-violet-600"
           pathLength={100}
         />
       </svg>

@@ -17,7 +17,7 @@ export function TrackrLoader({ fullScreen = true }: { fullScreen?: boolean }) {
             {Array.from({ length: 8 }).map((_, i) => (
               <span
                 key={i}
-                className="tl-dot absolute left-1/2 top-1/2 w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full bg-[#7C3AED]"
+                className="tl-dot absolute left-1/2 top-1/2 w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full bg-violet-600"
                 style={{ transform: `rotate(${i * 45}deg) translateY(-62px)`, animationDelay: `${i * 0.11}s` }}
               />
             ))}

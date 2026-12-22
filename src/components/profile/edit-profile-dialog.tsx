@@ -1,5 +1,6 @@
 'use client'
 
+import { CollegePicker } from "@/components/profile/college-picker"
 import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
 import { PROFILE_BANNERS, ProfileBanner, resolveBannerId } from "@/components/profile/profile-banners"
 import { useBackToClose } from "@/lib/overlay-history"
@@ -448,13 +449,13 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                           if (fileInputRef.current) fileInputRef.current.value = ''
                         }}
                         className={`relative aspect-square snap-start rounded-full transition-transform duration-150 active:scale-90 cursor-pointer ring-2 ring-offset-2 ring-offset-white dark:ring-offset-[#0d0c14] ${
-                          selected ? 'ring-[#7C3AED] scale-105' : 'ring-transparent hover:ring-violet-200 dark:hover:ring-violet-900'
+                          selected ? 'ring-violet-600 scale-105' : 'ring-transparent hover:ring-violet-200 dark:hover:ring-violet-900'
                         }`}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element -- animated SVG */}
                         <img src={a.src} alt="" loading="lazy" className="w-full h-full rounded-full" />
                         {selected && (
-                          <span className="absolute -bottom-0.5 -right-0.5 grid place-items-center w-4 h-4 rounded-full bg-[#7C3AED] text-white ring-2 ring-white dark:ring-[#0d0c14]">
+                          <span className="absolute -bottom-0.5 -right-0.5 grid place-items-center w-4 h-4 rounded-full bg-violet-600 text-white ring-2 ring-white dark:ring-[#0d0c14]">
                             <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
                           </span>
                         )}
@@ -480,11 +481,11 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
                       className="group min-w-0 snap-start text-left cursor-pointer"
                     >
                       <span className={`relative block aspect-[3/1] overflow-hidden rounded-xl ring-2 ring-offset-2 ring-offset-white transition-[box-shadow,transform] duration-150 group-active:scale-[0.97] dark:ring-offset-[#0d0c14] ${
-                        selected ? 'ring-[#7C3AED]' : 'ring-transparent group-hover:ring-violet-200 dark:group-hover:ring-violet-900'
+                        selected ? 'ring-violet-600' : 'ring-transparent group-hover:ring-violet-200 dark:group-hover:ring-violet-900'
                       }`}>
                         <ProfileBanner banner={b.id} className="absolute inset-0" />
                         {selected && (
-                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-[#7C3AED] text-white ring-2 ring-white">
+                          <span className="absolute top-1.5 right-1.5 grid place-items-center w-4 h-4 rounded-full bg-violet-600 text-white ring-2 ring-white">
                             <Check className="w-2.5 h-2.5" strokeWidth={3.5} />
                           </span>
                         )}
@@ -570,13 +571,10 @@ export function EditProfileDialog({ profile }: { profile: ProfileProps }) {
               </Label>
               <span className="text-[11px] text-gray-400 font-normal">{college.length}/150</span>
             </div>
-            <Input 
-              id="college" 
-              value={college} 
-              onChange={(e) => setCollege(e.target.value)} 
-              maxLength={150} 
-              placeholder="e.g. Stanford University or Tech Org" 
-              className="h-11 rounded-xl border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500" 
+            <CollegePicker
+              value={college}
+              onChange={setCollege}
+              className="h-11 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-[#161420] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus-visible:ring-2 focus-visible:ring-violet-500/20 focus-visible:border-violet-500 transition-[box-shadow,border-color]"
             />
           </div>
 

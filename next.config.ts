@@ -51,6 +51,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The India college list the College field searches (read from disk by /api/colleges)
+  outputFileTracingIncludes: { "/api/colleges": ["./src/lib/colleges/colleges.txt"] },
   experimental: {
     // Keep visited app pages in the client router cache for 30s, so going back to a tab
     // (Home, Explore, Notifications...) is instant instead of a fresh server render.

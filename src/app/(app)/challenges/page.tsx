@@ -140,7 +140,7 @@ export default async function ChallengesPage() {
         </svg>
       </div>
 
-      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-6 md:px-8 lg:px-10 pt-5 pb-8 md:py-6 max-w-[1360px] mx-auto w-full relative z-10">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 sm:px-6 md:px-8 lg:px-10 pt-3 pb-6 md:py-6 max-w-[1360px] mx-auto w-full relative z-10">
         
         {/* Dynamic State Rendering */}
         {!dailyChallenge ? (

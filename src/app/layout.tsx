@@ -3,6 +3,8 @@ import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
+import { LaunchSplash, LAUNCH_SPLASH_SCRIPT } from "@/components/pwa/launch-splash";
+import { APPEARANCE_SCRIPT } from "@/lib/appearance";
 import { InstallPWA } from "@/components/pwa/InstallPWA";
 import { Analytics } from "@vercel/analytics/next";
 
@@ -89,6 +91,7 @@ export default function RootLayout({
     >
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
+        <script dangerouslySetInnerHTML={{ __html: LAUNCH_SPLASH_SCRIPT }} />
         <link rel="preload" as="image" href="/hero-bg.webp" type="image/webp" fetchPriority="high" />
         <script
           dangerouslySetInnerHTML={{
@@ -132,6 +135,7 @@ export default function RootLayout({
             `,
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -148,6 +152,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.variable} ${playfair.variable} antialiased min-h-full flex flex-col`}>
+        <LaunchSplash />
         <ThemeProvider>
           {children}
           <ServiceWorkerRegister />

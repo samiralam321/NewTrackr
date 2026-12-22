@@ -134,7 +134,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
             onClick={() => onToggleBookmark(o.id)}
             aria-pressed={isBookmarked}
             className={`inline-flex items-center gap-2 h-11 px-4 rounded-full border text-[15px] font-bold transition-colors cursor-pointer ${
-              isBookmarked ? 'border-[#7C3AED] text-[#7C3AED] bg-violet-50 dark:bg-violet-950/40' : 'border-[#cfd9de] dark:border-[#536471] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+              isBookmarked ? 'border-violet-600 text-violet-600 bg-violet-50 dark:bg-violet-950/40' : 'border-[#cfd9de] dark:border-[#536471] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             }`}
           >
             <Bookmark className={`w-[18px] h-[18px] ${isBookmarked ? 'fill-current' : ''}`} /> {isBookmarked ? 'Saved' : 'Save'}
@@ -143,7 +143,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
             href={o.application_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-auto flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[15px] font-bold transition-colors"
+            className="ml-auto flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-[15px] font-bold transition-colors"
           >
             {isContest ? 'Register' : 'Apply'} on {o.source_name} <ExternalLink className="w-4 h-4" />
           </a>

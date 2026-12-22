@@ -189,7 +189,7 @@ function MentionsDemo() {
         </div>
         <div className="lp-bell absolute -top-3 -right-2 w-9 h-9 rounded-full bg-white border border-violet-100 shadow-md grid place-items-center">
           <Bell className="w-4 h-4 text-violet-600" />
-          <span className="lp-badge absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#7C3AED] text-white text-[9px] font-bold grid place-items-center">1</span>
+          <span className="lp-badge absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-violet-600 text-white text-[9px] font-bold grid place-items-center">1</span>
         </div>
       </div>
     </div>

@@ -1,6 +1,10 @@
 // Trackr PWA Service Worker
 // Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v2.7'
+const CACHE_NAME = 'trackr-v2.8'
+// Pages and images the user has seen, kept so the app still opens offline. Not wiped on update.
+const PAGES_CACHE = 'trackr-pages'
+const IMG_CACHE = 'trackr-img'
+const KEEP = [CACHE_NAME, PAGES_CACHE, IMG_CACHE]
 const OFFLINE_URL = '/offline'
 
 // Precache essential offline fallback and critical hero assets
@@ -31,7 +35,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (!KEEP.includes(key)) {
             console.log('[SW] Wiping obsolete cache:', key)
             return caches.delete(key)
           }
@@ -53,6 +57,25 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // Profile photos and post images from Supabase storage: show the saved copy at once, refresh it behind
+  if (request.destination === 'image' && /\.supabase\.(co|in)$/.test(url.hostname) && url.pathname.includes('/storage/')) {
+    event.respondWith(
+      caches.open(IMG_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          const network = fetch(request).then((res) => {
+            if (res && (res.ok || res.type === 'opaque')) {
+              cache.put(request, res.clone())
+              trimCache(IMG_CACHE, 300)
+            }
+            return res
+          }).catch(() => cached || Response.error())
+          return cached || network
+        })
+      )
+    )
+    return
+  }
+
   // RULE 1b: Leave other origins to the browser. A worker fetch is bound by
   // the page's connect-src, so proxying external images (organiser logos,
   // avatars) through here makes them fail to load.
@@ -71,13 +94,36 @@ self.addEventListener('fetch', (event) => {
   }
 
   // RULE 3: Navigation requests (HTML page visits) -> Network-first with offline fallback
+  // Next.js page data for in-app navigation (RSC): network first, last copy when offline
+  if (request.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) {
+    event.respondWith(
+      fetch(request).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone()
+          caches.open(PAGES_CACHE).then((c) => { c.put(rscKey(url), copy); trimCache(PAGES_CACHE, 120) })
+        }
+        return res
+      }).catch(() => caches.open(PAGES_CACHE).then((c) => c.match(rscKey(url))).then((hit) => hit || Response.error()))
+    )
+    return
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
+          // Keep the pages of the app the user has opened, so they still load offline
+          if (response && response.ok && !response.redirected && /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved)/.test(url.pathname)) {
+            const copy = response.clone()
+            caches.open(PAGES_CACHE).then((c) => { c.put(url.pathname + url.search, copy); trimCache(PAGES_CACHE, 120) })
+          }
           return response
         })
-        .catch(() => {
+        .catch(async () => {
+          const pages = await caches.open(PAGES_CACHE)
+          const page = (await pages.match(url.pathname + url.search)) || (await pages.match(url.pathname)) ||
+            (url.pathname === '/' ? await pages.match('/dashboard') : undefined)
+          if (page) return page
           return caches.match(OFFLINE_URL).then((cachedOffline) => {
             if (cachedOffline) return cachedOffline
             return new Response(
@@ -136,3 +182,18 @@ self.addEventListener('message', (event) => {
     self.skipWaiting()
   }
 })
+
+// RSC responses differ by the _rsc cache-buster only: key them by page path
+function rscKey(url) {
+  const u = new URL(url.href)
+  u.searchParams.delete('_rsc')
+  return u.origin + '/__rsc' + u.pathname + u.search
+}
+
+async function trimCache(name, max) {
+  try {
+    const cache = await caches.open(name)
+    const keys = await cache.keys()
+    for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i])
+  } catch (e) {}
+}

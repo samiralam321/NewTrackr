@@ -41,18 +41,18 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
 
   // Initialize synchronously from in-memory cache if available (0ms render)
   const [users, setUsers] = useState<ProfileUser[]>(() => {
-    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId)
+    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId, false)
     if (cached?.data?.users && cached.data.users.length > 0) {
       return cached.data.users
     }
     return [SAMIR_DEFAULT_PROFILE]
   })
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>(() => {
-    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId)
+    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId, false)
     return cached?.data?.followingMap || {}
   })
   const [loading, setLoading] = useState(() => {
-    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId)
+    const cached = getCacheEntry<WhoToFollowCacheData>(cacheKey, CACHE_TTL_MS, currentUserId, false)
     return !cached
   })
   const supabase = createClient()
@@ -305,7 +305,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
       {/* Footer / Show more */}
       <Link
         href="/explore"
-        className="px-4 py-3.5 text-[14px] font-semibold text-[#7C3AED] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors border-t border-[#eff3f4] dark:border-[#2f3336]/60"
+        className="px-4 py-3.5 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors border-t border-[#eff3f4] dark:border-[#2f3336]/60"
       >
         Show more
       </Link>

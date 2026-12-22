@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { applyAppearanceClasses } from '@/lib/appearance'
 
 /**
  * Marketing, auth and legal pages are designed light-only; forcing dark mode
@@ -64,10 +65,17 @@ export function ThemeProvider({
     const root = window.document.documentElement
     if (resolvedTheme === 'dark' && !lightOnly) root.classList.add('dark')
     else root.classList.remove('dark')
+    applyAppearanceClasses(lightOnly)
   }, [resolvedTheme, lightOnly])
 
   const setThemeHandler = (newTheme: Theme) => {
     localStorage.setItem('trackr-theme', newTheme)
+    // A plain light/dark switch: light clears Dim, dark keeps Dim if it was chosen
+    try {
+      const bg = localStorage.getItem('trackr-bg')
+      if (newTheme === 'light') localStorage.setItem('trackr-bg', 'light')
+      else if (bg !== 'dim') localStorage.setItem('trackr-bg', 'dark')
+    } catch {}
     
     const applyTheme = () => {
       const root = window.document.documentElement
@@ -76,6 +84,7 @@ export function ThemeProvider({
       } else {
         root.classList.remove('dark')
       }
+      applyAppearanceClasses(lightOnly)
       setTheme(newTheme)
     }
 

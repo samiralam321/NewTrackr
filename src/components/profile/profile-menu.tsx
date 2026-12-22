@@ -8,6 +8,7 @@ import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { LogoutModal } from "@/components/auth/logout-modal"
+import { SupportSheet } from "@/components/profile/support-sheet"
 
 export function ProfileMenu() {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
@@ -15,10 +16,6 @@ export function ProfileMenu() {
   const [isHelpOpen, setIsHelpOpen] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   
-  const [supportEmail, setSupportEmail] = useState("")
-  const [supportMessage, setSupportMessage] = useState("")
-  const [isSendingSupport, setIsSendingSupport] = useState(false)
-  const [supportSent, setSupportSent] = useState(false)
   
   const router = useRouter()
   const { theme, setTheme } = useTheme()
@@ -68,40 +65,6 @@ export function ProfileMenu() {
     }
   }
 
-  const handleSupportSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSendingSupport(true)
-    
-    try {
-      const res = await fetch('/api/contact', {
-        method: "POST",
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: supportEmail,
-          message: supportMessage
-        })
-      })
-
-      if (!res.ok) {
-        throw new Error("Failed to send message")
-      }
-      
-      setSupportSent(true)
-      setTimeout(() => {
-        setIsHelpOpen(false)
-        setSupportSent(false)
-        setSupportEmail("")
-        setSupportMessage("")
-      }, 2000)
-    } catch (error) {
-      alert("Failed to send message. Please try again.")
-    } finally {
-      setIsSendingSupport(false)
-    }
-  }
-
   return (
     <>
       <button
@@ -128,7 +91,7 @@ export function ProfileMenu() {
                 {isDark ? <Sun className={icon} strokeWidth={1.9} /> : <Moon className={icon} strokeWidth={1.9} />}
                 <span className={label}>Dark mode</span>
               </span>
-              <span className={`relative w-10 h-6 rounded-full transition-colors ${isDark ? 'bg-[#7C3AED]' : 'bg-[#cfd9de]'}`}>
+              <span className={`relative w-10 h-6 rounded-full transition-colors ${isDark ? 'bg-violet-600' : 'bg-[#cfd9de]'}`}>
                 <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isDark ? 'left-[18px]' : 'left-0.5'}`} />
               </span>
             </button>
@@ -178,64 +141,7 @@ export function ProfileMenu() {
         onClose={() => setIsConfirmOpen(false)}
       />
 
-      {/* Help & Support Modal */}
-      {isHelpOpen && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/60 z-[60] animate-in fade-in duration-200"
-            onClick={() => setIsHelpOpen(false)}
-          />
-          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
-            <div className="bg-white dark:bg-[#1A1A24] w-full max-w-md rounded-3xl p-6 shadow-2xl pointer-events-auto animate-in zoom-in-95 fade-in duration-200">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Help & Support</h3>
-              <p className="text-sm text-gray-500 mb-6">Have a question or feedback? Send a message directly to our support team.</p>
-              
-              {supportSent ? (
-                <div className="flex flex-col items-center justify-center py-8 text-center animate-in zoom-in duration-300">
-                  <div className="w-16 h-16 bg-green-100 dark:bg-green-900/20 rounded-full flex items-center justify-center mb-4">
-                    <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                  </div>
-                  <h4 className="text-lg font-bold text-gray-900 dark:text-white mb-1">Message Sent!</h4>
-                  <p className="text-sm text-gray-500">We'll get back to you shortly.</p>
-                </div>
-              ) : (
-                <form onSubmit={handleSupportSubmit} className="flex flex-col gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Your Email</label>
-                    <input 
-                      type="email" 
-                      value={supportEmail}
-                      onChange={(e) => setSupportEmail(e.target.value)}
-                      placeholder="name@example.com" 
-                      required
-                      className="w-full bg-gray-50 dark:bg-[#0B0A10] border border-gray-200 dark:border-[#2D2B3B] text-gray-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Message</label>
-                    <textarea 
-                      value={supportMessage}
-                      onChange={(e) => setSupportMessage(e.target.value)}
-                      placeholder="Tell us what's on your mind..." 
-                      rows={4}
-                      required
-                      className="w-full bg-gray-50 dark:bg-[#0B0A10] border border-gray-200 dark:border-[#2D2B3B] text-gray-900 dark:text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 resize-y"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-3 mt-2">
-                    <button type="button" onClick={() => setIsHelpOpen(false)} disabled={isSendingSupport} className="px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#2D2B3B] rounded-xl transition-colors disabled:opacity-50">
-                      Cancel
-                    </button>
-                    <button type="submit" disabled={isSendingSupport} className="px-5 py-2.5 text-sm font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-xl shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50">
-                      {isSendingSupport ? 'Sending...' : 'Send Message'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </>
-      )}
+      <SupportSheet open={isHelpOpen} onClose={() => setIsHelpOpen(false)} isPhone={isPhone} />
     </>
   )
 }

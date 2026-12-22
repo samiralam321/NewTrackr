@@ -121,7 +121,7 @@ export function UpcomingHackathons() {
             </div>
 
             {h.prize && (
-              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-md bg-purple-50 text-[#7C3AED] dark:bg-purple-950/40 dark:text-purple-300 border border-purple-100 dark:border-purple-800/40 shrink-0 max-w-[110px] truncate">
+              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-md bg-purple-50 text-violet-600 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-100 dark:border-purple-800/40 shrink-0 max-w-[110px] truncate">
                 {h.prize}
               </span>
             )}
@@ -136,7 +136,7 @@ export function UpcomingHackathons() {
             window.dispatchEvent(new CustomEvent('switch-feed-tab', { detail: 'opportunities' }))
           }
         }}
-        className="w-full text-left px-4 py-3.5 text-[14px] font-semibold text-[#7C3AED] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors cursor-pointer border-t border-[#eff3f4] dark:border-[#2f3336]/60"
+        className="w-full text-left px-4 py-3.5 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors cursor-pointer border-t border-[#eff3f4] dark:border-[#2f3336]/60"
       >
         Show all opportunities
       </button>

@@ -64,7 +64,7 @@ export function TabsSkeleton({ tabs }: { tabs: string[] }) {
       {tabs.map((t, i) => (
         <div key={t} className="relative flex-1 min-w-fit h-[53px] px-4 grid place-items-center text-[15px] whitespace-nowrap">
           <span className={i === 0 ? "font-bold text-[#0f1419] dark:text-[#e7e9ea]" : "font-medium text-[#536471] dark:text-[#71767b]"}>{t}</span>
-          {i === 0 && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-[56px] rounded-full bg-[#7C3AED]" />}
+          {i === 0 && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-[56px] rounded-full bg-violet-600" />}
         </div>
       ))}
     </div>
@@ -128,7 +128,7 @@ export function HomeSkeleton() {
           <p className="pt-2 text-[17px] text-[#536471]/70 dark:text-[#71767b]/70">What&apos;s on your mind?</p>
           <div className="mt-4 sm:mt-6 pt-3 border-t border-[#eff3f4] dark:border-[#2f3336] flex items-center gap-4">
             {Array.from({ length: 4 }).map((_, i) => <Bone key={i} className="w-5 h-5 rounded-md" />)}
-            <div className="ml-auto h-9 w-[68px] rounded-full bg-[#7C3AED]/40" />
+            <div className="ml-auto h-9 w-[68px] rounded-full bg-violet-600/40" />
           </div>
         </div>
       </div>

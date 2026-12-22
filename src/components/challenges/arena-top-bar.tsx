@@ -26,7 +26,7 @@ export function ArenaTopBar({
   const router = useRouter()
 
   return (
-    <div className="w-full flex flex-col md:flex-row items-center justify-between gap-4 mb-6 md:mb-7">
+    <div className="w-full flex flex-col md:flex-row items-center justify-between gap-2.5 md:gap-4 mb-3 md:mb-7">
       {/* Phone: avatar menu and page title, like the other tabs */}
       <div className="md:hidden w-full flex items-center gap-3">
         <PhoneMenuButton />
@@ -59,7 +59,7 @@ export function ArenaTopBar({
       </form>
 
       {/* Right: Quick Stats Pills & Profile Avatar */}
-      <div className="flex items-center gap-2 sm:gap-3 justify-start md:justify-end w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-2 sm:gap-3 justify-start md:justify-end w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar max-md:[&>div]:px-2.5 max-md:[&>div]:py-1.5 max-md:[&>div]:rounded-xl">
         {/* Streak Pill */}
         <div className="bg-white border border-[#EBE6F7] rounded-2xl px-3.5 py-2 flex items-center gap-2 shadow-xs shadow-purple-900/5 select-none hover:border-purple-200 transition-colors">
           <StreakFlame days={streak} className="w-4 h-4" />

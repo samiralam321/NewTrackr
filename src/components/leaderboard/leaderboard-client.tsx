@@ -95,7 +95,7 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
               className="relative flex-1 min-w-fit h-12 px-4 text-[15px] whitespace-nowrap hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
             >
               <span className={on ? "font-bold text-[#0f1419] dark:text-[#e7e9ea]" : "font-medium text-[#536471] dark:text-[#71767b]"}>{dateLabel(d)}</span>
-              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-12 rounded-full bg-[#7C3AED]" />}
+              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-12 rounded-full bg-violet-600" />}
             </button>
           )
         })}
@@ -116,7 +116,7 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
         <div className="px-8 py-14 text-center">
           <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">No one has played yet</p>
           <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Finish the day&apos;s Arena and your score shows up here.</p>
-          <Link href="/challenges" className="mt-5 inline-flex h-10 items-center px-5 rounded-full bg-[#7C3AED] text-white text-[14px] font-bold hover:bg-[#6D28D9]">
+          <Link href="/challenges" className="mt-5 inline-flex h-10 items-center px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold hover:bg-violet-700">
             Play today&apos;s Arena
           </Link>
         </div>

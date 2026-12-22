@@ -449,7 +449,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Toolbar taps must not steal focus, or the keyboard drops on every tap
   const keepFocus = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault()
   const tool = (active: boolean) =>
-    `w-10 h-10 rounded-full flex items-center justify-center text-[#7C3AED] active:bg-[#7C3AED]/10 transition-colors ${active ? 'bg-[#7C3AED]/10' : ''}`
+    `w-10 h-10 rounded-full flex items-center justify-center text-violet-600 active:bg-violet-600/10 transition-colors ${active ? 'bg-violet-600/10' : ''}`
 
   return (
     <>
@@ -457,7 +457,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       {!hideFab && <button
         onClick={openComposer}
         data-compose-fab=""
-        className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-[#7C3AED] text-white rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(124,58,237,0.4)] active:scale-95 transition-transform z-40"
+        className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-violet-600 text-white rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(124,58,237,0.4)] active:scale-95 transition-transform z-40"
         aria-label="New post"
       >
         <PenLine className="w-6 h-6 stroke-[2.2]" />
@@ -485,7 +485,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               onClick={handlePost}
               disabled={!canPost}
               className={`h-9 min-w-[68px] px-4 rounded-full text-[15px] font-bold text-white transition-colors flex items-center justify-center ${
-                canPost ? 'bg-[#7C3AED] active:bg-[#6D28D9]' : 'bg-[#7C3AED]/45'
+                canPost ? 'bg-violet-600 active:bg-violet-700' : 'bg-violet-600/45'
               }`}
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Post'}
@@ -658,7 +658,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
                   <circle
                     cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3" strokeLinecap="round"
                     strokeDasharray={`${ringPct} 100`}
-                    className={`transition-[stroke-dasharray] duration-150 ${overLimit ? 'stroke-[#f4212e]' : remaining <= 40 ? 'stroke-[#ffd400]' : 'stroke-[#7C3AED]'}`}
+                    className={`transition-[stroke-dasharray] duration-150 ${overLimit ? 'stroke-[#f4212e]' : remaining <= 40 ? 'stroke-[#ffd400]' : 'stroke-violet-600'}`}
                   />
                 </svg>
               </div>

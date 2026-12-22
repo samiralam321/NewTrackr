@@ -145,7 +145,7 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
               {isActive && (
                 <motion.span
                   layoutId="feed-tab-underline"
-                  className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-[56px] rounded-full bg-[#7C3AED]"
+                  className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-[56px] rounded-full bg-violet-600"
                   transition={{ type: "spring", stiffness: 520, damping: 40 }}
                 />
               )}

@@ -57,7 +57,7 @@ export function Feed({
 
   // Synchronously initialize from client cache if available (0ms render on tab switch)
   const [posts, setPosts] = useState<Post[]>(() => {
-    const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp)
+    const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
     return entry?.data || []
   })
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
@@ -91,7 +91,7 @@ export function Feed({
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null)
   const [copiedToast, setCopiedToast] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(() => {
-    const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp)
+    const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
     return !entry
   })
   const liveChannelRef = useRef<any>(null)
@@ -434,6 +434,8 @@ export function Feed({
   }
 
   const fetchPosts = async (showLoading = true) => {
+    // Offline: keep showing the saved copy, it refreshes when the connection comes back
+    if (typeof navigator !== 'undefined' && !navigator.onLine) { setIsLoading(false); return }
     if (showLoading) setIsLoading(true)
     let currentUid: string | null = currentUserIdProp || null;
     if (!currentUid) {
@@ -554,6 +556,7 @@ export function Feed({
 
     if (error) {
       console.error("Error fetching posts:", error)
+      setIsLoading(false)
       return
     }
 
@@ -1206,7 +1209,7 @@ export function Feed({
       <div className="sticky top-[116px] md:top-[62px] z-20 h-0 flex justify-center pointer-events-none">
         <button
           onClick={showNewPosts}
-          className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 h-9 pl-3 pr-4 rounded-full bg-[#7C3AED] text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(124,58,237,0.35)] active:scale-95 transition-transform animate-in fade-in slide-in-from-top-2 duration-200"
+          className="pointer-events-auto mt-2 inline-flex items-center gap-1.5 h-9 pl-3 pr-4 rounded-full bg-violet-600 text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(124,58,237,0.35)] active:scale-95 transition-transform animate-in fade-in slide-in-from-top-2 duration-200"
         >
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
           {newPostsCount === 1 ? '1 new post' : `${newPostsCount > 20 ? '20+' : newPostsCount} new posts`}
@@ -1745,7 +1748,7 @@ function FeedEmptyState({ kind }: { kind: keyof typeof EMPTY_COPY }) {
       {copy.href && copy.cta && (
         <Link
           href={copy.href}
-          className="mt-5 inline-flex items-center h-10 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold transition-colors"
+          className="mt-5 inline-flex items-center h-10 px-5 rounded-full bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors"
         >
           {copy.cta}
         </Link>

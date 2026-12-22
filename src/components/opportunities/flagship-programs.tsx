@@ -70,7 +70,7 @@ export function FlagshipPrograms({ category, query }: { category: OpportunityCat
                 </p>
               </div>
               <span className="sr-only">{p.summary} Eligibility: {p.who}.</span>
-              <ArrowUpRight className="w-[18px] h-[18px] shrink-0 text-[#536471] group-hover:text-[#7C3AED] transition-colors" aria-label="Opens the official page" />
+              <ArrowUpRight className="w-[18px] h-[18px] shrink-0 text-[#536471] group-hover:text-violet-600 transition-colors" aria-label="Opens the official page" />
             </a>
           </li>
         ))}
@@ -81,7 +81,7 @@ export function FlagshipPrograms({ category, query }: { category: OpportunityCat
           type="button"
           onClick={() => setExpanded(e => !e)}
           aria-expanded={expanded}
-          className="w-full h-12 px-4 text-left text-[15px] font-medium text-[#7C3AED] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] inline-flex items-center gap-1 cursor-pointer"
+          className="w-full h-12 px-4 text-left text-[15px] font-medium text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] inline-flex items-center gap-1 cursor-pointer"
         >
           {expanded ? 'Show fewer' : `Show all ${items.length} programs`}
           <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />

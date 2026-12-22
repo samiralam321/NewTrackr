@@ -63,7 +63,7 @@ export function TrendingWidget() {
 
       <Link
         href="/explore"
-        className="px-4 py-3.5 text-[14px] font-semibold text-[#7C3AED] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors"
+        className="px-4 py-3.5 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors"
       >
         Explore more
       </Link>

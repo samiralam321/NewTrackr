@@ -16,6 +16,7 @@ import {
   Check
 } from "lucide-react"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
+import { SwipePager } from "@/components/ui/swipe-pager"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel } from "@/lib/utils/streak"
@@ -313,66 +314,17 @@ export default function NotificationsPage() {
     return <span>New notification from <Link href={actor1Url} onClick={(e) => e.stopPropagation()} className="font-bold text-gray-900 dark:text-white hover:underline cursor-pointer">{actor1.full_name}</Link></span>
   }
 
-  // Filtered notifications
-  const filteredNotifications = notifications.filter(n => {
-    if (activeTab === 'likes') return n.type === 'like'
-    if (activeTab === 'mentions') return ['mention', 'quote', 'comment', 'repost'].includes(n.type)
+  // Filtered notifications for one tab
+  const filterFor = (tab: FilterTab) => notifications.filter(n => {
+    if (tab === 'likes') return n.type === 'like'
+    if (tab === 'mentions') return ['mention', 'quote', 'comment', 'repost'].includes(n.type)
     return true
   })
 
-  const unreadCount = notifications.filter(n => !n.is_read).length
-
-  return (
-    <TimelineLayout>
-        <ColumnHeader
-          title="Notifications"
-          right={unreadCount > 0 ? (
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              aria-label="Mark all as read"
-              title="Mark all as read"
-              className="grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
-            >
-              <CheckCheck className="w-5 h-5" />
-            </button>
-          ) : undefined}
-        >
-          <div role="tablist" className="flex">
-            {TABS.map((tab) => {
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveTab(tab.id)}
-                  className="relative flex-1 h-[53px] px-3 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer select-none"
-                >
-                  <span className={isActive ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{tab.label}</span>
-                  {isActive && (
-                    <motion.span
-                      layoutId="notification-tab-underline"
-                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-                      className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-[#7C3AED]"
-                    />
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </ColumnHeader>
-
-        {/* Floating Toast when all marked as read */}
-        {markedAllToast && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-[#0f1419] dark:bg-white text-white dark:text-[#0f1419] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-150">
-            <Check className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
-            <span>All notifications marked as read</span>
-          </div>
-        )}
-
-        <div>
+  const renderTab = (tab: FilterTab) => {
+    const filteredNotifications = filterFor(tab)
+    return (
+      <>
           {loading && !notifications.length ? (
             <div className="p-4 sm:p-5 space-y-3">
               {[1, 2, 3, 4, 5].map(i => (
@@ -396,16 +348,16 @@ export default function NotificationsPage() {
                 <Bell className="w-8 h-8 text-violet-600 dark:text-violet-400" />
               </div>
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1.5">
-                {activeTab === 'likes' 
+                {tab === 'likes' 
                   ? 'No likes yet' 
-                  : activeTab === 'mentions' 
+                  : tab === 'mentions' 
                   ? 'No mentions or replies yet' 
                   : 'All caught up!'}
               </h3>
               <p className="text-gray-500 dark:text-gray-400 text-sm max-w-sm leading-relaxed">
-                {activeTab === 'likes'
+                {tab === 'likes'
                   ? "When people like your posts, you'll see them grouped here."
-                  : activeTab === 'mentions'
+                  : tab === 'mentions'
                   ? "When people reply, quote, or mention you, they will appear here."
                   : "When students like your posts, follow you, or mention you, you'll see them grouped here."}
               </p>
@@ -498,7 +450,68 @@ export default function NotificationsPage() {
               })}
             </div>
           )}
-        </div>
+      </>
+    )
+  }
+
+  const unreadCount = notifications.filter(n => !n.is_read).length
+
+  return (
+    <TimelineLayout>
+        <ColumnHeader
+          title="Notifications"
+          right={unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              aria-label="Mark all as read"
+              title="Mark all as read"
+              className="grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+            >
+              <CheckCheck className="w-5 h-5" />
+            </button>
+          ) : undefined}
+        >
+          <div role="tablist" className="flex">
+            {TABS.map((tab) => {
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className="relative flex-1 h-[53px] px-3 text-[15px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer select-none"
+                >
+                  <span className={isActive ? 'font-bold text-[#0f1419] dark:text-[#e7e9ea]' : 'font-medium text-[#536471] dark:text-[#71767b]'}>{tab.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="notification-tab-underline"
+                      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                      className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-violet-600"
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </ColumnHeader>
+
+        {/* Floating Toast when all marked as read */}
+        {markedAllToast && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-[#0f1419] dark:bg-white text-white dark:text-[#0f1419] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-150">
+            <Check className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
+            <span>All notifications marked as read</span>
+          </div>
+        )}
+
+        <SwipePager
+          index={TABS.findIndex(t => t.id === activeTab)}
+          onIndexChange={i => setActiveTab(TABS[i].id)}
+        >
+          {TABS.map(t => <div key={t.id}>{renderTab(t.id)}</div>)}
+        </SwipePager>
     </TimelineLayout>
   )
 }

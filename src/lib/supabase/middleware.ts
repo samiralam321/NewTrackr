@@ -49,10 +49,13 @@ export async function updateSession(request: NextRequest) {
   // The installed app opens on "/?source=pwa": new visitors see the landing page, people who are signed in
   // go straight to their feed (the feed itself still checks the session).
   if (pathname === '/' && request.nextUrl.searchParams.get('source') === 'pwa' && hasAuthToken) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/dashboard'
-    url.search = ''
-    return NextResponse.redirect(url)
+    // If Android closed the app in the background, open the screen the user was on (kept for a few hours)
+    const last = decodeURIComponent(request.cookies.get('trackr_last')?.value || '')
+    const resume = /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved)([/?]|$)/.test(last) && !last.includes('//')
+    const url = new URL(resume ? last : '/dashboard', request.url)
+    const res = NextResponse.redirect(url)
+    if (resume) res.cookies.set('trackr_resume', '1', { maxAge: 30, path: '/' })
+    return res
   }
 
   // If no auth tokens exist at all, skip remote Supabase API calls completely:

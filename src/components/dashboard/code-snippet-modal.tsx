@@ -132,7 +132,7 @@ function SnippetEditor({ onOpenChange, initialData, onSaveSnippet }: CodeSnippet
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setLanguage(lang.id)}
-                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#7C3AED]/60 cursor-pointer ${
+                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-600/60 cursor-pointer ${
                   selected
                     ? 'bg-[#0f1419] text-white dark:bg-white dark:text-[#0f1419]'
                     : 'bg-black/[0.04] text-[#536471] hover:bg-black/[0.07] dark:bg-white/[0.06] dark:text-[#a1a1aa] dark:hover:bg-white/[0.1]'
@@ -244,7 +244,7 @@ function SnippetEditor({ onOpenChange, initialData, onSaveSnippet }: CodeSnippet
               role="switch"
               aria-checked={showLineNumbers}
               onClick={() => setShowLineNumbers(v => !v)}
-              className={`relative h-[22px] w-[38px] rounded-full transition-colors cursor-pointer ${showLineNumbers ? 'bg-[#7C3AED]' : 'bg-black/15 dark:bg-white/20'}`}
+              className={`relative h-[22px] w-[38px] rounded-full transition-colors cursor-pointer ${showLineNumbers ? 'bg-violet-600' : 'bg-black/15 dark:bg-white/20'}`}
             >
               <span className={`absolute top-[3px] left-[3px] h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${showLineNumbers ? 'translate-x-4' : ''}`} />
             </button>
@@ -264,7 +264,7 @@ function SnippetEditor({ onOpenChange, initialData, onSaveSnippet }: CodeSnippet
         <button
           type="button"
           onClick={handleAttach}
-          className="flex h-9 items-center gap-1.5 rounded-full bg-[#7C3AED] px-5 text-[13.5px] font-bold text-white transition-[background-color,transform] hover:bg-[#6D28D9] active:scale-95 cursor-pointer"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-violet-600 px-5 text-[13.5px] font-bold text-white transition-[background-color,transform] hover:bg-violet-700 active:scale-95 cursor-pointer"
         >
           <Check className="h-4 w-4" strokeWidth={2.6} />
           {initialData ? 'Update snippet' : 'Add to post'}

@@ -181,10 +181,10 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search by role, company, skill or city"
-              className="w-full h-11 pl-11 pr-10 text-[15px] rounded-full bg-[#eff3f4] dark:bg-[#202327] text-[#0f1419] dark:text-[#e7e9ea] placeholder:text-[#536471] border border-transparent focus:bg-white dark:focus:bg-black focus:border-[#7C3AED] focus:outline-none transition-colors"
+              className="w-full h-11 pl-11 pr-10 text-[15px] rounded-full bg-[#eff3f4] dark:bg-[#202327] text-[#0f1419] dark:text-[#e7e9ea] placeholder:text-[#536471] border border-transparent focus:bg-white dark:focus:bg-black focus:border-violet-600 focus:outline-none transition-colors"
             />
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 grid place-items-center w-6 h-6 rounded-full bg-[#7C3AED] text-white cursor-pointer">
+              <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 grid place-items-center w-6 h-6 rounded-full bg-violet-600 text-white cursor-pointer">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
@@ -195,14 +195,14 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
             aria-expanded={filtersOpen}
             className={`relative grid place-items-center h-11 w-11 shrink-0 rounded-full border transition-colors cursor-pointer ${
               filtersOpen || activeFilters
-                ? 'border-[#7C3AED] text-[#7C3AED] bg-violet-50 dark:bg-violet-950/40'
+                ? 'border-violet-600 text-violet-600 bg-violet-50 dark:bg-violet-950/40'
                 : 'border-[#cfd9de] dark:border-[#333639] text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             }`}
             aria-label="Filters"
           >
             <SlidersHorizontal className="w-[18px] h-[18px]" />
             {activeFilters > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#7C3AED] text-white text-[11px] font-bold tabular-nums">{activeFilters}</span>
+              <span className="absolute -top-0.5 -right-0.5 grid place-items-center min-w-[18px] h-[18px] px-1 rounded-full bg-violet-600 text-white text-[11px] font-bold tabular-nums">{activeFilters}</span>
             )}
           </button>
         </div>
@@ -220,7 +220,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                 <FilterGroup label="Format" value={mode} onChange={v => setMode(v as OpportunityMode | 'All')} options={[['All', 'Any'], ['Online', 'Online'], ['Offline', 'In person'], ['Hybrid', 'Hybrid']]} />
                 <FilterGroup label="Where" value={location} onChange={v => setLocation(v as Location)} options={[['All', 'Anywhere'], ['India', 'India'], ['Remote', 'Remote'], ['International', 'Abroad']]} />
                 <label className="flex h-9 items-center gap-2 text-[14px] font-medium text-[#0f1419] dark:text-[#e7e9ea] cursor-pointer">
-                  <input type="checkbox" checked={paidOnly} onChange={e => setPaidOnly(e.target.checked)} className="w-4 h-4 accent-[#7C3AED]" />
+                  <input type="checkbox" checked={paidOnly} onChange={e => setPaidOnly(e.target.checked)} className="w-4 h-4 accent-violet-600" />
                   Paid or prize money
                 </label>
               </div>
@@ -279,7 +279,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               className="relative flex-1 h-12 text-[15px] font-semibold transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04] cursor-pointer"
             >
               <span className={on ? 'text-[#0f1419] dark:text-[#e7e9ea]' : 'text-[#536471] dark:text-[#71767b]'}>{s.label}</span>
-              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-[#7C3AED]" />}
+              {on && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-violet-600" />}
             </button>
           )
         })}
@@ -318,7 +318,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
             <>
               <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">No live listings match</p>
               <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Try a broader search or clear your filters.</p>
-              <button type="button" onClick={resetAll} className="mt-5 h-10 px-5 rounded-full bg-[#7C3AED] text-white text-[14px] font-bold hover:bg-[#6D28D9] cursor-pointer">
+              <button type="button" onClick={resetAll} className="mt-5 h-10 px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold hover:bg-violet-700 cursor-pointer">
                 Clear filters
               </button>
             </>
@@ -355,7 +355,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                       <p className="mt-1 text-[14.5px] leading-[1.45] text-[#0f1419]/80 dark:text-[#e7e9ea]/75 line-clamp-2">{opp.description}</p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#536471] dark:text-[#71767b]">
-                        <span className="font-semibold text-[#7C3AED] dark:text-violet-300">{opp.category === 'Coding Competitions' ? 'Contest' : opp.category === 'Student Programs' ? 'Program' : opp.category.replace(/s$/, '')}</span>
+                        <span className="font-semibold text-violet-600 dark:text-violet-300">{opp.category === 'Coding Competitions' ? 'Contest' : opp.category === 'Student Programs' ? 'Program' : opp.category.replace(/s$/, '')}</span>
                         <span className="inline-flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /><span className="truncate max-w-[180px]">{opp.location}</span></span>
                         {reward && <span className="inline-flex items-center gap-1 font-semibold text-[#00875a] dark:text-emerald-400"><Award className="w-3.5 h-3.5 shrink-0" />{reward}</span>}
                       </div>
@@ -374,7 +374,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                           onClick={() => toggleBookmark(opp.id)}
                           aria-pressed={saved}
                           aria-label={saved ? 'Remove from saved' : 'Save'}
-                          className={`grid place-items-center w-8 h-8 rounded-full transition-colors cursor-pointer ${saved ? 'text-[#7C3AED] bg-violet-50 dark:bg-violet-950/40' : 'text-[#536471] hover:text-[#7C3AED] hover:bg-violet-50 dark:hover:bg-violet-950/40'}`}
+                          className={`grid place-items-center w-8 h-8 rounded-full transition-colors cursor-pointer ${saved ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40' : 'text-[#536471] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40'}`}
                         >
                           <Bookmark className={`w-[18px] h-[18px] ${saved ? 'fill-current' : ''}`} />
                         </button>
@@ -391,7 +391,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               type="button"
               onClick={loadMore}
               disabled={moreLoading}
-              className="w-full h-14 text-[15px] font-semibold text-[#7C3AED] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border-b border-[#eff3f4] dark:border-[#2f3336] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full h-14 text-[15px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border-b border-[#eff3f4] dark:border-[#2f3336] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {moreLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading</> : `Show more (${data.total - list.length})`}
             </button>
@@ -423,7 +423,7 @@ function FilterGroup({ label, value, onChange, options }: { label: string; value
             aria-pressed={value === v}
             className={`h-8 px-3 rounded-full text-[13.5px] font-semibold border transition-colors cursor-pointer ${
               value === v
-                ? 'bg-[#7C3AED] border-[#7C3AED] text-white'
+                ? 'bg-violet-600 border-violet-600 text-white'
                 : 'border-[#cfd9de] dark:border-[#333639] text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             }`}
           >
