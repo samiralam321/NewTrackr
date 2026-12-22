@@ -40,6 +40,8 @@ export type Post = {
   reposted_by?: Profile | null
   reposted_at?: string | null
   feed_item_id?: string
+  /** Being deleted: off the screen, back if that fails */
+  removing?: boolean
 }
 
 export type Repost = {

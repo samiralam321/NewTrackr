@@ -3,17 +3,21 @@
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
-import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, AlertTriangle, Share2, Copy, Check, Link2 } from "lucide-react"
+import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Post } from "@/lib/supabase/types"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
-import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { getBadgeLevel } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { applyCommentCount, onCommentCount, openComments } from "@/lib/comments"
-import { PostMenu } from "@/components/dashboard/post-menu"
+import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
+import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
+import {
+  applyPostChange, copyPostLink, copyPostText, deletePost, hiddenUsers, hideUser, isPinned, onHiddenUsers, onPostChange,
+  openEditPost, PIN_TAG, reportPost, setPinned,
+} from "@/lib/post-actions"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
 import { getCacheEntry, setCacheEntry, mutateAllFeedCaches } from "@/lib/cache/client-cache"
@@ -22,8 +26,11 @@ import { LikeButton } from "@/components/ui/like-button"
 import { RepostButton } from "@/components/ui/repost-button"
 import { ActionTooltip } from "@/components/ui/action-tooltip"
 import { EmbeddedQuoteCard } from "@/components/dashboard/embedded-quote-card"
-import { announceRepostChange, applyRepostChange, fetchRepostInfo, mergeReposts, onRepostChange, quoteIdOf, repostIdOf, repostLine } from "@/lib/reposts"
+import { applyRepostChange, fetchRepostInfo, mergeReposts, onRepostChange, quoteIdOf, repostIdOf, repostLine } from "@/lib/reposts"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
+
+const pinnedFirst = (posts: Post[], onProfile: boolean) =>
+  onProfile ? [...posts].sort((a, b) => Number(isPinned(b) && !b.is_repost) - Number(isPinned(a) && !a.is_repost)) : posts
 
 export function Feed({ 
   userIdFilter,
@@ -63,20 +70,14 @@ export function Feed({
   })
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(currentUserProfileProp || null)
-  const [postToDelete, setPostToDelete] = useState<string | null>(null)
+  const phone = useIsPhone()
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-  
-  // New States for Advanced Actions
-  const [editingPostId, setEditingPostId] = useState<string | null>(null)
-  const [editContent, setEditContent] = useState("")
-  const [reportPostId, setReportPostId] = useState<string | null>(null)
-  const [reportReason, setReportReason] = useState("")
-  const [blockUser, setBlockUser] = useState<{id: string, name: string} | null>(null)
+  const [menuUp, setMenuUp] = useState(false)
+  const [menuPost, setMenuPost] = useState<Post | null>(null) // stays while the phone sheet slides away
+  const [ask, setAsk] = useState<{ kind: 'delete' | 'report' | 'block'; post: Post } | null>(null)
+  const [asking, setAsking] = useState(false)
   const [hiddenUserIds, setHiddenUserIds] = useState<string[]>([])
-  const [pinnedPostId, setPinnedPostId] = useState<string | null>(null)
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
-  const [copiedPostId, setCopiedPostId] = useState<string | null>(null)
-  const [copiedToast, setCopiedToast] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(() => {
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
     return !entry
@@ -93,6 +94,8 @@ export function Feed({
   const bookmarkDesiredRef = useRef<Map<string, boolean>>(new Map())
   
   const supabase = createClient()
+  /** The Posts tab of a profile: the only place where a pinned post comes first */
+  const onProfile = !!userIdFilter && !highlightsOnlyFilter
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -104,27 +107,20 @@ export function Feed({
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Load muted and blocked users from localStorage
+  // Muted and blocked people, kept in this browser
   useEffect(() => {
     if (!currentUserId) return
-    try {
-      const storedMuted = localStorage.getItem(`muted_users_${currentUserId}`)
-      const storedBlocked = localStorage.getItem(`blocked_users_${currentUserId}`)
-      const muted = storedMuted ? JSON.parse(storedMuted) : []
-      const blocked = storedBlocked ? JSON.parse(storedBlocked) : []
-      const next = Array.from(new Set<string>([...muted, ...blocked]))
+    const load = () => {
+      const next = hiddenUsers(currentUserId)
       // Unchanged list: keep the old one, a new array would redraw every post each time the feed is shown again
       setHiddenUserIds(prev => (prev.length === next.length && next.every((id, i) => id === prev[i]) ? prev : next))
-    } catch (e) {
-      console.warn("Failed to load muted or blocked users from localStorage", e)
     }
+    load()
+    return onHiddenUsers(load)
   }, [currentUserId])
 
-  // Load pinned post on mount / userId change
-  useEffect(() => {
-    const storedPinned = localStorage.getItem(`pinned_post_${userIdFilter || currentUserId}`)
-    setPinnedPostId(storedPinned)
-  }, [userIdFilter, currentUserId])
+  // Edited, pinned or deleted anywhere in the app
+  useEffect(() => onPostChange(ch => setPosts(prev => pinnedFirst(applyPostChange(prev, ch), onProfile))), [onProfile])
 
   useEffect(() => {
     // Check client cache on mount or filter switch
@@ -358,7 +354,25 @@ export function Feed({
       }
     }
     
+    // The pinned post can be older than the newest 30
+    const pinned = onProfile
+      ? supabase
+          .from('posts')
+          .select(`
+            *,
+            profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, streak),
+            likes(user_id),
+            comments(user_id, id),
+            bookmarks(user_id)
+          `)
+          .eq('user_id', userIdFilter!)
+          .contains('tags', [PIN_TAG])
+          .limit(1)
+          .then((r: { data: any[] | null }) => r.data?.[0], () => undefined)
+      : undefined
     const { data, error } = await query
+    const pinnedRow = await pinned
+    if (data && pinnedRow && !data.some((p: any) => p.id === pinnedRow.id)) data.push(pinnedRow)
 
     if (error) {
       console.error("Error fetching posts:", error)
@@ -416,7 +430,6 @@ export function Feed({
       return { quoted_post_id: id, quoted_post: id ? rawPostMap.get(id) || null : null }
     }
 
-    const activePinnedId = localStorage.getItem(`pinned_post_${userIdFilter || currentUid}`)
     let formattedPosts: Post[] = []
 
     for (const p of data) {
@@ -454,14 +467,8 @@ export function Feed({
         likes_count: (p.likes || []).length,
         comments_count: (p.comments || []).length,
         bookmarks_count: (p.bookmarks || []).length,
-        ...shares(p.id),
-        is_pinned: p.id === activePinnedId
+        ...shares(p.id)
       })
-    }
-
-    // Sort the pinned post to the very top of the feed
-    if (activePinnedId) {
-      formattedPosts = formattedPosts.sort((a, b) => (a.id === activePinnedId ? -1 : b.id === activePinnedId ? 1 : 0))
     }
 
     // Deduplicate any accidental duplicate items in formattedPosts
@@ -517,8 +524,6 @@ export function Feed({
     // Apply Reddit-style feed sorting (Popular, New, Relevant)
     if (sortBy === 'popular') {
       formattedPosts.sort((a, b) => {
-        if (a.id === activePinnedId) return -1
-        if (b.id === activePinnedId) return 1
         const scoreA = ((a as any).likes_count || 0) * 2 + ((a as any).comments_count || 0) * 3
         const scoreB = ((b as any).likes_count || 0) * 2 + ((b as any).comments_count || 0) * 3
         if (scoreB !== scoreA) return scoreB - scoreA
@@ -526,26 +531,31 @@ export function Feed({
       })
     } else if (sortBy === 'new') {
       formattedPosts.sort((a, b) => {
-        if (a.id === activePinnedId) return -1
-        if (b.id === activePinnedId) return 1
         // A repost takes the place of the moment it was reposted, not of the original post
         return new Date(b.reposted_at || b.created_at).getTime() - new Date(a.reposted_at || a.created_at).getTime()
       })
     } else if (sortBy === 'relevant') {
       formattedPosts.sort((a, b) => {
-        if (a.id === activePinnedId) return -1
-        if (b.id === activePinnedId) return 1
         const weightA = (a.type ? 2 : 0) + ((a.profiles?.consistency_score || 0) > 0 ? 3 : 0) + ((a as any).likes_count || 0)
         const weightB = (b.type ? 2 : 0) + ((b.profiles?.consistency_score || 0) > 0 ? 3 : 0) + ((b as any).likes_count || 0)
         return weightB - weightA
       })
     }
 
-    formattedPosts = mergeReposts(formattedPosts)
+    formattedPosts = pinnedFirst(mergeReposts(formattedPosts), onProfile)
     setPosts(formattedPosts)
     // Save to client cache with current user isolation
     setCacheEntry(currentFeedKey, formattedPosts, currentUid)
     if (showLoading) setIsLoading(false)
+
+    // Pins used to be kept only in this browser: put yours on the post, so everyone sees it
+    if (onProfile && userIdFilter === currentUid) {
+      const key = `pinned_post_${currentUid}`
+      const local = localStorage.getItem(key)
+      const old = local && !pinnedRow ? formattedPosts.find(p => p.id === local && p.user_id === currentUid) : null
+      if (local) localStorage.removeItem(key)
+      if (old) void setPinned(old, true, true)
+    }
   }
 
   const fetchPostsRef = useRef(fetchPosts)
@@ -683,106 +693,6 @@ export function Feed({
     }
   }
 
-  const deletePost = async (postId: string) => {
-    const { error } = await supabase.from('posts').delete().eq('id', postId).eq('user_id', currentUserId!)
-    if (!error) {
-      const quotedId = posts.find(p => p.id === postId)?.quoted_post_id
-      if (quotedId) announceRepostChange({ postId: quotedId, uid: currentUserId!, quotes: -1 })
-      setPosts(prev => prev.filter(p => p.id !== postId))
-      setPostToDelete(null)
-    } else {
-      console.error("Error deleting post:", error)
-      alert("Failed to delete post.")
-    }
-  }
-
-  // Advanced Action Handlers
-  const handleEditSave = async (postId: string) => {
-    const textContent = editContent.replace(/<[^>]*>/g, '').trim()
-    if (!textContent) return
-
-    const { error } = await supabase.from('posts').update({ 
-      content: editContent
-    }).eq('id', postId)
-
-    if (!error) {
-      setPosts(posts.map(p => p.id === postId ? { ...p, content: editContent } : p))
-      setEditingPostId(null)
-    }
-  }
-
-  const handlePinPost = async (postId: string) => {
-    try {
-      const { error } = await supabase.from('posts').update({ is_pinned: true } as any).eq('id', postId)
-      if (error) {
-        console.warn("is_pinned db update bypassed (column missing). Falling back to localStorage.", error)
-      }
-    } catch (e) {
-      console.warn("Pin db update error:", e)
-    }
-
-    localStorage.setItem(`pinned_post_${currentUserId}`, postId)
-    setPinnedPostId(postId)
-    setPosts(prev => {
-      const updated = prev.map(p => p.id === postId ? { ...p, is_pinned: true } as any : { ...p, is_pinned: false } as any)
-      return [...updated].sort((a, b) => (a.id === postId ? -1 : b.id === postId ? 1 : 0))
-    })
-  }
-
-  const handleUnpinPost = async (postId: string) => {
-    try {
-      const { error } = await supabase.from('posts').update({ is_pinned: false } as any).eq('id', postId)
-      if (error) {
-        console.warn("is_pinned db unpin update bypassed.", error)
-      }
-    } catch (e) {
-      console.warn("Unpin db update error:", e)
-    }
-
-    localStorage.removeItem(`pinned_post_${currentUserId}`)
-    setPinnedPostId(null)
-    setPosts(prev => {
-      const updated = prev.map(p => p.id === postId ? { ...p, is_pinned: false } as any : p)
-      return [...updated].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    })
-  }
-
-  const handleCopyPost = async (post: Post) => {
-    try {
-      const cleanText = extractCleanPlainText(post.content)
-      await navigator.clipboard.writeText(cleanText)
-      setCopiedPostId(post.id)
-      setCopiedToast("Post text copied to clipboard! 📋")
-      setTimeout(() => {
-        setCopiedPostId(null)
-        setOpenMenuId(null)
-      }, 1000)
-      setTimeout(() => {
-        setCopiedToast(null)
-      }, 2500)
-    } catch (err) {
-      console.error("Failed to copy text:", err)
-    }
-  }
-
-  const handleCopyPostLink = async (post: Post) => {
-    try {
-      const postUrl = `${window.location.origin}/post/${post.id}`
-      await navigator.clipboard.writeText(postUrl)
-      setCopiedPostId(`link-${post.id}`)
-      setCopiedToast("Post link copied to clipboard! 🔗")
-      setTimeout(() => {
-        setCopiedPostId(null)
-        setOpenMenuId(null)
-      }, 1000)
-      setTimeout(() => {
-        setCopiedToast(null)
-      }, 2500)
-    } catch (err) {
-      console.error("Failed to copy link:", err)
-    }
-  }
-
   const handleSharePost = async (post: Post) => {
     const postUrl = `${window.location.origin}/post/${post.id}`
     const shareData = {
@@ -798,88 +708,39 @@ export function Feed({
         console.warn("Share failed or cancelled:", err)
       }
     } else {
-      await handleCopyPostLink(post)
+      await copyPostLink(post)
     }
   }
 
-  const handleReportSubmit = async () => {
-    if (!reportPostId || !reportReason.trim() || !currentUserId) return
+  const askAbout = (kind: 'delete' | 'report' | 'block', post: Post) => { setAsk({ kind, post }); setAsking(true) }
 
-    const reportedPost = posts.find(p => p.id === reportPostId)
-    const { error } = await supabase.from('reports').insert({
-      reporter_id: currentUserId,
-      post_id: reportPostId,
-      reported_user_id: reportedPost?.user_id ?? null,
-      reason: reportReason.trim().slice(0, 1000),
-    })
-
-    // 23505 = already reported by this user; treat as success
-    if (error && (error as any).code !== '23505') {
-      console.error('Report failed:', error)
-      alert("We couldn't send your report right now. Please try again in a moment.")
-      return
+  const menuItems = (post: Post): PostMenuItem[] => {
+    const icon = "w-[19px] h-[19px]"
+    const pick = (fn: () => void) => () => { setOpenMenuId(null); fn() }
+    const copyItems: PostMenuItem[] = [
+      { key: 'copy', label: 'Copy text', tile: 'Copy text', icon: <Copy className={icon} />, onSelect: pick(() => void copyPostText(post)) },
+      { key: 'link', label: 'Copy link', tile: 'Copy link', icon: <Link2 className={icon} />, onSelect: pick(() => void copyPostLink(post)) },
+    ]
+    // A picture on its own has no text to copy
+    if (!extractCleanPlainText(post.content)) copyItems.shift()
+    if (post.user_id === currentUserId) {
+      const pinned = isPinned(post)
+      return [
+        { key: 'edit', label: 'Edit post', tile: 'Edit', icon: <Edit2 className={icon} />, onSelect: pick(() => openEditPost(post)) },
+        { key: 'pin', label: pinned ? 'Unpin from profile' : 'Pin to profile', tile: pinned ? 'Unpin' : 'Pin', icon: <Pin className={`${icon} ${pinned ? 'fill-current' : ''}`} />, onSelect: pick(() => void setPinned(post, !pinned)) },
+        ...copyItems,
+        { key: 'delete', label: 'Delete post', danger: true, icon: <Trash2 className={icon} />, onSelect: pick(() => askAbout('delete', post)) },
+      ]
     }
-
-    setReportPostId(null)
-    setReportReason("")
-    alert("Thanks — your report was sent to the moderators.")
-  }
-
-  const handleBlockSubmit = async () => {
-    if (!blockUser || !currentUserId) return
-    
-    try {
-      const { error } = await supabase.from('blocks').insert({
-        blocker_id: currentUserId,
-        blocked_user_id: blockUser.id
-      } as any)
-      
-      if (error) {
-        console.warn("Supabase database block sync bypassed (table may be missing). falling back to local storage.", error.message || error)
-      }
-    } catch (e) {
-      console.warn("Block database insert error:", e)
-    }
-    
-    try {
-      const storedBlocked = localStorage.getItem(`blocked_users_${currentUserId}`)
-      const blocked = storedBlocked ? JSON.parse(storedBlocked) : []
-      const newBlocked = Array.from(new Set([...blocked, blockUser.id]))
-      localStorage.setItem(`blocked_users_${currentUserId}`, JSON.stringify(newBlocked))
-    } catch (e) {
-      console.warn("Failed to save blocked user to localStorage", e)
-    }
-    
-    setHiddenUserIds(prev => Array.from(new Set([...prev, blockUser.id])))
-    setBlockUser(null)
-  }
-
-  const handleMuteUser = async (userId: string) => {
-    if (!currentUserId) return
-    
-    try {
-      const { error } = await supabase.from('mutes').insert({
-        muter_id: currentUserId,
-        muted_user_id: userId
-      } as any)
-      
-      if (error) {
-        console.warn("Supabase database mute sync bypassed (table may be missing). falling back to local storage.", error.message || error)
-      }
-    } catch (e) {
-      console.warn("Mute database insert error:", e)
-    }
-    
-    try {
-      const storedMuted = localStorage.getItem(`muted_users_${currentUserId}`)
-      const muted = storedMuted ? JSON.parse(storedMuted) : []
-      const newMuted = Array.from(new Set([...muted, userId]))
-      localStorage.setItem(`muted_users_${currentUserId}`, JSON.stringify(newMuted))
-    } catch (e) {
-      console.warn("Failed to save muted user to localStorage", e)
-    }
-    
-    setHiddenUserIds(prev => Array.from(new Set([...prev, userId])))
+    const handle = getUserHandle(post.profiles)
+    const saved = !!post.user_has_bookmarked
+    return [
+      { key: 'save', label: saved ? 'Remove from saved' : 'Save post', tile: saved ? 'Unsave' : 'Save', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => void toggleBookmark(post.id, saved)) },
+      ...copyItems,
+      { key: 'mute', label: `Mute ${handle}`, icon: <BellOff className={icon} />, onSelect: pick(() => { if (currentUserId) hideUser('muted', currentUserId, post.user_id, handle) }) },
+      { key: 'block', label: `Block ${handle}`, danger: true, icon: <UserX className={icon} />, onSelect: pick(() => askAbout('block', post)) },
+      { key: 'report', label: 'Report post', danger: true, icon: <Flag className={icon} />, onSelect: pick(() => askAbout('report', post)) },
+    ]
   }
 
   const showNewPosts = () => {
@@ -918,7 +779,7 @@ export function Feed({
           }
         />
       ) : posts
-          .filter(p => !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
+          .filter(p => !p.removing && !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
           .filter((post, idx, arr) => {
             const key = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || ''}` : post.id)
             return arr.findIndex(p => (p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)) === key) === idx
@@ -1018,7 +879,7 @@ export function Feed({
                       <StreakBadge days={post.profiles?.consistency_score || 0} className="mr-1 text-[12px]" />
                     )}
                     
-                    {(post as any).is_pinned && (
+                    {onProfile && isPinned(post) && !post.is_repost && (
                       <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-1.5 py-0.5 rounded-md flex items-center gap-1 shrink-0">
                         <Pin className="w-3 h-3 fill-current" /> Pinned
                       </span>
@@ -1026,37 +887,15 @@ export function Feed({
                     
                     <div className="relative post-menu-container shrink-0">
                       <button 
-                        onClick={() => setOpenMenuId(openMenuId === post.id ? null : post.id)} 
+                        onClick={e => { setMenuUp(opensUp(e.currentTarget, 6)); setMenuPost(post); setOpenMenuId(openMenuId === post.id ? null : post.id) }}
+                        aria-expanded={openMenuId === post.id}
                         className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 transition-colors cursor-pointer"
                         aria-label="More options"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
                       
-                      <PostMenu
-                        open={openMenuId === post.id}
-                        onClose={() => setOpenMenuId(null)}
-                        author={{
-                          name: post.profiles?.full_name || 'User',
-                          handle: getUserHandle(post.profiles).replace(/^@/, ''),
-                          avatar: post.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`,
-                        }}
-                        items={post.user_id === currentUserId ? [
-                          { key: 'edit', label: 'Edit post', icon: <Edit2 className="w-[18px] h-[18px]" />, onSelect: () => { setEditingPostId(post.id); setEditContent(post.content); setOpenMenuId(null) } },
-                          pinnedPostId === post.id
-                            ? { key: 'pin', label: 'Unpin from profile', icon: <Pin className="w-[18px] h-[18px] text-violet-500 fill-violet-500" />, onSelect: () => { handleUnpinPost(post.id); setOpenMenuId(null) } }
-                            : { key: 'pin', label: 'Pin to profile', icon: <Pin className="w-[18px] h-[18px]" />, onSelect: () => { handlePinPost(post.id); setOpenMenuId(null) } },
-                          { key: 'copy', label: 'Copy text', doneLabel: copiedPostId === post.id ? 'Copied' : null, icon: copiedPostId === post.id ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Copy className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPost(post) },
-                          { key: 'link', label: 'Copy link', doneLabel: copiedPostId === `link-${post.id}` ? 'Link copied' : null, icon: copiedPostId === `link-${post.id}` ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Link2 className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPostLink(post) },
-                          { key: 'delete', label: 'Delete post', danger: true, separated: true, icon: <Trash2 className="w-[18px] h-[18px]" />, onSelect: () => { setPostToDelete(post.id); setOpenMenuId(null) } },
-                        ] : [
-                          { key: 'copy', label: 'Copy text', doneLabel: copiedPostId === post.id ? 'Copied' : null, icon: copiedPostId === post.id ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Copy className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPost(post) },
-                          { key: 'link', label: 'Copy link', doneLabel: copiedPostId === `link-${post.id}` ? 'Link copied' : null, icon: copiedPostId === `link-${post.id}` ? <Check className="w-[18px] h-[18px] text-emerald-500" /> : <Link2 className="w-[18px] h-[18px]" />, onSelect: () => handleCopyPostLink(post) },
-                          { key: 'mute', label: `Mute ${getUserHandle(post.profiles)}`, separated: true, icon: <BellOff className="w-[18px] h-[18px]" />, onSelect: () => { handleMuteUser(post.user_id); setOpenMenuId(null) } },
-                          { key: 'block', label: `Block ${getUserHandle(post.profiles)}`, danger: true, icon: <UserX className="w-[18px] h-[18px]" />, onSelect: () => { setBlockUser({ id: post.user_id, name: post.profiles?.full_name || 'User' }); setOpenMenuId(null) } },
-                          { key: 'report', label: 'Report post', danger: true, icon: <Flag className="w-[18px] h-[18px]" />, onSelect: () => { setReportPostId(post.id); setOpenMenuId(null) } },
-                        ]}
-                      />
+                      {openMenuId === post.id && !phone && <PostMenu open up={menuUp} onClose={() => setOpenMenuId(null)} items={menuItems(post)} />}
                     </div>
                   </div>
                 </div>
@@ -1092,24 +931,9 @@ export function Feed({
         
                 {/* Content Section - 15-16px Typography */}
                 <div className="mb-1">
-                  {editingPostId === post.id ? (
-                    <div className="flex flex-col gap-3">
-                      <RichTextEditor 
-                        value={editContent} 
-                        onChange={setEditContent}
-                        placeholder="Edit your progress..."
-                        className="w-full p-4 text-[15px] bg-gray-50 dark:bg-[#1A1A24] border border-gray-200 dark:border-[#2D2B3B] rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 min-h-[100px] text-gray-900 dark:text-white feed-edit-rich-editor"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => setEditingPostId(null)} className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">Cancel</button>
-                        <button onClick={() => handleEditSave(post.id)} className="px-4 py-2 text-sm font-semibold bg-violet-600 hover:bg-violet-700 text-white rounded-lg transition-colors">Save</button>
-                      </div>
-                    </div>
-                  ) : (
                     <div className="text-[15px] sm:text-[16px] leading-[1.45] sm:leading-[1.5] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
                       <RichTextRenderer content={post.content} />
                     </div>
-                  )}
                 </div>
                 
                 {/* Compact, Optimized Post Image Attachment (Twitter standard) */}
@@ -1203,103 +1027,29 @@ export function Feed({
         </div>
       )})}
 
-      {/* Delete Confirmation Modal */}
-      {postToDelete && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#1A1A24] rounded-3xl p-6 md:p-8 max-w-[360px] w-full shadow-2xl border border-gray-100 dark:border-[#2D2B3B] text-center animate-in zoom-in-95 duration-200 relative overflow-hidden">
-            <div className="w-20 h-20 bg-red-50 dark:bg-red-900/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-5 relative z-10">
-              <AlertTriangle className="w-10 h-10" />
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 relative z-10">Delete Post?</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-8 leading-relaxed relative z-10">
-              This action cannot be undone. Are you sure you want to permanently delete this post?
-            </p>
-            <div className="flex gap-3 w-full relative z-10">
-              <button 
-                onClick={() => setPostToDelete(null)} 
-                className="flex-1 py-3.5 rounded-2xl border border-gray-200 dark:border-[#2D2B3B] text-gray-700 dark:text-gray-300 font-bold hover:bg-gray-50 dark:hover:bg-[#2D2B3B] transition-colors active:scale-[0.98]"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={() => deletePost(postToDelete)} 
-                className="flex-1 py-3.5 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-bold transition-colors shadow-sm active:scale-[0.98]"
-              >
-                Delete
-              </button>
-            </div>
-            
-            {/* Subtle red background glow */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-1/2 bg-red-500/5 blur-[80px] rounded-full pointer-events-none"></div>
-          </div>
-        </div>
-      )}
-
-      {/* Report Post Modal */}
-      {reportPostId && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#1A1A24] rounded-3xl p-6 md:p-8 max-w-[400px] w-full shadow-2xl border border-gray-100 dark:border-[#2D2B3B] animate-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3 mb-2">
-              <Flag className="w-6 h-6 text-red-500" />
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">Report Post</h3>
-            </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
-              Please provide a reason for reporting this post. Our moderation team will review it shortly.
-            </p>
-            <textarea 
-              value={reportReason}
-              onChange={(e) => setReportReason(e.target.value)}
-              placeholder="e.g., Spam, Harassment, Inappropriate content..."
-              className="w-full p-4 text-[15px] bg-gray-50 dark:bg-[#0B0A10] border border-gray-200 dark:border-[#2D2B3B] rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 min-h-[120px] resize-none mb-6 text-gray-900 dark:text-white"
-              autoFocus
-            />
-            <div className="flex gap-3 w-full">
-              <button 
-                onClick={() => { setReportPostId(null); setReportReason(""); }} 
-                className="flex-1 py-3.5 rounded-2xl border border-gray-200 dark:border-[#2D2B3B] text-gray-700 dark:text-gray-300 font-bold hover:bg-gray-50 dark:hover:bg-[#2D2B3B] transition-colors active:scale-[0.98]"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={handleReportSubmit} 
-                disabled={!reportReason.trim()}
-                className="flex-1 py-3.5 rounded-2xl bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:hover:bg-red-500 text-white font-bold transition-colors shadow-sm active:scale-[0.98]"
-              >
-                Submit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Block User Modal */}
-      {blockUser && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#1A1A24] rounded-3xl p-6 md:p-8 max-w-[360px] w-full shadow-2xl border border-gray-100 dark:border-[#2D2B3B] text-center animate-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 bg-red-50 dark:bg-red-900/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-              <UserX className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Block {blockUser.name}?</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">
-              They will not be able to interact with you, and their posts will be completely hidden from your feed immediately.
-            </p>
-            <div className="flex gap-3 w-full">
-              <button 
-                onClick={() => setBlockUser(null)} 
-                className="flex-1 py-3.5 rounded-2xl border border-gray-200 dark:border-[#2D2B3B] text-gray-700 dark:text-gray-300 font-bold hover:bg-gray-50 dark:hover:bg-[#2D2B3B] transition-colors active:scale-[0.98]"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={handleBlockSubmit} 
-                className="flex-1 py-3.5 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-bold transition-colors shadow-sm active:scale-[0.98]"
-              >
-                Block
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {phone && menuPost && <PostMenu open={!!openMenuId} onClose={() => setOpenMenuId(null)} items={menuItems(posts.find(p => p.id === menuPost.id) || menuPost)} />}
+      <ConfirmSheet
+        open={asking && ask?.kind === 'delete'}
+        onClose={() => setAsking(false)}
+        heading="Delete this post?"
+        body="Its comments and likes go with it. This can't be undone."
+        action="Delete"
+        onConfirm={() => { setAsking(false); if (ask) void deletePost(ask.post) }}
+      />
+      <ConfirmSheet
+        open={asking && ask?.kind === 'block'}
+        onClose={() => setAsking(false)}
+        heading={`Block ${ask ? getUserHandle(ask.post.profiles) : ''}?`}
+        body="You won't see their posts or comments on this device anymore."
+        action="Block"
+        onConfirm={() => { setAsking(false); if (ask && currentUserId) hideUser('blocked', currentUserId, ask.post.user_id, getUserHandle(ask.post.profiles)) }}
+      />
+      <ReportSheet
+        open={asking && ask?.kind === 'report'}
+        onClose={() => setAsking(false)}
+        label="Report post"
+        onPick={reason => { setAsking(false); if (ask && currentUserId) void reportPost(ask.post, currentUserId, reason) }}
+      />
 
       {/* Full-Screen Image Preview Modal */}
       <ImagePreviewModal
@@ -1308,13 +1058,6 @@ export function Feed({
         onClose={() => setPreviewImageUrl(null)}
       />
 
-      {/* Floating Copied Toast Notification */}
-      {copiedToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-[#0f1419] dark:bg-white text-white dark:text-[#0f1419] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <Check className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
-          <span>{copiedToast}</span>
-        </div>
-      )}
     </div>
     </>
   )

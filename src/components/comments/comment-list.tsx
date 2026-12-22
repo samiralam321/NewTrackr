@@ -3,14 +3,15 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Copy, Edit2, Flag, Heart, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react"
-import { PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
-import { BottomSheet } from "@/components/ui/smooth-sheet"
+import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
+import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import {
   deleteComment, loadMoreComments, loadThread, reportComment, setCommentLike, showReplies, toPlainText,
   useRichComments, useThread, watchThread, type ThreadComment,
 } from "@/lib/comments"
+import { hiddenUsers } from "@/lib/post-actions"
 import type { Post } from "@/lib/supabase/types"
 import { stillAvatar } from "@/lib/still-avatar"
 import { showToast } from "@/lib/toast"
@@ -20,7 +21,6 @@ import { getUserHandle } from "@/lib/utils/user"
 
 const PREVIEW = 2 // replies shown before "Show more"
 const DEEPEST = 2 // deeper answers stay at this indent and name the person instead
-const REPORT_REASONS = ["Spam or scam", "Harassment or bullying", "Hate speech", "Sexual content", "Shares private information", "Something else"]
 
 type Actions = {
   onReply: (c: ThreadComment) => void
@@ -40,12 +40,6 @@ type Shared = Actions & {
 
 const avatarOf = (c: ThreadComment) =>
   stillAvatar(c.profiles?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(c.profiles?.full_name || "Student")}&background=7C3AED&color=fff&size=80`
-
-const muted = (uid: string): string[] => {
-  try {
-    return ["muted_users_", "blocked_users_"].flatMap(k => JSON.parse(localStorage.getItem(k + uid) || "[]") as string[])
-  } catch { return [] }
-}
 
 /** The conversation under a post: newest comment first, answers under the comment they belong to */
 export function CommentList({ post, uid, onReply, onEdit, active = true }: {
@@ -68,7 +62,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   useEffect(() => {
     if (!active) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- kept in this browser, read when the conversation opens
-    setHidden(muted(uid))
+    setHidden(hiddenUsers(uid))
     void loadThread(post.id, uid)
     return watchThread(post.id, uid)
   }, [post.id, uid, active])
@@ -86,10 +80,8 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   useEffect(() => {
     if (!menu) return
     const away = (e: MouseEvent) => { if (!(e.target as Element).closest(".post-menu-container")) setMenu(null) }
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null) }
     document.addEventListener("mousedown", away)
-    window.addEventListener("keydown", key)
-    return () => { document.removeEventListener("mousedown", away); window.removeEventListener("keydown", key) }
+    return () => document.removeEventListener("mousedown", away)
   }, [menu])
 
   const menuItems = useCallback((c: ThreadComment): PostMenuItem[] => {
@@ -161,32 +153,21 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
           open={!!menu}
           onClose={() => setMenu(null)}
           items={menuItems(menuFor)}
-          author={{ name: menuFor.profiles?.full_name || "Student", handle: getUserHandle(menuFor.profiles).replace(/^@/, ""), avatar: avatarOf(menuFor) }}
           label="Comment options"
           zIndex={10010}
-          cancel={false}
         />
       )}
 
-      <BottomSheet open={!!deleting} onClose={() => setDeleting(null)} label="Delete comment" zIndex={10020} className="md:w-[380px] md:mx-auto md:bottom-[38vh] md:rounded-[20px]">
-        <div className="px-6 pt-2 pb-5">
-          <p className="text-[19px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Delete this comment?</p>
-          <p className="mt-1.5 mb-5 text-[15px] leading-5 text-[#536471] dark:text-[#71767b]">
-            {deleting && (deleting.replies_count > 0 || Object.values(thread.replies).some(l => l.some(r => r.parent_id === deleting.id))) ? "The replies to it will be deleted too. " : ""}This can&apos;t be undone.
-          </p>
-          <button type="button" onClick={remove} className="w-full h-12 rounded-full bg-[#f4212e] text-white text-[16px] font-bold cursor-pointer active:scale-[0.98] transition-transform">Delete</button>
-        </div>
-      </BottomSheet>
-
-      <BottomSheet open={!!reporting} onClose={() => setReporting(null)} label="Report comment" zIndex={10020} className="md:w-[420px] md:mx-auto md:bottom-[26vh] md:rounded-[20px]">
-        <p className="px-5 pt-2 text-[19px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">What&apos;s wrong with it?</p>
-        <p className="px-5 pt-0.5 pb-2 text-[14px] text-[#536471] dark:text-[#71767b]">Your report is private.</p>
-        <div className="pb-4">
-          {REPORT_REASONS.map(r => (
-            <button key={r} type="button" onClick={() => report(r)} className="block w-full h-[50px] px-5 text-left text-[16px] font-medium text-[#0f1419] dark:text-[#e7e9ea] cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.05] active:bg-black/[0.05] dark:active:bg-white/[0.08]">{r}</button>
-          ))}
-        </div>
-      </BottomSheet>
+      <ConfirmSheet
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        heading="Delete this comment?"
+        body={`${deleting && (deleting.replies_count > 0 || Object.values(thread.replies).some(l => l.some(r => r.parent_id === deleting.id))) ? "The replies to it will be deleted too. " : ""}This can't be undone.`}
+        action="Delete"
+        onConfirm={remove}
+        zIndex={10020}
+      />
+      <ReportSheet open={!!reporting} onClose={() => setReporting(null)} label="Report comment" onPick={report} zIndex={10020} />
     </div>
   )
 }
@@ -301,7 +282,7 @@ const Item = memo(function Item({ comment: c, size, line, answers, shared }: {
             <button
               type="button"
               disabled={c.sending}
-              onClick={e => shared.openMenu(open ? null : c, e.currentTarget.getBoundingClientRect().bottom > window.innerHeight - 290)}
+              onClick={e => shared.openMenu(open ? null : c, opensUp(e.currentTarget))}
               aria-label="Comment options"
               aria-expanded={open}
               className="w-9 h-9 -my-2 -mr-2 rounded-full grid place-items-center text-[#536471] dark:text-[#71767b] cursor-pointer hover:text-violet-600 hover:bg-violet-600/10 transition-colors"
@@ -315,7 +296,6 @@ const Item = memo(function Item({ comment: c, size, line, answers, shared }: {
                 zIndex={10010}
                 onClose={() => shared.openMenu(null)}
                 items={shared.menuItems(c)}
-                author={{ name, handle: getUserHandle(c.profiles).replace(/^@/, ""), avatar }}
               />
             )}
           </div>

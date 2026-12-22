@@ -342,7 +342,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                   <div className="flex items-center gap-6 mt-2.5 text-[13px] text-[#536471] dark:text-[#71767b]">
                     <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4" />{post.comments?.length || 0}</span>
                     <span className="inline-flex items-center gap-1.5"><Heart className="w-4 h-4" />{post.likes?.length || 0}</span>
-                    {(post.tags || []).filter(t => !/^(quote|repost):/i.test(t)).slice(0, 3).map(t => (
+                    {(post.tags || []).filter(t => !/^(quote|repost|pinned):/i.test(t)).slice(0, 3).map(t => (
                       <button
                         key={t}
                         onClick={() => selectTag(normaliseTag(t))}

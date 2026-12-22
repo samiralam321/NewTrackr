@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type TrendingTag = { tag: string; count: number }
 
-const INTERNAL_TAG = /^(quote|repost):/i
+const INTERNAL_TAG = /^(quote|repost|pinned):/i
 
 /** Normalises "#dsa", "DSA" or "#DSA" to "DSA" */
 export function normaliseTag(raw: string): string {

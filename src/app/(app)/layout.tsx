@@ -4,6 +4,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobilePostDrawer } from "@/components/layout/mobile-post-drawer"
 import { QuoteScreen } from "@/components/dashboard/quote-screen"
 import { CommentsScreen } from "@/components/comments/comments-screen"
+import { EditScreen } from "@/components/dashboard/edit-screen"
 import { RepostActivity } from "@/components/dashboard/repost-activity"
 import { AppToast } from "@/components/ui/app-toast"
 import { PostModal } from "@/components/dashboard/post-modal"
@@ -47,6 +48,7 @@ export default async function AppLayout({
         <MobilePostDrawer profile={profile} />
         <PostModal user={user} profile={profile} />
         <QuoteScreen profile={profile} />
+        <EditScreen profile={profile} />
         <CommentsScreen me={profile} />
         <RepostActivity />
         <AppToast />
