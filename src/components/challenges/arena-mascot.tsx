@@ -175,7 +175,7 @@ export function MascotBubble({ children, side = "left" }: { children: React.Reac
         animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
         exit={{ opacity: 0, y: -4, filter: "blur(4px)" }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-        className={`relative max-w-[220px] rounded-2xl bg-white px-3.5 py-2 text-[13px] font-semibold leading-snug text-[#1E1640] shadow-[0_8px_24px_-8px_rgba(17,10,40,0.45)] ${side === "left" ? "rounded-bl-md" : "rounded-tl-md"}`}
+        className={`arena-bubble relative max-w-[220px] rounded-2xl bg-white px-3.5 py-2 text-[13px] font-semibold leading-snug text-[#1E1640] shadow-[0_8px_24px_-8px_rgba(17,10,40,0.45)] ${side === "left" ? "rounded-bl-md" : "rounded-tl-md"}`}
       >
         {children}
       </motion.div>

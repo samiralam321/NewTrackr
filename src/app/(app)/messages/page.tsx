@@ -5,26 +5,10 @@ import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { layoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useRef, Suspense } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { 
-  Send, 
-  Search, 
-  MessageCircle, 
-  ChevronLeft, 
-  MailPlus,
-  Smile, 
-  Image as ImageIcon, 
-  Loader2, 
-  Check, 
-  CheckCheck, 
-  X, 
-  User,
-  Plus,
-  PenSquare,
-  Sparkles,
-  AlertCircle,
-  RefreshCw,
-  Radio
-} from "lucide-react"
+import { Search, MailPlus, Loader2, X, User } from "lucide-react"
+import { ChatView } from "@/components/messages/chat-view"
+import { confirmMessage, mergeMessage, messagePreview } from "@/lib/chat-message"
+import { stillAvatar } from "@/lib/still-avatar"
 import { usePresence } from "@/components/providers/presence-provider"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -47,6 +31,7 @@ type Message = {
   created_at: string
   is_read?: boolean
   status?: 'sending' | 'sent' | 'error'
+  client_id?: string
 }
 
 // In-memory instant cache for zero-lag conversation switching
@@ -58,8 +43,6 @@ function MessagesContent() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([])
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({})
-  const [newMessage, setNewMessage] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [directorySearchQuery, setDirectorySearchQuery] = useState("")
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
@@ -71,18 +54,13 @@ function MessagesContent() {
   
   // Real-Time Typing Indicators & Modals
   const [isOtherUserTyping, setIsOtherUserTyping] = useState(false)
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [selectedImageModal, setSelectedImageModal] = useState<string | null>(null)
   
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const messagesContainerRef = useRef<HTMLDivElement>(null)
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const emojiPickerRef = useRef<HTMLDivElement>(null)
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const activeRoomChannelRef = useRef<any>(null)
   const hasUserManuallySelected = useRef(false)
+  const openedTarget = useRef<string | null>(null)
   const selectedUserRef = useRef<Profile | null>(null)
 
   useEffect(() => {
@@ -154,11 +132,14 @@ function MessagesContent() {
 
   // Sync external navigation targetUserId changes (e.g. from student directory / profile link)
   useEffect(() => {
-    if (!targetUserId) return
-    if (selectedUser?.id === targetUserId) return
+    if (!targetUserId) { openedTarget.current = null; return }
+    // Each link opens its chat once: after Back, the old address must not open it again
+    if (openedTarget.current === targetUserId) return
+    if (selectedUser?.id === targetUserId) { openedTarget.current = targetUserId; return }
 
     const found = users.find(u => u.id === targetUserId) || allProfiles.find(u => u.id === targetUserId)
     if (found) {
+      openedTarget.current = targetUserId
       setSelectedUser(found)
     } else {
       supabase
@@ -167,7 +148,8 @@ function MessagesContent() {
         .eq('id', targetUserId)
         .single()
         .then(({ data }) => {
-          if (data) {
+          if (data && openedTarget.current !== targetUserId) {
+            openedTarget.current = targetUserId
             setUsers(prev => prev.some(u => u.id === data.id) ? prev : [data, ...prev])
             setSelectedUser(data)
           }
@@ -243,23 +225,6 @@ function MessagesContent() {
       }
     }
   }
-
-  const commonEmojis = ["👍", "❤️", "🔥", "🚀", "💡", "😂", "🎉", "🙌", "✨", "💯", "🎯", "💻"]
-
-  // Close emoji popover on click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target as Node)) {
-        setShowEmojiPicker(false)
-      }
-    }
-    if (showEmojiPicker) {
-      document.addEventListener("mousedown", handleClickOutside)
-    }
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside)
-    }
-  }, [showEmojiPicker])
 
   // Fetch full student directory so user can message ANY user
   const fetchDirectoryProfiles = async (currentUserId?: string) => {
@@ -381,7 +346,8 @@ function MessagesContent() {
 
           if (targetUserId) {
             const foundUser = sortedProfiles.find(u => u.id === targetUserId)
-            if (foundUser) {
+            if (foundUser && openedTarget.current !== targetUserId) {
+              openedTarget.current = targetUserId
               setSelectedUser(foundUser)
             }
           } else if (typeof window !== 'undefined' && layoutWidth() >= 768) {
@@ -401,7 +367,10 @@ function MessagesContent() {
         
         if (targetProfile) {
           setUsers([targetProfile])
-          setSelectedUser(targetProfile)
+          if (openedTarget.current !== targetUserId) {
+            openedTarget.current = targetUserId
+            setSelectedUser(targetProfile)
+          }
         }
       }
     } catch (err) {
@@ -414,6 +383,15 @@ function MessagesContent() {
   // Initialize Auth & Conversation List with session persistence (runs once on mount)
   useEffect(() => {
     let isMounted = true
+    let startedFor: string | null = null
+
+    const start = async (user: any) => {
+      if (startedFor === user.id) return
+      startedFor = user.id
+      try { localStorage.setItem('trackr_last_user_id', user.id) } catch {}
+      setCurrentUser(user)
+      await Promise.all([loadConversations(user), fetchDirectoryProfiles(user.id)])
+    }
 
     const init = async () => {
       // 1. Fast local session retrieval (0ms synchronous read from browser storage)
@@ -427,30 +405,17 @@ function MessagesContent() {
 
       if (!isMounted) return
 
-      try {
-        if (user) {
-          localStorage.setItem('trackr_last_user_id', user.id)
-          setCurrentUser(user)
-          await loadConversations(user)
-          await fetchDirectoryProfiles(user.id)
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingConvos(false)
-        }
-      }
+      if (user) await start(user)
+      if (isMounted) setIsLoadingConvos(false)
     }
 
     init()
 
     // Listen to Supabase Auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (!isMounted) return
-      if (session?.user && session.user.id !== currentUser?.id) {
-        setCurrentUser(session.user)
-        await loadConversations(session.user)
-        await fetchDirectoryProfiles(session.user.id)
-      }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user
+      // Supabase holds its sign-in lock while this runs: querying from in here waits for that lock forever
+      if (user) setTimeout(() => { if (isMounted) void start(user) }, 0)
     })
 
     return () => {
@@ -521,8 +486,8 @@ function MessagesContent() {
           // Live append to active conversation if user is currently viewing otherId
           if (selectedUserRef.current?.id === otherId) {
             setMessages(prev => {
-              if (prev.some(m => m.id === newMsg.id)) return prev
-              const updated = [...prev, newMsg]
+              const updated = mergeMessage(prev, newMsg)
+              if (updated === prev) return prev
               const cacheKey = `${currentUser.id}_${otherId}`
               chatMemoryCache.set(cacheKey, updated)
               try {
@@ -531,7 +496,6 @@ function MessagesContent() {
               return updated
             })
             markAsRead(otherId)
-            scrollToBottom()
           } else if (newMsg.sender_id !== currentUser.id) {
             setUnreadCounts(prev => ({ ...prev, [otherId]: (prev[otherId] || 0) + 1 }))
           }
@@ -561,7 +525,6 @@ function MessagesContent() {
       setMessages(memCached)
       setIsLoadingMessages(false)
       hasCached = true
-      scrollToBottom('auto')
     } else {
       try {
         const cached = localStorage.getItem(chatCacheKey)
@@ -572,7 +535,6 @@ function MessagesContent() {
             setMessages(parsed)
             setIsLoadingMessages(false)
             hasCached = true
-            scrollToBottom('auto')
           }
         }
       } catch (e) {}
@@ -604,7 +566,6 @@ function MessagesContent() {
           try {
             localStorage.setItem(chatCacheKey, JSON.stringify(filtered))
           } catch (e) {}
-          scrollToBottom('auto')
         }
       } catch (err) {
         console.error("Failed to fetch messages:", err)
@@ -627,8 +588,8 @@ function MessagesContent() {
         const incomingMsg = payload.payload as Message
         if (incomingMsg && incomingMsg.sender_id === currentChatUser.id) {
           setMessages(prev => {
-            if (prev.some(m => m.id === incomingMsg.id)) return prev
-            const updated = [...prev, incomingMsg]
+            const updated = mergeMessage(prev, incomingMsg)
+            if (updated === prev) return prev
             chatMemoryCache.set(cacheKey, updated)
             try {
               localStorage.setItem(chatCacheKey, JSON.stringify(updated))
@@ -636,7 +597,6 @@ function MessagesContent() {
             return updated
           })
           markAsRead(currentChatUser.id)
-          scrollToBottom()
         }
       })
       .on('broadcast', { event: 'typing' }, (payload) => {
@@ -668,25 +628,7 @@ function MessagesContent() {
     }
   }, [selectedUser])
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
-    setTimeout(() => {
-      if (messagesContainerRef.current) {
-        messagesContainerRef.current.scrollTo({
-          top: messagesContainerRef.current.scrollHeight,
-          behavior
-        })
-      }
-    }, 60)
-  }
-
-  const handleTextareaInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setNewMessage(e.target.value)
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`
-    }
-
+  const sendTyping = () => {
     if (activeRoomChannelRef.current && currentUser) {
       activeRoomChannelRef.current.send({
         type: 'broadcast',
@@ -696,22 +638,8 @@ function MessagesContent() {
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      sendMessage()
-    }
-  }
-
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !currentUser || !selectedUser) return
-
-    const messageText = newMessage.trim()
-    setNewMessage("")
-
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto'
-    }
+  const sendMessage = async (messageText: string) => {
+    if (!messageText || !currentUser || !selectedUser) return
 
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
     const optimisticMessage: Message = {
@@ -726,7 +654,6 @@ function MessagesContent() {
     // Instant UI update
     setMessages(prev => [...prev, optimisticMessage])
     setLatestMessages(prev => ({ ...prev, [selectedUser.id]: optimisticMessage }))
-    scrollToBottom()
 
     // 1. Instant WebSocket Realtime Broadcast (sub-millisecond peer delivery)
     if (activeRoomChannelRef.current) {
@@ -751,7 +678,7 @@ function MessagesContent() {
         setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m))
       } else if (data) {
         // Update optimistic message with persisted DB record
-        setMessages(prev => prev.map(m => m.id === tempId ? { ...data, status: 'sent' } : m))
+        setMessages(prev => confirmMessage(prev, tempId, data))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: data }))
         
         // Ensure conversation is in users list
@@ -783,7 +710,7 @@ function MessagesContent() {
       if (error) {
         setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: 'error' } : m))
       } else if (data) {
-        setMessages(prev => prev.map(m => m.id === msg.id ? { ...data, status: 'sent' } : m))
+        setMessages(prev => confirmMessage(prev, msg.id, data))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: data }))
       }
     } catch {
@@ -791,14 +718,12 @@ function MessagesContent() {
     }
   }
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || !currentUser || !selectedUser) return
+  const handleFileUpload = async (file: File) => {
+    if (!currentUser || !selectedUser) return
 
     const validation = validateFileSecurity(file, IMAGE_UPLOAD_CONSTRAINTS)
     if (!validation.valid) {
       alert(validation.error || "Please select a valid image (JPG, PNG, WEBP under 5MB)")
-      if (fileInputRef.current) fileInputRef.current.value = ""
       return
     }
     
@@ -817,7 +742,6 @@ function MessagesContent() {
     
     setMessages(prev => [...prev, optimisticMessage])
     setLatestMessages(prev => ({ ...prev, [selectedUser.id]: optimisticMessage }))
-    scrollToBottom()
 
     try {
       const fileExt = file.name.split('.').pop()
@@ -854,7 +778,7 @@ function MessagesContent() {
       if (insertError) throw insertError
 
       if (dbMsg) {
-        setMessages(prev => prev.map(m => m.id === tempId ? { ...dbMsg, status: 'sent' } : m))
+        setMessages(prev => confirmMessage(prev, tempId, dbMsg))
         setLatestMessages(prev => ({ ...prev, [selectedUser.id]: dbMsg }))
       }
     } catch (err) {
@@ -862,7 +786,6 @@ function MessagesContent() {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m))
     } finally {
       setIsUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
     }
   }
 
@@ -879,7 +802,7 @@ function MessagesContent() {
     setIsNewChatOpen(false)
     setSearchQuery("")
     setTimeout(() => {
-      textareaRef.current?.focus()
+      document.querySelector<HTMLTextAreaElement>('[data-chat-input]')?.focus()
     }, 150)
   }
 
@@ -890,30 +813,6 @@ function MessagesContent() {
       d1.getMonth() === d2.getMonth() &&
       d1.getDate() === d2.getDate()
     )
-  }
-
-  const formatDateDivider = (dateStr: string) => {
-    const d = new Date(dateStr)
-    const today = new Date()
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-
-    if (isSameDay(d, today)) return "Today"
-    if (isSameDay(d, yesterday)) return "Yesterday"
-    return d.toLocaleDateString(undefined, { 
-      month: "short", 
-      day: "numeric", 
-      year: d.getFullYear() !== today.getFullYear() ? "numeric" : undefined 
-    })
-  }
-
-  const formatMessageTime = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr)
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    } catch {
-      return ""
-    }
   }
 
   const formatListTimestamp = (dateStr?: string) => {
@@ -1043,7 +942,7 @@ function MessagesContent() {
                 
                 let previewText = "Start chatting..."
                 if (latestMsg) {
-                  previewText = latestMsg.content.startsWith('[IMAGE]: ') ? '📷 Photo' : latestMsg.content
+                  previewText = messagePreview(latestMsg.content)
                 }
 
                 const timeText = formatListTimestamp(latestMsg?.created_at)
@@ -1061,7 +960,7 @@ function MessagesContent() {
                     {/* User Avatar with Online Dot */}
                     <div className="relative shrink-0">
                       <img 
-                        src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff`} 
+                        src={stillAvatar(user.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff`} 
                         alt="" 
                         className="w-12 h-12 rounded-full object-cover border border-gray-100 dark:border-gray-800"
                       />
@@ -1121,7 +1020,7 @@ function MessagesContent() {
                   className="w-full flex items-center gap-3.5 px-4 py-3 text-left hover:bg-[#f7f9f9] dark:hover:bg-[#16181c] transition-colors"
                 >
                   <img 
-                    src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`} 
+                    src={stillAvatar(profile.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`} 
                     alt="" 
                     className="w-11 h-11 rounded-full object-cover border border-gray-100 dark:border-gray-800 shrink-0"
                   />
@@ -1180,7 +1079,7 @@ function MessagesContent() {
                       className="w-full flex items-center gap-3.5 px-6 py-3 text-left hover:bg-[#f7f9f9] dark:hover:bg-[#16181c] active:bg-[#eff3f4] dark:active:bg-[#202327] transition-colors"
                     >
                       <img
-                        src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`}
+                        src={stillAvatar(profile.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'User')}&background=7C3AED&color=fff`}
                         alt=""
                         className="w-11 h-11 rounded-full object-cover shrink-0"
                       />
@@ -1204,281 +1103,24 @@ function MessagesContent() {
           PANEL 2: ACTIVE CONVERSATION PANEL
           Takes remaining space on desktop; full screen on mobile
           ────────────────────────────────────────────────────────────────── */}
-      <main className={`
-        ${selectedUser 
-          ? 'fixed inset-0 z-40 flex flex-col h-[100dvh] w-full md:relative md:inset-auto md:z-auto md:h-full md:w-auto md:flex-1 max-md:animate-in max-md:fade-in max-md:slide-in-from-right-3 max-md:duration-200' 
-          : 'hidden md:flex md:flex-1 md:h-full flex-col'
-        }
-        bg-[#FCFBFE] dark:bg-[#07060A] overflow-hidden
-      `}>
+      <main className={`min-w-0 md:flex-1 md:h-full bg-white dark:bg-black ${selectedUser ? 'md:block' : 'hidden md:block'}`}>
         {selectedUser ? (
-          <>
-            {/* Conversation Header */}
-            <div className="px-4 py-2.5 border-b border-gray-100 dark:border-[#22212E] bg-white/95 dark:bg-[#0B0A10]/95 backdrop-blur-md flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <button 
-                  onClick={() => selectUserAndUrl(null)}
-                  className="md:hidden p-1.5 -ml-1 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#1A1A24] rounded-full"
-                  aria-label="Back to conversations"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                
-                <div className="relative">
-                  <img 
-                    src={selectedUser.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedUser.full_name || 'User')}&background=7C3AED&color=fff`} 
-                    alt="" 
-                    className="w-9 h-9 rounded-full object-cover border border-gray-100 dark:border-gray-800"
-                  />
-                  {onlineUsers.includes(selectedUser.id) && (
-                    <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-[#0B0A10] rounded-full" />
-                  )}
-                </div>
-
-                <div>
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                    {selectedUser.full_name}
-                  </h2>
-                  <p className="text-[11px] font-medium text-gray-400 dark:text-gray-500 flex items-center gap-1">
-                    {onlineUsers.includes(selectedUser.id) ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        Active now
-                      </span>
-                    ) : (
-                      selectedUser.college || "Trackr Student"
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* Actions Header */}
-              <div className="flex items-center gap-2">
-                <Link
-                  href={`/profile/${selectedUser.id}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors"
-                  title="View student profile"
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Profile</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Message Stream */}
-            <div 
-              ref={messagesContainerRef} 
-              className="flex-1 min-h-0 overflow-y-auto px-4 md:px-6 py-4 space-y-2.5 overscroll-contain transition-opacity duration-150"
-            >
-              {isLoadingMessages ? (
-                <div className="h-full flex flex-col justify-end space-y-3.5 p-4 animate-in fade-in duration-150">
-                  <div className="flex items-start gap-2.5 max-w-[70%]">
-                    <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-[#1E1D2A] animate-pulse shrink-0" />
-                    <div className="h-9 w-44 bg-gray-200 dark:bg-[#1E1D2A] rounded-2xl rounded-tl-xs animate-pulse" />
-                  </div>
-                  <div className="flex items-end justify-end">
-                    <div className="h-10 w-52 bg-violet-200/50 dark:bg-violet-900/30 rounded-2xl rounded-tr-xs animate-pulse" />
-                  </div>
-                  <div className="flex items-start gap-2.5 max-w-[65%]">
-                    <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-[#1E1D2A] animate-pulse shrink-0" />
-                    <div className="h-14 w-60 bg-gray-200 dark:bg-[#1E1D2A] rounded-2xl rounded-tl-xs animate-pulse" />
-                  </div>
-                  <div className="flex items-end justify-end">
-                    <div className="h-9 w-40 bg-violet-200/50 dark:bg-violet-900/30 rounded-2xl rounded-tr-xs animate-pulse" />
-                  </div>
-                </div>
-              ) : messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-gray-400 animate-in fade-in duration-200">
-                  <div className="w-12 h-12 bg-violet-50 dark:bg-violet-950/30 rounded-full flex items-center justify-center mb-2.5">
-                    <MessageCircle className="w-6 h-6 text-violet-600 dark:text-violet-400" />
-                  </div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">Start the conversation</h3>
-                  <p className="text-xs text-gray-400 mt-1 max-w-xs">
-                    Say hello to {selectedUser.full_name}! Discuss progress, collaborate, or share daily study streaks.
-                  </p>
-                </div>
-              ) : (
-                messages.map((msg, idx) => {
-                  const isMe = msg.sender_id === currentUser?.id
-                  const isSameSenderAsPrev = idx > 0 && messages[idx - 1].sender_id === msg.sender_id
-                  
-                  // Date separator calculation
-                  const currentDate = new Date(msg.created_at)
-                  const prevDate = idx > 0 ? new Date(messages[idx - 1].created_at) : null
-                  const showDateDivider = !prevDate || !isSameDay(currentDate, prevDate)
-
-                  return (
-                    <div key={msg.id || idx}>
-                      {/* Date Divider */}
-                      {showDateDivider && (
-                        <div className="flex items-center justify-center my-3">
-                          <span className="px-3 py-0.5 rounded-full bg-gray-100 dark:bg-[#161520] text-gray-500 dark:text-gray-400 text-[10.5px] font-medium border border-gray-200/50 dark:border-[#272635]">
-                            {formatDateDivider(msg.created_at)}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Message Bubble Row */}
-                      <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} ${isSameSenderAsPrev ? 'mt-1' : 'mt-2.5'}`}>
-                        <div className={`max-w-[82%] sm:max-w-[70%] px-3.5 py-2 text-[15px] leading-[1.45] break-words rounded-2xl shadow-2xs ${
-                          isMe 
-                            ? msg.status === 'error'
-                              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
-                              : 'bg-violet-600 text-white rounded-tr-xs' 
-                            : 'bg-white dark:bg-[#161520] text-gray-900 dark:text-gray-100 border border-gray-100 dark:border-[#262534] rounded-tl-xs'
-                        }`}>
-                          {msg.content.startsWith('[IMAGE]: ') ? (
-                            imageErrors[msg.id] ? (
-                              <div className="flex items-center gap-2 py-1.5 px-1 text-xs text-gray-500 dark:text-gray-400">
-                                <ImageIcon className="w-4 h-4 text-violet-500 shrink-0" />
-                                <span>Attachment unavailable</span>
-                              </div>
-                            ) : (
-                              <div 
-                                className="rounded-xl overflow-hidden max-h-72 cursor-pointer" 
-                                onClick={() => setSelectedImageModal(msg.content.replace('[IMAGE]: ', ''))}
-                              >
-                                <img 
-                                  src={msg.content.replace('[IMAGE]: ', '')} 
-                                  alt="Shared attachment" 
-                                  className="w-full h-auto object-cover hover:opacity-95 transition-opacity" 
-                                  onError={() => setImageErrors(prev => ({ ...prev, [msg.id]: true }))}
-                                  loading="lazy"
-                                />
-                              </div>
-                            )
-                          ) : (
-                            <span className="whitespace-pre-wrap">{msg.content}</span>
-                          )}
-                        </div>
-
-                        {/* Timestamp & Status Indicator */}
-                        <div className="flex items-center gap-1.5 text-[10px] text-gray-400 dark:text-gray-500 mt-0.5 px-1">
-                          <span>{formatMessageTime(msg.created_at)}</span>
-                          {isMe && (
-                            msg.status === 'error' ? (
-                              <button 
-                                onClick={() => retryMessage(msg)}
-                                className="inline-flex items-center gap-1 text-rose-500 hover:text-rose-600 font-semibold"
-                                title="Failed to send. Click to retry."
-                              >
-                                <AlertCircle className="w-3 h-3" />
-                                <span>Retry</span>
-                              </button>
-                            ) : msg.status === 'sending' ? (
-                              <Loader2 className="w-3 h-3 animate-spin text-gray-400" />
-                            ) : msg.is_read ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                            ) : (
-                              <Check className="w-3 h-3 text-gray-400" />
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-
-              {/* Realtime Live Typing Indicator Bubble */}
-              {isOtherUserTyping && (
-                <div className="flex items-center gap-2 text-xs text-gray-400 animate-in fade-in duration-200">
-                  <div className="bg-white dark:bg-[#161520] border border-gray-100 dark:border-[#262534] px-3 py-1.5 rounded-full flex items-center gap-1 shadow-xs">
-                    <span className="w-1.5 h-1.5 bg-violet-600 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-1.5 h-1.5 bg-violet-600 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-1.5 h-1.5 bg-violet-600 rounded-full animate-bounce" />
-                  </div>
-                  <span className="text-[11px] font-medium text-gray-400">{selectedUser.full_name} is typing...</span>
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Bottom Message Composer (Android Safe & Auto-expanding) */}
-            <div className="p-2.5 sm:p-3 border-t border-gray-100 dark:border-[#22212E] bg-white dark:bg-[#0B0A10] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] z-10">
-              
-              <div className="flex items-end gap-1.5 max-w-4xl mx-auto w-full relative">
-                <input 
-                  type="file" 
-                  className="hidden" 
-                  ref={fileInputRef} 
-                  onChange={handleFileUpload} 
-                  accept="image/jpeg,image/png,image/webp,image/jpg" 
-                />
-                
-                {/* Media Attachment Button */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 active:scale-95 transition-all shrink-0 mb-0.5"
-                  title="Attach photo"
-                  aria-label="Attach photo"
-                >
-                  {isUploading ? <Loader2 className="w-4 h-4 animate-spin text-violet-600" /> : <ImageIcon className="w-4.5 h-4.5" />}
-                </button>
-
-                {/* Emoji Button with Popover */}
-                <div className="relative mb-0.5" ref={emojiPickerRef}>
-                  <button
-                    type="button"
-                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 active:scale-95 transition-all shrink-0 ${
-                      showEmojiPicker ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40' : ''
-                    }`}
-                    title="Insert emoji"
-                    aria-label="Insert emoji"
-                  >
-                    <Smile className="w-4.5 h-4.5" />
-                  </button>
-
-                  {/* Popover */}
-                  {showEmojiPicker && (
-                    <div className="absolute bottom-full mb-2 left-0 z-50 bg-white dark:bg-[#161520] border border-gray-200 dark:border-[#2D2B3B] p-2 rounded-2xl shadow-xl grid grid-cols-4 gap-1.5 w-44 animate-in fade-in zoom-in-95 duration-150">
-                      {commonEmojis.map(emoji => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => {
-                            setNewMessage(prev => prev + emoji)
-                            setShowEmojiPicker(false)
-                            textareaRef.current?.focus()
-                          }}
-                          className="w-8 h-8 hover:bg-gray-100 dark:hover:bg-[#252436] rounded-lg transition-transform active:scale-90 flex items-center justify-center text-base"
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Multiline Auto-expanding Textarea Input */}
-                <div className="flex-1 bg-gray-50 dark:bg-[#15141D] border border-gray-200/70 dark:border-[#282736] rounded-2xl px-3.5 py-2 flex items-center min-w-0 focus-within:ring-1 focus-within:ring-violet-500 focus-within:border-violet-500 transition-all">
-                  <textarea
-                    ref={textareaRef}
-                    rows={1}
-                    value={newMessage}
-                    onChange={handleTextareaInput}
-                    onKeyDown={handleKeyDown}
-                    onFocus={() => setTimeout(scrollToBottom, 150)}
-                    placeholder={`Message ${selectedUser.full_name}...`}
-                    className="w-full bg-transparent text-[15px] text-gray-900 dark:text-white outline-none placeholder:text-gray-400 resize-none max-h-28 overflow-y-auto leading-normal"
-                  />
-                </div>
-
-                {/* Send Button */}
-                <button
-                  onClick={sendMessage}
-                  disabled={!newMessage.trim()}
-                  className="w-9 h-9 bg-violet-600 hover:bg-violet-700 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded-full flex items-center justify-center shadow-xs active:scale-95 transition-all shrink-0 mb-0.5"
-                  aria-label="Send message"
-                >
-                  <Send className="w-4 h-4 ml-0.5" />
-                </button>
-              </div>
-            </div>
-          </>
+          <ChatView
+            key={selectedUser.id}
+            person={selectedUser}
+            meId={currentUser?.id}
+            messages={messages}
+            loading={isLoadingMessages}
+            online={onlineUsers.includes(selectedUser.id)}
+            typing={isOtherUserTyping}
+            uploading={isUploading}
+            onBack={() => selectUserAndUrl(null)}
+            onSend={sendMessage}
+            onTyping={sendTyping}
+            onPickImage={handleFileUpload}
+            onRetry={retryMessage}
+            onOpenImage={setSelectedImageModal}
+          />
         ) : (
           <div className="h-full flex flex-col justify-center px-10 bg-white dark:bg-black">
             <div className="max-w-[400px]">
@@ -1560,7 +1202,7 @@ function MessagesContent() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="relative shrink-0">
                           <img 
-                            src={student.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(student.full_name || 'User')}&background=7C3AED&color=fff`} 
+                            src={stillAvatar(student.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(student.full_name || 'User')}&background=7C3AED&color=fff`} 
                             alt="" 
                             className="w-10 h-10 rounded-full object-cover border border-gray-100 dark:border-gray-800"
                           />

@@ -150,7 +150,7 @@ export default async function ChallengesPage() {
               <p className="mt-2 max-w-md text-[15px] text-[#6B6584]">Refresh in a moment. If this keeps showing, the question bank may need attention.</p>
            </div>
         ) : attempt ? (
-           <div className="space-y-6">
+           <div className="space-y-3 md:space-y-6">
              {topBarNode}
              <ResultScreen attempt={attempt} profile={profile} questions={questions} isFirstAttempt={isFirstAttempt} />
            </div>

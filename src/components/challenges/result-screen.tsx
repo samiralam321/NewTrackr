@@ -64,28 +64,29 @@ function CountUp({ to }: { to: number }) {
 
 function Medal({ tier }: { tier: Tier }) {
   const reduce = useReducedMotion()
+  const id = tier.name.replace(/\s+/g, "-") // "No medal": a space would break url(#...)
   return (
     <motion.div
       initial={reduce ? false : { scale: 0.4, rotate: -20, opacity: 0 }}
       animate={{ scale: 1, rotate: 0, opacity: 1 }}
       transition={{ type: "spring", stiffness: 220, damping: 14, delay: 0.9 }}
-      className="relative h-[76px] w-[76px] shrink-0"
+      className="relative h-[52px] w-[52px] shrink-0 sm:h-[76px] sm:w-[76px]"
       aria-hidden="true"
     >
       <svg viewBox="0 0 80 80" className="h-full w-full">
         <defs>
-          <linearGradient id={`medal-${tier.name}`} x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={`medal-${id}`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor={tier.tone.from} />
             <stop offset="100%" stopColor={tier.tone.to} />
           </linearGradient>
-          <clipPath id={`medal-clip-${tier.name}`}>
+          <clipPath id={`medal-clip-${id}`}>
             <circle cx="40" cy="40" r="34" />
           </clipPath>
         </defs>
         <circle cx="40" cy="40" r="36" fill={tier.tone.ring} />
-        <circle cx="40" cy="40" r="34" fill={`url(#medal-${tier.name})`} />
+        <circle cx="40" cy="40" r="34" fill={`url(#medal-${id})`} />
         <circle cx="40" cy="40" r="25" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="2 3" />
-        <g clipPath={`url(#medal-clip-${tier.name})`}>
+        <g clipPath={`url(#medal-clip-${id})`}>
           <motion.rect
             x="-40" y="-10" width="22" height="100" fill="#fff" opacity="0.45"
             transform="rotate(25 40 40)"
@@ -95,7 +96,7 @@ function Medal({ tier }: { tier: Tier }) {
           />
         </g>
       </svg>
-      <Trophy className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2" style={{ color: tier.tone.ring }} strokeWidth={2.4} />
+      <Trophy className="absolute left-1/2 top-1/2 h-5 w-5 sm:h-7 sm:w-7 -translate-x-1/2 -translate-y-1/2" style={{ color: tier.tone.ring }} strokeWidth={2.4} />
     </motion.div>
   )
 }
@@ -175,32 +176,33 @@ export function ResultScreen({
           : "Nice. Same time tomorrow?"
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-3 sm:space-y-6">
       {attempt.accuracy >= 60 && <Celebration accuracy={attempt.accuracy} />}
 
       {/* ---------------- Hero ---------------- */}
-      <section aria-labelledby="result-title" className="arena-stage relative overflow-hidden rounded-[28px] px-6 py-8 sm:px-10 sm:py-10">
+      <section aria-labelledby="result-title" className="arena-stage relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:px-10 sm:py-10">
         <StageBackdrop />
 
-        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-center">
-          <div>
+        {/* Below lg the first column dissolves, so the mascot can stand beside the headline and score */}
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 max-lg:grid-rows-[auto_auto_auto_1fr_auto_auto] lg:gap-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-center">
+          <div className="max-lg:contents">
             <motion.div
               initial={reduce ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: EASE_OUT }}
-              className="flex flex-wrap items-center gap-2"
+              className="max-lg:col-span-2 flex flex-wrap items-center gap-1 sm:gap-2"
             >
-              <span className="rounded-full px-3 py-1 text-[12.5px] font-bold" style={{ background: `${tier.tone.to}26`, color: tier.tone.text }}>
+              <span className="rounded-full px-2 py-[3px] text-[11px] sm:px-3 sm:py-1 sm:text-[12.5px] font-bold" style={{ background: `${tier.tone.to}26`, color: tier.tone.text }}>
                 {tier.name}
               </span>
               {isFirstAttempt && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[12.5px] font-semibold text-[#E6DEFF]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#FCD34D]" /> First in the arena today
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-white/[0.08] px-2 py-[3px] text-[11px] sm:px-3 sm:py-1 sm:text-[12.5px] font-semibold text-[#E6DEFF]">
+                  <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#FCD34D]" /> First in the arena today
                 </span>
               )}
               {speedDemon && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F87171]/15 px-3 py-1 text-[12.5px] font-semibold text-[#FECACA]">
-                  <Zap className="h-3.5 w-3.5" /> Speed run
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#F87171]/15 px-2 py-[3px] text-[11px] sm:px-3 sm:py-1 sm:text-[12.5px] font-semibold text-[#FECACA]">
+                  <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Speed run
                 </span>
               )}
             </motion.div>
@@ -210,19 +212,19 @@ export function ResultScreen({
               initial={reduce ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: EASE_OUT, delay: 0.08 }}
-              className="mt-4 text-[34px] sm:text-[44px] font-extrabold leading-[1.05] tracking-[-0.035em] text-white text-balance"
+              className="max-lg:col-start-1 max-lg:row-start-2 mt-3 sm:mt-4 text-[24px] sm:text-[44px] font-extrabold leading-[1.05] tracking-[-0.035em] text-white text-balance"
             >
               {tier.headline}
             </motion.h1>
-            <p className="mt-2 text-[16px] text-[#CFC6EA]">
+            <p className="max-lg:col-start-1 max-lg:row-start-3 mt-1 sm:mt-2 text-[14px] sm:text-[16px] text-[#CFC6EA]">
               {correctCount} of {total} correct in {formatDuration(attempt.time_taken)}.
             </p>
 
-            <div className="mt-7 flex items-center gap-5">
+            <div className="max-lg:col-start-1 max-lg:row-start-4 max-lg:self-end mt-3 sm:mt-7 flex items-center gap-3 sm:gap-5">
               <Medal tier={tier} />
               <div>
-                <p className="text-[13px] font-medium text-[#B9AEDB]">Score</p>
-                <p className="text-[64px] sm:text-[76px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-white">
+                <p className="text-[12px] leading-4 sm:text-[13px] font-medium text-[#B9AEDB]">Score</p>
+                <p className="text-[44px] sm:text-[76px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-white">
                   <CountUp to={attempt.score} />
                 </p>
               </div>
@@ -233,7 +235,7 @@ export function ResultScreen({
               initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.6, duration: 0.5 }}
-              className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] tabular-nums text-[#B9AEDB]"
+              className="max-lg:col-span-2 mt-3 sm:mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] sm:text-[14px] tabular-nums text-[#B9AEDB]"
             >
               <span className="text-[#6EE7B7]">+{correctCount * 100} correct</span>
               <span aria-hidden="true">·</span>
@@ -243,7 +245,7 @@ export function ResultScreen({
             </motion.p>
 
             {/* per-question pips */}
-            <ol className="mt-7 flex flex-wrap gap-2" aria-label="Your answers">
+            <ol className="max-lg:col-span-2 mt-3 sm:mt-7 grid grid-cols-5 gap-1.5 sm:flex sm:flex-wrap sm:gap-2" aria-label="Your answers">
               {ordered.map(({ q, a }, i) => {
                 const state = !a?.selected_option ? "skip" : a.is_correct ? "right" : "wrong"
                 return (
@@ -261,7 +263,7 @@ export function ResultScreen({
                         if (id) document.getElementById(`review-${id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
                       }}
                       aria-label={`Question ${i + 1}: ${state === "right" ? "correct" : state === "wrong" ? "wrong" : "skipped"}`}
-                      className={`flex h-11 items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold transition-colors cursor-pointer ${
+                      className={`flex h-10 w-full items-center justify-center gap-1 sm:h-11 sm:w-auto sm:gap-2 rounded-xl border px-1 sm:px-3 text-[13px] font-semibold transition-colors cursor-pointer ${
                         state === "right"
                           ? "border-[#34D399]/30 bg-[#34D399]/12 text-[#A7F3D0] hover:bg-[#34D399]/20"
                           : state === "wrong"
@@ -278,33 +280,33 @@ export function ResultScreen({
             </ol>
           </div>
 
-          <div className="flex flex-col items-center">
-            <div className="mb-3">
+          <div className="max-lg:col-start-2 max-lg:row-start-2 max-lg:row-span-3 max-lg:w-[116px] max-[340px]:!w-[96px] sm:max-lg:w-[180px] mt-3 lg:mt-0 flex flex-col items-center justify-end max-sm:[&_.arena-bubble]:px-2.5 max-sm:[&_.arena-bubble]:py-1.5 max-sm:[&_.arena-bubble]:text-[11.5px] max-lg:[&_.arena-bubble]:w-fit max-lg:[&_.arena-bubble]:text-balance">
+            <div className="mb-2.5 sm:mb-3">
               <MascotBubble>{bubble}</MascotBubble>
             </div>
-            <ArenaMascot mood={tier.mood} size={170} className="max-lg:!h-auto max-lg:!w-[118px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
+            <ArenaMascot mood={tier.mood} size={170} className="max-lg:!h-auto max-lg:!w-[118px] max-sm:!w-[76px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
           </div>
         </div>
 
-        <div className="relative mt-9 flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_48px] gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+        <div className="relative mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 sm:mt-9 sm:gap-4 sm:pt-6 sm:flex-row sm:items-center">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] gap-2 sm:flex sm:flex-wrap sm:gap-3">
             <button
               type="button"
               onClick={postToFeed}
-              className="col-span-3 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-bold text-[#1E1640] shadow-[0_12px_30px_-12px_rgba(167,139,250,0.8)] transition-[background-color,transform] hover:bg-[#EDE7FF] active:scale-[0.97] cursor-pointer"
+              className="col-span-3 inline-flex h-11 sm:h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-[15px] font-bold text-[#1E1640] shadow-[0_12px_30px_-12px_rgba(167,139,250,0.8)] transition-[background-color,transform] hover:bg-[#EDE7FF] active:scale-[0.97] cursor-pointer"
             >
               <PenLine className="h-4 w-4" /> {isWin ? "Post your win" : "Post to feed"}
             </button>
             <Link
               href="/leaderboard"
-              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08]"
+              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] max-sm:!h-11"
             >
               <Trophy className="h-4 w-4 shrink-0 max-[400px]:hidden" /> Leaderboard
             </Link>
             <button
               type="button"
               onClick={onShare}
-              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] cursor-pointer"
+              className="min-w-0 inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-white/15 px-3 sm:px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.08] cursor-pointer max-sm:!h-11"
             >
               <Share2 className="h-4 w-4" /> {shared === "copied" ? "Copied" : "Share"}
             </button>
@@ -313,12 +315,12 @@ export function ResultScreen({
               onClick={toggleMute}
               aria-pressed={isMuted}
               aria-label={isMuted ? "Turn sound on" : "Mute sound"}
-              className="grid h-12 w-12 place-items-center rounded-2xl border border-white/15 text-[#CFC6EA] transition-colors hover:bg-white/[0.08] cursor-pointer"
+              className="grid h-11 w-11 sm:h-12 sm:w-12 place-items-center rounded-2xl border border-white/15 text-[#CFC6EA] transition-colors hover:bg-white/[0.08] cursor-pointer"
             >
               {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
           </div>
-          <p className="flex items-center gap-2 text-[14px] text-[#B9AEDB] sm:ml-auto">
+          <p className="flex items-center gap-1.5 max-sm:justify-center text-[13px] sm:gap-2 sm:text-[14px] text-[#B9AEDB] sm:ml-auto">
             <Clock3 className="h-4 w-4" /> Next arena in <span className="font-semibold tabular-nums text-white">{countdown}</span>
           </p>
         </div>
@@ -327,7 +329,7 @@ export function ResultScreen({
       {/* ---------------- Review ---------------- */}
       {questions.length > 0 && (
         <section aria-labelledby="review-title" className="rounded-[24px] border border-[#ECE6FA] bg-white p-3 sm:p-4 dark:border-[#2D2B3B] dark:bg-[#0B0A10]">
-          <div className="flex items-baseline justify-between px-3 pb-3 pt-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pb-3 pt-2">
             <h2 id="review-title" className="text-[18px] font-bold text-[#17152F] dark:text-white">Review your answers</h2>
             <p className="text-[13px] text-[#6B6584] dark:text-gray-400 tabular-nums">
               {correctCount} right · {wrongCount} wrong · {skippedCount} skipped

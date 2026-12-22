@@ -29,7 +29,8 @@ export function ProfileDashboard({
   followersCount, 
   followingCount, 
   isCurrentUser,
-  currentUserId
+  currentUserId,
+  isFollowing = false
 }: { 
   profile: any, 
   posts?: any[], 
@@ -38,7 +39,9 @@ export function ProfileDashboard({
   followersCount: number, 
   followingCount: number, 
   isCurrentUser: boolean,
-  currentUserId: string
+  currentUserId: string,
+  /** Does the viewer already follow this person? */
+  isFollowing?: boolean
 }) {
   const cacheKey = `profile_meta_${profile?.id || 'unknown'}`
   const cached = getCacheEntry<any>(cacheKey, 120_000, currentUserId, false)
@@ -311,15 +314,14 @@ export function ProfileDashboard({
               <EditProfileDialog profile={profileState} />
             ) : (
               <>
-                <Link
-                  href={`/messages?userId=${profileState?.id}`}
-                  aria-label="Message"
-                  className="grid place-items-center w-9 h-9 rounded-full border border-[#cfd9de] dark:border-[#536471] text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
-                >
-                  <MessageCircle className="w-[18px] h-[18px]" />
+                <Link href={`/messages?userId=${profileState?.id}`} className="message-btn">
+                  <MessageCircle className="w-[17px] h-[17px] max-[379px]:hidden" strokeWidth={2.2} aria-hidden="true" />
+                  Message
                 </Link>
                 <FollowButton
                   targetUserId={profileState?.id}
+                  viewerId={currentUserId || ''}
+                  initialIsFollowing={isFollowing}
                   onFollowChange={(isFollowing) => setFollowersCountState(prev => prev + (isFollowing ? 1 : -1))}
                 />
               </>

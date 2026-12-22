@@ -827,3 +827,36 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 @keyframes ep-out{from{transform:none}to{transform:translate3d(100%,0,0)}}
 @keyframes ep-up{from{transform:translate3d(0,100%,0)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.ep-popup,.ep-form,.ep-backdrop{transition:none}.ep-screen,.ep-screen[data-out],.ep-ask{animation-duration:1ms}}
+
+/* Chat: the conversation slides in on phones, new bubbles rise into place */
+@media (max-width:767px){.chat-view{animation:chat-enter .26s cubic-bezier(.22,1,.36,1)}}
+@keyframes chat-enter{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
+.chat-in{animation:chat-in .24s cubic-bezier(.22,1,.36,1)}
+@keyframes chat-in{from{transform:translateY(10px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.chat-view,.chat-in{animation:none}}
+
+/* Profile actions: Message and Follow. One height, one press; Follow swaps its label in place */
+.message-btn,.follow-btn{height:36px;border-radius:999px;font-size:14.5px;font-weight:700;letter-spacing:-.005em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .18s,border-color .18s,color .18s}
+.message-btn:active,.follow-btn:active{transform:scale(.95);transition-duration:.08s,.18s,.18s,.18s}
+.message-btn{display:inline-flex;align-items:center;gap:6px;padding:0 15px;border:1px solid #cfd9de;color:#0f1419}
+.dark .message-btn{border-color:#536471;color:#e7e9ea}
+.follow-btn{display:inline-grid;align-items:center;overflow:hidden;padding:0 15px;border:1px solid #7c3aed;background:#7c3aed;color:#fff}
+.follow-btn[data-on]{background:transparent;border-color:#cfd9de;color:#0f1419}
+.dark .follow-btn[data-on]{border-color:#536471;color:#e7e9ea}
+@media (max-width:349px){.message-btn,.follow-btn{padding:0 11px;font-size:14px}}
+.follow-face{grid-area:1/1;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .16s}
+.follow-face:not([data-face=follow]){opacity:0;transform:translateY(100%)}
+.follow-btn[data-on] [data-face=follow]{opacity:0;transform:translateY(-100%)}
+.follow-btn[data-on] [data-face=following]{opacity:1;transform:none}
+.follow-check path{stroke-dasharray:24;stroke-dashoffset:24}
+.follow-btn[data-on] .follow-check path{stroke-dashoffset:0;transition:stroke-dashoffset .3s .1s ease-out}
+@media (hover:hover){
+  .message-btn:hover{background:rgba(15,20,25,.05)}
+  .dark .message-btn:hover{background:rgba(231,233,234,.08)}
+  .follow-btn:not([data-on]):hover{background:#6d28d9;border-color:#6d28d9}
+  .follow-btn[data-on]:hover{border-color:#fda4af;background:rgba(244,63,94,.08);color:#be123c}
+  .dark .follow-btn[data-on]:hover{border-color:#9f1239;color:#fb7185}
+  .follow-btn[data-on]:hover [data-face=following]{opacity:0;transform:none}
+  .follow-btn[data-on]:hover [data-face=unfollow]{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion:reduce){.message-btn,.follow-btn,.follow-face,.follow-check path{transition:none!important}}

@@ -60,7 +60,7 @@ export function ArenaTopBar({
       </form>
 
       {/* Right: Quick Stats Pills & Profile Avatar */}
-      <div className="flex items-center gap-2 sm:gap-3 justify-start md:justify-end w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar max-md:[&>div]:px-2.5 max-md:[&>div]:py-1.5 max-md:[&>div]:rounded-xl">
+      <div className="flex items-center gap-2 sm:gap-3 justify-start md:justify-end w-full md:w-auto shrink-0 overflow-x-auto no-scrollbar [&>div]:shrink-0 [&>div]:whitespace-nowrap max-md:[&>div]:px-2.5 max-md:[&>div]:py-1.5 max-md:[&>div]:rounded-xl">
         {/* Streak Pill */}
         <div className="bg-white border border-[#EBE6F7] rounded-2xl px-3.5 py-2 flex items-center gap-2 shadow-xs shadow-purple-900/5 select-none hover:border-purple-200 transition-colors">
           <StreakFlame days={streak} className="w-4 h-4" />
