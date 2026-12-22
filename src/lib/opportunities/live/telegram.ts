@@ -152,6 +152,12 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
     deadline = new Date(posted.getTime() + (category === "Internships" || category === "Jobs" ? 30 : 21) * DAY)
   }
 
+  // Not for students: asks for years of experience, or only for batches that graduated long ago
+  const years = Number(get("experience", "experience required", "work experience")?.match(/\d+/)?.[0] ?? 0)
+  if (years >= 3) return null
+  const batchYears = (get(...WHO_KEYS)?.match(/\b20\d\d\b/g) ?? []).map(Number)
+  if (batchYears.length && Math.max(...batchYears) < new Date().getUTCFullYear() - 1) return null
+
   const location = get("location", "locations", "work location")
   const remote = /remote|online|work from home|wfh/i.test(location || "")
   const mode: OpportunityMode = remote || !location ? (category === "Internships" || category === "Jobs" ? "Hybrid" : "Online") : "Offline"

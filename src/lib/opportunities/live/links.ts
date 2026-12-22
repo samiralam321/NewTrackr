@@ -10,6 +10,11 @@ import type { Opportunity } from "../types"
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
 const WAIT_MS = 3500
 
+// What careers sites say on a job that has ended. Some sites keep this text hidden inside open jobs too, so it
+// only counts when the page has no job data (the JobPosting block that sites publish for search engines).
+const CLOSED = /\b(this )?(job|position|posting|role|requisition|opportunity|vacancy)( you are [\w ]{3,30})? (is|has been|was) (no longer (active|available|open|accepting applications)|closed|filled|expired|removed)|no longer accepting applications|(registrations?|applications?) (are|is|have|has)( now| been)? closed/i
+const JOB_DATA = /"@type"\s*:\s*\[?\s*"JobPosting"/
+
 type LinkInfo = { url: string; gone: boolean; organizer?: string; logo?: string; deadline?: string }
 
 // Sites whose name is worth showing when the post names no organiser
@@ -36,21 +41,32 @@ function isPublic(url: string): boolean {
 async function inspect(link: string): Promise<LinkInfo> {
   let url = link
   let status = 0
+  let html = ""
   // Sent back to the careers search page: that job no longer exists
   const jobId = isPublic(link) ? new URL(link).pathname.match(/\/(\d{5,})\/?$/)?.[1] : undefined
   for (let hop = 0; hop < 6; hop++) {
     if (!isPublic(url)) return { url: link, gone: false }
     const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(8000) })
-    void res.body?.cancel().catch(() => {})
     status = res.status
     const next = res.headers.get("location")
-    if (status < 300 || status >= 400 || !next) break
+    if (status < 300 || status >= 400 || !next) {
+      if (status === 200 && /html/.test(res.headers.get("content-type") || "")) html = await res.text().catch(() => "")
+      else void res.body?.cancel().catch(() => {})
+      break
+    }
+    void res.body?.cancel().catch(() => {})
     url = new URL(next, url).toString()
     if (jobId && hostOf(url) === hostOf(link) && !url.includes(jobId)) return { url: link, gone: true }
   }
 
-  const gone = status === 404 || status === 410
+  // "Too many requests": says nothing about the job, so don't remember it as an answer
+  if (status === 429 || status === 999) throw new Error(`${hostOf(url)} -> ${status}`)
+  const hasJobData = JOB_DATA.test(html)
+  const visible = hasJobData ? "" : html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+  const gone = status === 404 || status === 410 || CLOSED.test(visible)
   const info: LinkInfo = { url, gone, organizer: SITES[hostOf(url)] }
+  const until = hasJobData ? html.match(/"validThrough"\s*:\s*"([^"]+)"/)?.[1] : undefined
+  if (until && !Number.isNaN(Date.parse(until))) info.deadline = new Date(until).toISOString()
 
   const unstopId = hostOf(url) === "unstop.com" ? new URL(url).pathname.match(/-(\d{5,})\/?$/)?.[1] : undefined
   if (unstopId) {
@@ -68,7 +84,7 @@ async function inspect(link: string): Promise<LinkInfo> {
   return info
 }
 
-const lookUp = unstable_cache(inspect, ["opportunity-link-v2"], { revalidate: 6 * 3600 })
+const lookUp = unstable_cache(inspect, ["opportunity-link-v4"], { revalidate: 3600 })
 
 export async function withLinkDetails(list: Opportunity[]): Promise<Opportunity[]> {
   const lookUps = list.map(o => lookUp(o.application_url).catch(() => null))
@@ -80,6 +96,9 @@ export async function withLinkDetails(list: Opportunity[]): Promise<Opportunity[
       new Promise<null>(r => setTimeout(() => r(null), WAIT_MS)),
     ])
     if (info?.gone) return null
+    // LinkedIn often refuses to be checked, and its jobs close fast: after two weeks an unchecked one is left out
+    const age = Date.now() - Date.parse(o.created_at)
+    if (!info && /linkedin\.com\/jobs\//.test(o.application_url) && age > 14 * 86_400_000) return null
     const organizer = o.organizer || info?.organizer || "Open to students"
     const site = info ? hostOf(info.url) : ""
     return {

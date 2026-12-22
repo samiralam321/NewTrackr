@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Award, Loader2, RefreshCw } from "lucide-react"
 import { AnimatePresence, motion } from "framer-motion"
 import type { Opportunity, OpportunityCategory, OpportunityMode, OpportunityStats } from "@/lib/opportunities/types"
@@ -14,10 +14,10 @@ import { TopCompanies } from "./top-companies"
 type Sort = 'most-relevant' | 'closing-soon' | 'latest'
 type Location = 'All' | 'India' | 'International' | 'Remote'
 type SourceReport = { name: string; count: number; ok: boolean }
-type ApiResult = { opportunities: Opportunity[]; total: number; stats: OpportunityStats; sources?: SourceReport[]; fetchedAt?: number; servedAt?: number }
+type ApiResult = { opportunities: Opportunity[]; total: number; stats: OpportunityStats; sources?: SourceReport[]; fetchedAt?: number; servedAt?: number; version?: string }
 
 const PAGE = 20
-const REFRESH_MS = 2 * 60 * 1000 // new posts appear by themselves while the page is open
+const REFRESH_MS = 20 * 1000 // new posts appear by themselves while the page is open
 
 /** Contests from Codeforces, LeetCode... begin at a set time; everything else has a date to apply by. */
 const startsAtSetTime = (o: Opportunity) => !!o.start_date && o.start_date === o.registration_deadline
@@ -120,36 +120,44 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     return () => { alive = false }
   }, [query, reloadTick])
 
-  // Keep the list current by itself: every two minutes, on coming back to the app, and once straight away when
-  // the server's answer was an old copy. New items slide in on top of whatever has been loaded already.
-  const servedAt = result?.key === query ? result.data.servedAt : undefined
+  // Live updates: every 20 seconds (and on coming back to the app) a tiny request asks whether anything was
+  // added or closed. Only then is the list loaded again, so an open page costs almost no data.
+  const [now, setNow] = useState(() => Date.now())
+  const versionRef = useRef<string | null>(null)
+  const servedAtRef = useRef(0)
   useEffect(() => {
-    if (!servedAt) return
+    servedAtRef.current = result?.data.servedAt ?? 0
+    versionRef.current = result?.data.version ?? null
+  }, [result])
+  useEffect(() => {
     let alive = true
-    let last = Date.now()
-    const refresh = async () => {
-      if (document.visibilityState !== 'visible' || navigator.onLine === false) return
-      last = Date.now()
+    let busy = false
+    const check = async () => {
+      if (busy || document.visibilityState !== 'visible' || navigator.onLine === false) return
+      busy = true
+      setNow(Date.now())
       try {
-        const res = await fetch(`/api/opportunities?${query}`)
+        const { version } = await fetch('/api/opportunities/version').then(r => r.json()) as { version: string | null }
+        const old = Date.now() - servedAtRef.current > 5 * 60_000
+        if (!alive || !version || (version === versionRef.current && !old)) return
+        const res = await fetch(`/api/opportunities?${query}&v=${version}${old ? `.${Math.floor(Date.now() / 300_000)}` : ''}`)
         if (!res.ok || !alive) return
         const fresh: ApiResult = await res.json()
-        if (!alive || !fresh.opportunities?.length) return
+        if (!alive || !Array.isArray(fresh.opportunities)) return
         setCacheEntry(`opps_v5_${query}`, fresh)
         setResult(prev => {
-          if (!prev || prev.key !== query) return prev
+          if (prev && prev.key !== query) return prev
           const ids = new Set(fresh.opportunities.map(o => o.id))
-          const rest = prev.data.opportunities.length > PAGE ? prev.data.opportunities.filter(o => !ids.has(o.id)) : []
-          return { key: query, data: { ...fresh, opportunities: [...fresh.opportunities, ...rest] } }
+          const more = prev && prev.data.opportunities.length > PAGE ? prev.data.opportunities.slice(PAGE).filter(o => !ids.has(o.id)) : []
+          return { key: query, data: { ...fresh, opportunities: [...fresh.opportunities, ...more] } }
         })
-      } catch {}
+      } catch {} finally { busy = false }
     }
-    const oldCopy = Date.now() - servedAt > 90_000
-    const t = setTimeout(refresh, oldCopy ? 5000 : REFRESH_MS)
-    const onShow = () => { if (document.visibilityState === 'visible' && Date.now() - last > 60_000) void refresh() }
-    document.addEventListener('visibilitychange', onShow)
-    return () => { alive = false; clearTimeout(t); document.removeEventListener('visibilitychange', onShow) }
-  }, [servedAt, query])
+    const first = setTimeout(check, 1500)
+    const every = setInterval(check, REFRESH_MS)
+    document.addEventListener('visibilitychange', check)
+    return () => { alive = false; clearTimeout(first); clearInterval(every); document.removeEventListener('visibilitychange', check) }
+  }, [query])
 
   // Reset paging whenever the filters change
   useEffect(() => {
@@ -206,7 +214,8 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
 
   const data = result?.data
   const loading = !data || (result?.key !== query && !error)
-  const list = data?.opportunities ?? []
+  // Anything whose closing time passes while the page is open disappears too
+  const list = (data?.opportunities ?? []).filter(o => new Date(o.registration_deadline).getTime() > now)
   const activeFilters = (mode !== 'All' ? 1 : 0) + (location !== 'All' ? 1 : 0) + (paidOnly ? 1 : 0)
 
   const resetAll = () => {
@@ -437,14 +446,14 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
             })}
           </ul>
 
-          {data && list.length < data.total && (
+          {data && data.opportunities.length < data.total && (
             <button
               type="button"
               onClick={loadMore}
               disabled={moreLoading}
               className="w-full h-14 text-[15px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border-b border-[#eff3f4] dark:border-[#2f3336] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              {moreLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading</> : `Show more (${data.total - list.length})`}
+              {moreLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading</> : `Show more (${data.total - data.opportunities.length})`}
             </button>
           )}
         </>

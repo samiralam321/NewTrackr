@@ -19,29 +19,44 @@ const COURSE_SELLER = /(academy|academi\w*|edu-?tech|\bedu\b|skill(s|umni)?\b|tr
 
 // Events that are not for tech students, or are a college's internal test
 const OFF_TOPIC_EVENT =
-  /\b(quiz|auction|elocution|anthem|raffle|brand\w*|marketing|sales|crisis|portfolio|equit(y|ies)|stock|olympiad|case (competition|study)|debate|poster|dance|music|photograph\w*|essay|voice recording|mock|assessment|entrance|admission|drawing|fashion|teens?|high school|school students)\b/i
+  /\b(quiz|auction|elocution|anthem|raffle|brand\w*|marketing|sales|crisis|portfolio|equit(y|ies)|stock|olympiad|case (competition|study)|debate|poster|dance|music|photograph\w*|essay|garbage|art and|larp\w*|voice recording|mock|assessment|entrance|admission|drawing|fashion|teens?|high school|school students)\b/i
 
 const MIN_POPULARITY: Record<string, number> = {
-  Devpost: 120, // registrations
+  Devpost: 400, // registrations
   Unstop: 90, // registrations x 3 + views / 200
 }
 
+// Small events are worth it when a well-known college or community runs them
+const KNOWN_HOST = /\b(iit|nit|iiit|bits|indian institute of|national institute of|delhi technological|dtu|nsut|acm|ieee|gdgc?|google|microsoft|army institute)\b/i
+// Employers worth showing even when the listing doesn't mention the pay
+const KNOWN_EMPLOYER = /\b(google|microsoft|amazon|aws|apple|meta|nvidia|ibm|oracle|samsung|adobe|visa|phonepe|flipkart|atlassian|salesforce|intel|cisco|uber|zomato|swiggy|razorpay|cred|paytm|deloitte|accenture|infosys|tcs|wipro|goldman|jp ?morgan|walmart|qualcomm|rubrik|siemens|thales|paypal|indian army|isro|drdo|tata|reliance|jio|bosch|honeywell|sap|dell|hp|servicenow|zoho|freshworks|meesho|myntra|groww|juspay|zepto)\b/i
+const MIN_STIPEND = 5000 // rupees a month
+
+/** Paid properly, or by an employer everyone knows. Unpaid "internships" are mostly certificate sellers. */
+function paidInternship(o: Opportunity): boolean {
+  if (KNOWN_EMPLOYER.test(o.organizer)) return true
+  if (!o.stipend) return false
+  const amounts = (o.stipend.match(/\d[\d,]*/g) ?? []).map(n => Number(n.replace(/,/g, "")))
+  return !/₹|inr|rs/i.test(o.stipend) || Math.max(0, ...amounts) >= MIN_STIPEND
+}
+
 function worthwhile(o: Opportunity): boolean {
-  if (o.is_curated) return true
   const title = o.title
+  // Channel posts are already picked for students; only clearly non-tech jobs are left out
+  if (o.is_curated) return !["Jobs", "Internships"].includes(o.category) || !NON_TECH_ROLE.test(title) || TECH.test(title)
   const minPop = MIN_POPULARITY[o.source_name]
   if (minPop !== undefined && (o.popularity ?? 0) < minPop) return false
 
   switch (o.category) {
     case "Internships":
-      return TECH.test(title) && !NON_TECH_ROLE.test(title) && !COURSE_SELLER.test(o.organizer)
+      return TECH.test(title) && !NON_TECH_ROLE.test(title) && !COURSE_SELLER.test(o.organizer) && paidInternship(o)
     case "Scholarships":
       // Most listed "scholarships" are course promotions; keep only ones with real traction
       return /scholarship|fellowship|grant/i.test(title) && !COURSE_SELLER.test(`${o.organizer} ${title}`) && (o.popularity ?? 0) >= 300
     case "Student Programs":
       return TECH.test(title) && !OFF_TOPIC_EVENT.test(title) && !COURSE_SELLER.test(o.organizer)
     case "Hackathons":
-      return !OFF_TOPIC_EVENT.test(title)
+      return !OFF_TOPIC_EVENT.test(title) && !/fashion/i.test(title) && (o.source_name !== "Unstop" || (o.popularity ?? 0) >= 400 || KNOWN_HOST.test(o.organizer))
     default:
       return true
   }

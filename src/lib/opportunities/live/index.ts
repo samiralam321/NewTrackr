@@ -23,7 +23,7 @@ export type SourceReport = { name: string; count: number; ok: boolean }
 
 const REVALIDATE_SECONDS = 1800
 const MEMORY_TTL_MS = 10 * 60 * 1000
-const TELEGRAM_TTL_MS = 60 * 1000 // new posts should show up as soon as they are out
+const TELEGRAM_TTL_MS = 15 * 1000 // new posts should show up as soon as they are out
 const TIMEOUT_MS = 15000 // a slow source keeps loading in the background
 const WAIT_MS = 4500 // ...but a request never waits longer than this
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
@@ -448,10 +448,27 @@ export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sou
       }
     })
   )
-  const kept = results.map(r => ({ ...r, data: keepWorthwhile(r.data) }))
+  // The same Unstop event found twice: keep the channel's copy
+  const picked = new Set(results.flatMap(r => r.data).filter(o => o.is_curated).map(o => o.official_url.match(/unstop\.com\/.*-(\d{5,})/)?.[1]).filter(Boolean))
+  const kept = results.map(r => ({ ...r, data: keepWorthwhile(r.data).filter(o => o.is_curated || !picked.has(o.id.replace("unstop-", ""))) }))
   return {
     data: capPerOrganizer(kept.flatMap(r => r.data)),
     sources: kept.map(r => ({ name: r.name, count: r.data.length, ok: r.ok })),
     fetchedAt: Math.min(...results.map(r => r.at)),
   }
+}
+
+/** Changes whenever a channel listing is added or taken away. */
+export async function getPicksVersion(): Promise<string | null> {
+  const source = SOURCES.find(s => s.name === "Picks")!
+  const cached = sourceMemo.get(source.name)
+  const list = cached && Date.now() - cached.at < TELEGRAM_TTL_MS ? cached.data : await refresh(source.name, source.run)
+  return list.length ? picksVersion(keepWorthwhile(list)) : null
+}
+
+export function picksVersion(list: Opportunity[]): string {
+  const open = list.filter(o => o.is_curated && Date.parse(o.registration_deadline) > Date.now())
+  let hash = 0
+  for (const ch of open.map(o => o.id).sort().join()) hash = (hash * 31 + ch.charCodeAt(0)) | 0
+  return `${open.length}-${(hash >>> 0).toString(36)}`
 }

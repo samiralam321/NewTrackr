@@ -2,7 +2,7 @@ import { Opportunity, OpportunityFilterParams, OpportunityStats } from "../types
 import { VERIFIED_OPPORTUNITIES } from "../data/verified-opportunities"
 import { computeDaysRemaining, computeDynamicStatus } from "../validators"
 import { deduplicateOpportunities } from "../deduplication"
-import { getLiveOpportunities, type SourceReport } from "../live"
+import { getLiveOpportunities, picksVersion, type SourceReport } from "../live"
 
 const INDIAN_PLACES = /india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|nationwide/i
 
@@ -16,6 +16,8 @@ export type OpportunitiesResult = {
   fetchedAt: number
   /** When this answer was made; the app asks again if it got an old copy */
   servedAt: number
+  /** Same value as /api/opportunities/version when this list is up to date */
+  version: string
 }
 
 /** Higher is better: interest from the source, a bit of urgency, featured events. */
@@ -37,7 +39,7 @@ async function loadDataset(): Promise<{ data: Opportunity[]; sources: SourceRepo
       // A guessed cut-off can hide an old post, but never marks it "closing soon"
       return { ...o, status: o.deadline_estimated && status !== "Expired" ? "Active" as const : status }
     })
-    .filter(o => o.status !== "Expired")
+    .filter(o => o.status !== "Expired" && Date.parse(o.registration_deadline) > Date.now())
   return { data, sources: live.sources, fetchedAt: live.fetchedAt }
 }
 
@@ -124,6 +126,7 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
     sources,
     fetchedAt,
     servedAt: Date.now(),
+    version: picksVersion(data),
   }
 }
 
