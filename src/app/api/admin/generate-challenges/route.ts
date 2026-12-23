@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { validateAdminSecret } from '@/lib/security/api-security'
+import { validateAdminSecret } from '@/lib/security/admin-secret'
 
 export const dynamic = 'force-dynamic'
 

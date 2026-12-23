@@ -5,6 +5,7 @@
  * The composer keeps its own text and the messages are memoised, so typing never redraws the thread.
  */
 
+import { smallImage } from "@/lib/small-image"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, MoreVertical, RotateCw, Smile, UserRound, UserX } from "lucide-react"
@@ -58,8 +59,8 @@ const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emo
 /* ------------------------------------------------------------------ */
 
 export function ChatView({
-  person, meId, messages, loading, online, typing, uploading,
-  onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock,
+  person, meId, messages, loading, online, typing, uploading, hasOlder,
+  onOlder, onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock,
 }: {
   person: ChatPerson
   meId?: string
@@ -68,6 +69,9 @@ export function ChatView({
   online: boolean
   typing: boolean
   uploading: boolean
+  /** Earlier messages exist that are not loaded yet */
+  hasOlder: boolean
+  onOlder: () => void
   onBack: () => void
   onSend: (text: string) => void
   onTyping: () => void
@@ -119,11 +123,23 @@ export function ChatView({
   const count = messages.length
   const lastMine = count > 0 && messages[count - 1].sender_id === meId
   const seen = useRef(0)
+  // The first message on the page and where it ended, so that loading earlier ones above it does not move it (its
+  // end: the date above it can go away when the earlier ones are from the same day)
+  const oldest = useRef<{ row: Element; y: number } | null>(null)
+  const noteOldest = () => {
+    const row = scroller.current?.querySelector("ol > li")
+    oldest.current = row ? { row, y: row.getBoundingClientRect().bottom } : null
+  }
   useLayoutEffect(() => {
     const box = scroller.current
     if (!box) return
     const first = seen.current === 0
     seen.current = count
+    const was = oldest.current
+    const added = !first && !!was?.row.isConnected && box.querySelector("ol > li") !== was.row
+    if (added) box.scrollTop += was.row.getBoundingClientRect().bottom - was.y
+    noteOldest()
+    if (added) return
     if (first) box.scrollTop = box.scrollHeight
     else if (atEnd.current || lastMine) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" })
   }, [count, lastMine, typing, loading])
@@ -134,6 +150,8 @@ export function ChatView({
     const gap = box.scrollHeight - box.scrollTop - box.clientHeight
     atEnd.current = gap < 80
     setAway(gap > 320)
+    noteOldest()
+    if (hasOlder && box.scrollTop < 600) onOlder()
   }
 
   return (
@@ -181,7 +199,9 @@ export function ChatView({
       <div className="relative flex-1 min-h-0">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto overscroll-contain no-scrollbar">
           <div className="min-h-full flex flex-col justify-end px-3 md:px-5 pb-3">
-            <PersonCard person={person} />
+            {hasOlder
+              ? <div className="grid place-items-center h-16" aria-label="Loading earlier messages"><Loader2 className={`w-5 h-5 animate-spin ${MUTED}`} /></div>
+              : <PersonCard person={person} />}
             {loading ? (
               <ThreadSkeleton />
             ) : (
@@ -312,7 +332,7 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
         ) : (
           <button type="button" onClick={() => openImage(image)} aria-label="Open photo" className={`block overflow-hidden rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer active:opacity-90 ${corners}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
-            <img src={image} alt="Shared photo" loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
+            <img src={smallImage(image, 1080)} alt="Shared photo" loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
           </button>
         )
       ) : contact ? (

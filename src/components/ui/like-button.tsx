@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react'
 import { Heart } from 'lucide-react'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ActionTooltip } from '@/components/ui/action-tooltip'
 
 interface LikeButtonProps {
@@ -20,17 +19,13 @@ export function LikeButton({
   disabled = false,
   className = ''
 }: LikeButtonProps) {
-  const [prevCount, setPrevCount] = useState(likesCount)
-  const [direction, setDirection] = useState<number>(1)
+  // `from`: the number that rolls out of view while the new one rolls in
+  const [roll, setRoll] = useState<{ count: number; from: number | null }>({ count: likesCount, from: null })
   const [hasInteracted, setHasInteracted] = useState(false)
   const [likeAnimCount, setLikeAnimCount] = useState(0)
-  const shouldReduceMotion = useReducedMotion()
 
-  // Update roll direction synchronously on prop change so exit/enter match direction immediately
-  if (likesCount !== prevCount) {
-    setDirection(likesCount > prevCount ? 1 : -1)
-    setPrevCount(likesCount)
-  }
+  if (likesCount !== roll.count) setRoll({ count: likesCount, from: roll.count })
+  const way = roll.from !== null && likesCount < roll.from ? 'down' : 'up'
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
@@ -43,7 +38,7 @@ export function LikeButton({
     onToggle(e)
   }
 
-  const shouldAnimateHeart = hasInteracted && isLiked && !shouldReduceMotion
+  const shouldAnimateHeart = hasInteracted && isLiked
 
   return (
     <button
@@ -81,51 +76,10 @@ export function LikeButton({
 
       {/* Vertical Rolling Counter (Zero-Layout-Shift Grid Stack) */}
       <div className="relative overflow-hidden h-[20px] min-w-[14px] inline-grid items-center justify-items-center leading-none">
-        <AnimatePresence mode="sync" custom={direction} initial={false}>
-          <motion.span
-            key={likesCount}
-            custom={direction}
-            variants={
-              shouldReduceMotion
-                ? {
-                    initial: { opacity: 0 },
-                    animate: { opacity: 1 },
-                    exit: { opacity: 0 },
-                  }
-                : {
-                    initial: (dir: number) => ({
-                      y: dir > 0 ? '100%' : '-100%',
-                      opacity: 0,
-                    }),
-                    animate: {
-                      y: '0%',
-                      opacity: 1,
-                    },
-                    exit: (dir: number) => ({
-                      y: dir > 0 ? '-100%' : '100%',
-                      opacity: 0,
-                    }),
-                  }
-            }
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={
-              shouldReduceMotion
-                ? { duration: 0.12 }
-                : {
-                    duration: 0.22,
-                    ease: [0.22, 1, 0.36, 1],
-                  }
-            }
-            style={{ willChange: 'transform, opacity' }}
-            className={`col-start-1 row-start-1 tabular-nums text-[14px] font-medium leading-none block select-none ${
-              isLiked ? 'text-[#F91880]' : 'text-inherit'
-            }`}
-          >
-            {likesCount}
-          </motion.span>
-        </AnimatePresence>
+        {roll.from !== null && (
+          <span key={`out-${roll.from}-${likesCount}`} aria-hidden="true" data-way={way} className={`like-roll-out col-start-1 row-start-1 tabular-nums text-[14px] font-medium leading-none block select-none ${isLiked ? 'text-[#F91880]' : 'text-inherit'}`}>{roll.from}</span>
+        )}
+        <span key={likesCount} data-way={way} className={`${roll.from !== null ? 'like-roll-in' : ''} col-start-1 row-start-1 tabular-nums text-[14px] font-medium leading-none block select-none ${isLiked ? 'text-[#F91880]' : 'text-inherit'}`}>{likesCount}</span>
       </div>
     </button>
   )

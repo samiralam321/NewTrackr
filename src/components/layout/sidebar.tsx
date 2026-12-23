@@ -8,8 +8,8 @@ import { AppearanceSheet } from "@/components/settings/appearance-sheet"
 import { tapTab, useShownPath } from "@/lib/nav/tabs"
 import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { createClient } from "@/lib/supabase/client"
-import { useEffect, useState } from "react"
-import { motion } from "framer-motion"
+import { useEffect, useState, useSyncExternalStore } from "react"
+import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel, mergeStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
@@ -28,9 +28,10 @@ export function Sidebar({ profile }: { profile?: any }) {
   const [profileState, setProfileState] = useState(profile)
   const unreadCount = useUnreadNotifications(profile?.id)
   const unreadMessagesCount = useUnreadMessages(profile?.id)
-  const [activeDays, setActiveDays] = useState([false, false, false, false, false, false, false])
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
   const supabase = createClient()
+  // Phones have this menu in the page too, only hidden: there it must not load anything
+  const shown = useSyncExternalStore(subscribeLayoutWidth, () => layoutWidth() >= 768, () => false)
 
   // Contact Creator states
   const [isContactOpen, setIsContactOpen] = useState(false)
@@ -83,6 +84,7 @@ export function Sidebar({ profile }: { profile?: any }) {
 
   // Eagerly prefetch primary application routes in background for instant 0ms navigation
   useEffect(() => {
+    if (!shown) return
     const primaryRoutes = [
       '/dashboard',
       '/profile',
@@ -98,7 +100,7 @@ export function Sidebar({ profile }: { profile?: any }) {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 3000 }) : run()), 1200)
     return () => clearTimeout(t)
-  }, [router])
+  }, [router, shown])
 
   const confirmLogout = async () => {
     clearTrackrClientCaches()
@@ -115,37 +117,7 @@ export function Sidebar({ profile }: { profile?: any }) {
 
 
   useEffect(() => {
-    if (!profileState?.id) return
-
-    const fetchActiveDays = async () => {
-      const now = new Date()
-      let dayOfWeek = now.getDay()
-      if (dayOfWeek === 0) dayOfWeek = 7 // Make Sunday = 7
-      
-      const startOfWeek = new Date(now)
-      startOfWeek.setDate(now.getDate() - dayOfWeek + 1)
-      startOfWeek.setHours(0, 0, 0, 0)
-      
-      const { data: posts } = await supabase
-        .from('posts')
-        .select('created_at, tags')
-        .eq('user_id', profileState.id)
-        .gte('created_at', startOfWeek.toISOString())
-      
-      const newActiveDays = [false, false, false, false, false, false, false]
-      if (posts) {
-        posts.forEach(post => {
-          if (post.tags?.some((t: string) => t.startsWith('repost:'))) return // a repost doesn't count towards the streak
-          const postDate = new Date(post.created_at)
-          let dayIdx = postDate.getDay() - 1
-          if (dayIdx === -1) dayIdx = 6 // Map Sunday from -1 to 6
-          newActiveDays[dayIdx] = true
-        })
-      }
-      setActiveDays(newActiveDays)
-    }
-
-    fetchActiveDays()
+    if (!shown || !profileState?.id) return
 
     // Warm up notifications in idle time so clicking 'Notifications' opens instantly
     const prefetchTimer = setTimeout(() => {
@@ -154,14 +126,6 @@ export function Sidebar({ profile }: { profile?: any }) {
 
     const channel = supabase
       .channel(`sidebar-updates:${profileState.id}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'posts',
-        filter: `user_id=eq.${profileState.id}`
-      }, () => {
-        fetchActiveDays()
-      })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
@@ -178,7 +142,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       clearTimeout(prefetchTimer)
       supabase.removeChannel(channel)
     }
-  }, [profileState?.id])
+  }, [profileState?.id, shown])
 
   const navItems = [
     { name: 'Home', href: '/dashboard', icon: Home },
@@ -216,7 +180,7 @@ export function Sidebar({ profile }: { profile?: any }) {
         onMouseEnter={() => { try { router.prefetch('/dashboard') } catch {} }}
         className="flex items-center gap-3 px-3 py-2 mb-2 pt-1 shrink-0 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors w-fit group"
       >
-        <img src="/logo.png" alt="Trackr Logo" className="w-10 h-10 object-contain drop-shadow-xs group-hover:scale-105 transition-transform" />
+        <img src="/logo-160.webp" alt="Trackr Logo" className="w-10 h-10 object-contain drop-shadow-xs group-hover:scale-105 transition-transform" />
         <span className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">Trackr</span>
       </Link>
 

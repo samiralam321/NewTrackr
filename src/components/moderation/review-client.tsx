@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
@@ -155,7 +156,7 @@ export function ReviewClient() {
               <p className={`mt-2 text-[15px] leading-[1.45] whitespace-pre-wrap [overflow-wrap:anywhere] line-clamp-6 ${INK}`}>{extractCleanPlainText(i.content) || (i.image_url ? "Photo only" : "No text")}</p>
               {i.image_url && (
                 // eslint-disable-next-line @next/next/no-img-element -- user upload
-                <img src={i.image_url} alt="Reported picture" loading="lazy" className="mt-2 max-h-48 max-w-full rounded-xl" />
+                <img src={smallImage(i.image_url, 1080)} alt="Reported picture" loading="lazy" className="mt-2 max-h-48 max-w-full rounded-xl" />
               )}
               {i.reasons.length > 0 && (
                 <p className="mt-2 text-[14px] leading-5 font-semibold text-[#c81e2b] dark:text-[#ff6b75]">

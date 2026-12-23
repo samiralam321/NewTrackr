@@ -1,5 +1,6 @@
 "use client"
 
+import { smallImage } from "@/lib/small-image"
 import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
@@ -63,19 +64,21 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
       const cached = getCacheEntry<Row[]>(`leaderboard_${d}`, TTL)
       // eslint-disable-next-line react-hooks/set-state-in-effect -- show cached standings instantly
       if (cached) setRows(prev => ({ ...prev, [d]: cached.data }))
-      if (!cached || cached.isStale) load(d)
+      // Today's: always, you may have just finished it yourself
+      if (!cached || cached.isStale || (d === activeDate && d === new Date().toISOString().slice(0, 10))) load(d)
     }
   }, [activeDate, dates, load])
 
+  // Today's standings are read again every 20 to 25 seconds while you look at them. Every viewer used to reload the
+  // whole board for each student who finished: 100 students and 100 viewers made 10,000 reloads. The spread keeps
+  // phones that opened it together from asking together.
   useEffect(() => {
-    const channel = supabase
-      .channel(`leaderboard_${activeDate}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "attempts", filter: `challenge_date=eq.${activeDate}` }, () => load(activeDate))
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [activeDate, load, supabase])
+    if (activeDate !== new Date().toISOString().slice(0, 10)) return // an earlier day is final
+    const check = () => { if (document.visibilityState === "visible" && navigator.onLine) void load(activeDate) }
+    const every = setInterval(check, 20_000 + Math.random() * 5_000)
+    document.addEventListener("visibilitychange", check)
+    return () => { clearInterval(every); document.removeEventListener("visibilitychange", check) }
+  }, [activeDate, load])
 
   const barRef = useRef<HTMLDivElement>(null)
   const tabs = useMemo(() => dates.map(d => ({ id: d, label: dateLabel(d) })), [dates])
@@ -127,7 +130,7 @@ const Standings = memo(function Standings({ list }: { list?: Row[] }) {
                   <span className={`w-7 text-center text-[15px] font-bold tabular-nums ${i < 3 ? "text-[#0f1419] dark:text-[#e7e9ea]" : "text-[#536471] dark:text-[#71767b]"}`}>{i + 1}</span>
                   {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
                   <img
-                    src={p?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(p?.full_name || "User")}&background=7C3AED&color=fff`}
+                    src={smallImage(p?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(p?.full_name || "User")}&background=7C3AED&color=fff`}
                     alt=""
                     className={`w-11 h-11 rounded-full object-cover ${i < 3 ? `ring-2 ring-offset-2 ring-offset-white dark:ring-offset-black ${RANK_RING[i]}` : ""}`}
                   />

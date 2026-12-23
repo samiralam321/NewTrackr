@@ -1,6 +1,6 @@
 // Trackr PWA Service Worker
 // Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v2.9'
+const CACHE_NAME = 'trackr-v3.0'
 // Pages and images the user has seen, kept so the app still opens offline. Not wiped on update.
 const PAGES_CACHE = 'trackr-pages'
 const IMG_CACHE = 'trackr-img'
@@ -11,10 +11,8 @@ const OFFLINE_URL = '/offline'
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/hero-bg.webp',
-  '/logo.png',
+  '/logo-160.webp',
   '/icon-192x192.png',
-  '/icon-512x512.png',
-  '/icon-maskable-512x512.png',
   '/apple-touch-icon.png',
   '/manifest.json'
 ]
@@ -57,19 +55,21 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Profile photos and post images from Supabase storage: show the saved copy at once, refresh it behind
-  if (request.destination === 'image' && /\.supabase\.(co|in)$/.test(url.hostname) && url.pathname.includes('/storage/')) {
+  // Profile photos and post images: every upload has its own name and never changes, so the saved copy is enough
+  const isUpload = /\.supabase\.(co|in)$/.test(url.hostname) && url.pathname.includes('/storage/')
+  const isSmallCopy = url.origin === self.location.origin && url.pathname === '/_next/image'
+  if (request.destination === 'image' && (isUpload || isSmallCopy)) {
     event.respondWith(
       caches.open(IMG_CACHE).then((cache) =>
         cache.match(request).then((cached) => {
-          const network = fetch(request).then((res) => {
+          if (cached) return cached
+          return fetch(request).then((res) => {
             if (res && (res.ok || res.type === 'opaque')) {
               cache.put(request, res.clone())
               trimCache(IMG_CACHE, 300)
             }
             return res
-          }).catch(() => cached || Response.error())
-          return cached || network
+          }).catch(() => Response.error())
         })
       )
     )
@@ -142,7 +142,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/_next/static/') ||
     url.pathname === '/hero-bg.webp' ||
     url.pathname.startsWith('/icon-') ||
-    url.pathname === '/logo.png' ||
+    url.pathname === '/logo-160.webp' ||
     url.pathname === '/apple-touch-icon.png' ||
     url.pathname === '/favicon.ico' ||
     url.pathname.endsWith('.svg') ||
@@ -155,6 +155,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         if (cachedResponse) {
+          // Built files carry a hash of their content in the name: nothing to refresh
+          if (url.pathname.startsWith('/_next/static/')) return cachedResponse
           // Serve instantly from cache without waiting for network
           fetch(request).then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import Link from "next/link"
@@ -78,13 +79,13 @@ export function CommentsScreen({ me }: { me: Me | null }) {
       // Opened from a notification: only the id is known
       void createClient()
         .from("posts")
-        .select("*, comments(id), profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)")
+        .select("*, comments(count), profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak)")
         .eq("id", id)
         .maybeSingle()
-        .then(({ data }: { data: (Post & { comments: { id: string }[] }) | null }) => {
+        .then(({ data }: { data: (Post & { comments: { count: number }[] }) | null }) => {
           if (wanted.current !== id) return
           if (!data) return setMissing(true)
-          seedCount(id, data.comments?.length || 0)
+          seedCount(id, data.comments?.[0]?.count || 0)
           setPost({ ...data, quoted_post_id: data.quoted_post_id || quoteIdOf(data) })
         })
     }
@@ -193,7 +194,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
                   {post.image_url && (
                     <button type="button" onClick={() => setPicture(post.image_url!)} aria-label="Open picture" className="mt-2.5 block w-fit max-w-full rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] cursor-pointer">
                       {/* eslint-disable-next-line @next/next/no-img-element -- user upload */}
-                      <img src={post.image_url} alt="Post attachment" className="block max-w-full max-h-[260px] object-contain" />
+                      <img src={smallImage(post.image_url, 1080)} alt="Post attachment" className="block max-w-full max-h-[260px] object-contain" />
                     </button>
                   )}
                   {(post.quoted_post || post.quoted_post_id) && <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} onImageClick={setPicture} />}

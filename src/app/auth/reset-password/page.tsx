@@ -113,7 +113,7 @@ export default function ResetPasswordPage() {
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-1.5 mb-3 group">
             <img 
-              src="/logo.png" 
+              src="/logo-160.webp" 
               alt="Trackr" 
               className="w-10 h-10 object-contain drop-shadow-sm scale-[1.3] origin-center transition-transform group-hover:scale-[1.35]" 
             />

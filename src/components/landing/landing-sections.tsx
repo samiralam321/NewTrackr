@@ -255,15 +255,15 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
   const stories = [
     {
       quote: "Trackr helped me maintain a 90-day DSA streak without missing a single day. Logging each question solved kept me accountable, and I recently cracked an SDE intern offer!",
-      img: "/student-1.png", name: "Aarav Sharma", meta: "DTU · 92 Day Streak 🔥",
+      img: "/student-1.webp", name: "Aarav Sharma", meta: "DTU · 92 Day Streak 🔥",
     },
     {
       quote: "I used to start a web development project and abandon it after 3 days. Sharing daily milestone updates with my campus peers on Trackr completely changed my discipline.",
-      img: "/student-2.png", name: "Priya Patel", meta: "IIT Delhi · Full-Stack Dev",
+      img: "/student-2.webp", name: "Priya Patel", meta: "IIT Delhi · Full-Stack Dev",
     },
     {
       quote: "The hackathon opportunities tab and college leaderboards are pure gold. Found teammates for Smart India Hackathon directly from our university leaderboard!",
-      img: "/student-3.png", name: "Rohan Verma", meta: "VIT · SIH 2026 Finalist",
+      img: "/student-3.webp", name: "Rohan Verma", meta: "VIT · SIH 2026 Finalist",
     },
   ]
 
@@ -428,7 +428,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
             ))}
 
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/cta-left.png" alt="" aria-hidden="true" loading="lazy"
+            <img src="/cta-left.webp" alt="" aria-hidden="true" loading="lazy"
               className="lp-float hidden md:block absolute bottom-6 lg:bottom-8 left-4 lg:left-12 w-[300px] lg:w-[400px] h-auto object-contain z-10" />
 
             <div className="relative z-20 w-full max-w-xl mx-auto md:ml-[40%] lg:ml-[44%] py-12 px-6 md:px-0 text-center md:text-left">
@@ -464,7 +464,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
             </div>
 
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/cta-right.png" alt="" aria-hidden="true" loading="lazy"
+            <img src="/cta-right.webp" alt="" aria-hidden="true" loading="lazy"
               className="lp-sway hidden md:block absolute bottom-8 right-0 lg:right-8 w-40 lg:w-52 h-auto object-contain z-10" />
           </div>
         </div>

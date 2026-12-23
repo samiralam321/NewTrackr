@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getCacheEntry, setCacheEntry } from '@/lib/cache/client-cache'
 
 export type TrendingTag = { tag: string; count: number }
 
@@ -17,11 +18,18 @@ export async function fetchTrendingTags(
   supabase: SupabaseClient,
   { days = 30, limit = 8 }: { days?: number; limit?: number } = {}
 ): Promise<TrendingTag[]> {
-  const recent = await countTags(supabase, days, limit)
+  // Counting reads up to 1,000 posts, and what is trending hardly moves within minutes
+  const key = `trending_${days}`
+  const saved = getCacheEntry<TrendingTag[]>(key, 10 * 60_000)
+  if (saved && !saved.isStale) return saved.data.slice(0, limit)
+  let tags = await countTags(supabase, days, KEPT)
   // Quiet month: fall back to the most-used tags overall so discovery is never empty
-  if (recent.length >= 3) return recent
-  return countTags(supabase, null, limit)
+  if (tags.length < 3) tags = await countTags(supabase, null, KEPT)
+  if (tags.length) setCacheEntry(key, tags)
+  return tags.slice(0, limit)
 }
+
+const KEPT = 12
 
 async function countTags(supabase: SupabaseClient, days: number | null, limit: number): Promise<TrendingTag[]> {
   let query = supabase

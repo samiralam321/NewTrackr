@@ -117,7 +117,7 @@ export function ContactCreatorDialog({
           <div className="flex items-center gap-3.5">
             <div className="relative shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="" className="w-14 h-14 rounded-2xl bg-white dark:bg-[#16181c] p-1.5 object-contain shadow-[0_8px_20px_-8px_rgba(124,58,237,0.5)] border border-violet-100 dark:border-violet-900/40" />
+              <img src="/logo-160.webp" alt="" className="w-14 h-14 rounded-2xl bg-white dark:bg-[#16181c] p-1.5 object-contain shadow-[0_8px_20px_-8px_rgba(124,58,237,0.5)] border border-violet-100 dark:border-violet-900/40" />
               <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-500 border-[3px] border-white dark:border-[#0b0b0f]" aria-hidden="true" />
             </div>
             <div className="min-w-0 pr-8">

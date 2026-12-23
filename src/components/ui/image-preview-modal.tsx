@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { useEffect, useState, useCallback } from "react"
 import { X, ZoomIn, ZoomOut, ExternalLink, Download } from "lucide-react"
 
@@ -103,7 +104,7 @@ export function ImagePreviewModal({
       >
         <div className="relative max-w-full max-h-full flex items-center justify-center transition-transform duration-200">
           <img
-            src={imageUrl}
+            src={smallImage(imageUrl, 2048)}
             alt={alt}
             onClick={(e) => {
               e.stopPropagation()

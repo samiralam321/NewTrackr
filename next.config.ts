@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production"
 
+// Only photos uploaded to this app may use the image service
+const storageHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : "*.supabase.co"
+
 const securityHeaders = [
   {
     key: "X-DNS-Prefetch-Control",
@@ -65,10 +68,9 @@ const nextConfig: NextConfig = {
     staleTimes: { dynamic: 300, static: 300 },
   },
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "*.supabase.co" },
-      { protocol: "https", hostname: "ui-avatars.com" },
-    ],
+    remotePatterns: [{ protocol: "https", hostname: storageHost, pathname: "/storage/v1/object/public/**" }],
+    // An upload never changes, so its small copy is made once and kept for 31 days (lib/small-image.ts)
+    minimumCacheTTL: 60 * 60 * 24 * 31,
   },
   async headers() {
     return [

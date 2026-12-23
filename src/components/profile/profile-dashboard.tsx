@@ -1,5 +1,6 @@
 "use client"
 
+import { smallImage } from "@/lib/small-image"
 import { ProfileBanner } from "@/components/profile/profile-banners"
 import { StreakStat } from "@/components/streak/tick-progress"
 import { startTransition, useEffect, useMemo, useRef, useState } from "react"
@@ -80,8 +81,8 @@ export function ProfileDashboard({
     if (id === "replies") return <Feed key={id} commentedByFilter={personId} {...common} />
     return <Feed key={id} userIdFilter={personId} highlightsOnlyFilter={id === "highlights"} {...common} />
   }), [opened, personId, currentUserId])
-  const onlineUsers = usePresence()
-  const isOnline = profileState?.id ? onlineUsers.includes(profileState?.id) : false
+  const onlineUsers = usePresence([personId])
+  const isOnline = !!personId && onlineUsers.has(personId)
   
   const router = useRouter()
   const supabase = createClient()
@@ -246,7 +247,7 @@ export function ProfileDashboard({
           <div className="relative -mt-[15%] sm:-mt-[68px] w-[25%] min-w-[84px] max-w-[134px] aspect-square">
             {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
             <img
-              src={profileState?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || 'User')}&background=7C3AED&color=fff`}
+              src={smallImage(profileState?.avatar_url, 384) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || 'User')}&background=7C3AED&color=fff`}
               alt=""
               className="w-full h-full rounded-full object-cover border-4 border-white dark:border-black bg-white"
             />

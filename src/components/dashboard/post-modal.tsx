@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { searchText } from "@/lib/utils/search"
 import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
@@ -644,7 +645,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
               : 'overflow-visible'
           }`}>
             <img
-              src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
+              src={smallImage(profile?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
               alt="You"
               width={40}
               height={40}
@@ -697,7 +698,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
                           className="w-full px-3 py-2 text-left hover:bg-violet-50/70 dark:hover:bg-violet-950/30 flex items-center gap-2.5 transition-colors cursor-pointer group"
                         >
                           <img
-                            src={u.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || 'User')}&background=7C3AED&color=fff&size=60`}
+                            src={smallImage(u.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || 'User')}&background=7C3AED&color=fff&size=60`}
                             alt=""
                             className="w-7 h-7 rounded-full object-cover shrink-0"
                           />

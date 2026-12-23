@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import React, { useEffect, useState, useRef } from 'react'
 import { Post } from '@/lib/supabase/types'
@@ -148,7 +149,7 @@ export function PostDetailClient({
   const authorName = post.profiles?.full_name || 'User'
   const handle = getUserHandle(post.profiles)
   const badgeLevel = getBadgeLevel(post.profiles?.consistency_score, post.profiles)
-  const avatarUrl = post.profiles?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=7C3AED&color=fff&size=80`
+  const avatarUrl = smallImage(post.profiles?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&background=7C3AED&color=fff&size=80`
 
   return (
     <>
@@ -205,7 +206,7 @@ export function PostDetailClient({
         {/* Image Attachment */}
         {post.image_url && (
           <div className="mt-2 mb-3 rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] max-h-96 w-fit cursor-pointer" onClick={() => setPreviewImageUrl(post.image_url!)}>
-            <img src={post.image_url} alt="Attachment" className="max-h-96 w-auto object-contain rounded-2xl block" />
+            <img src={smallImage(post.image_url, 1080)} alt="Attachment" className="max-h-96 w-auto object-contain rounded-2xl block" />
           </div>
         )}
 

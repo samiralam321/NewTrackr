@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { searchText } from "@/lib/utils/search"
 import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
@@ -540,7 +541,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       {/* Main Composer Row: Avatar + Text Input */}
       <div className="flex items-start gap-2.5 sm:gap-3">
         <img
-          src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
+          src={smallImage(profile?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
           alt="You"
           width={40}
           height={40}
@@ -588,7 +589,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                       className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors group"
                     >
                       <img
-                        src={u.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || 'Student')}&background=7C3AED&color=fff`}
+                        src={smallImage(u.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || 'Student')}&background=7C3AED&color=fff`}
                         alt=""
                         className="w-8 h-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-gray-700"
                       />

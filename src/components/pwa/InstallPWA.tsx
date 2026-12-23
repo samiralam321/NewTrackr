@@ -125,7 +125,7 @@ export function InstallPWA() {
         <div className="flex items-center gap-3">
           {/* App Logo */}
           <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 p-1.5 sm:p-2 shrink-0 flex items-center justify-center shadow-md shadow-violet-500/25">
-            <img src="/logo.png" alt="Trackr Logo" className="w-full h-full object-contain drop-shadow" />
+            <img src="/logo-160.webp" alt="Trackr Logo" className="w-full h-full object-contain drop-shadow" />
           </div>
 
           <div className="flex-1 min-w-0 pr-1">

@@ -2,7 +2,6 @@
 
 import { useEffect } from "react"
 import { X, ExternalLink, Calendar, MapPin, Award, Bookmark, Users } from "lucide-react"
-import { motion } from "framer-motion"
 import type { Opportunity } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { OpportunityLogo } from "./opportunity-logo"
@@ -47,13 +46,10 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="opp-title">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose} className="absolute inset-0 bg-black/50" />
+      <div onClick={onClose} className="absolute inset-0 bg-black/50 animate-in fade-in duration-200" />
 
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', damping: 30, stiffness: 340 }}
-        className="relative z-10 w-full sm:max-w-[600px] max-h-[92dvh] sm:max-h-[86vh] flex flex-col bg-white dark:bg-black rounded-t-3xl sm:rounded-2xl sm:border sm:border-[#eff3f4] dark:sm:border-[#2f3336] shadow-2xl overflow-hidden"
+      <div
+        className="animate-in fade-in slide-in-from-bottom-10 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none relative z-10 w-full sm:max-w-[600px] max-h-[92dvh] sm:max-h-[86vh] flex flex-col bg-white dark:bg-black rounded-t-3xl sm:rounded-2xl sm:border sm:border-[#eff3f4] dark:sm:border-[#2f3336] shadow-2xl overflow-hidden"
       >
         <div className="sm:hidden mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#cfd9de] dark:bg-[#333639]" aria-hidden="true" />
 
@@ -148,7 +144,7 @@ export function OpportunityDetailModal({ opportunity, isOpen, onClose, isBookmar
             {isContest ? 'Register' : 'Apply'} {o.source_name !== o.organizer ? `on ${o.source_name}` : 'now'} <ExternalLink className="w-4 h-4" />
           </a>
         </div>
-      </motion.div>
+      </div>
     </div>
   )
 }

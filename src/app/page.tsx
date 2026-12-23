@@ -52,7 +52,7 @@ export default async function LandingPage() {
               {/* Left: Trackr Logo & Brand */}
               <Link href="/" className="flex items-center gap-1.5 group shrink-0">
                 <img 
-                  src="/logo.png" 
+                  src="/logo-160.webp" 
                   alt="Trackr Logo" 
                   width={32}
                   height={32}
@@ -321,7 +321,7 @@ export default async function LandingPage() {
       <footer className="bg-white border-t border-gray-100 py-12 px-6 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="Trackr" className="w-8 h-8 object-contain" />
+            <img src="/logo-160.webp" alt="Trackr" className="w-8 h-8 object-contain" />
             <span className="font-bold text-gray-900 tracking-tight text-lg">Trackr</span>
             <span className="text-xs text-gray-400 ml-2">© {new Date().getFullYear()} Trackr. Built for ambitious students.</span>
           </div>

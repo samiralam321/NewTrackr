@@ -13,6 +13,8 @@ import { blockedUsers, onHiddenUsers } from "@/lib/post-actions"
 const READ_AT = "trackr_read_timestamps"
 const CHANGED = "trackr:messages-read"
 const ASK_AGAIN = 45_000
+/** While the live connection works, asking again is only a safety net */
+const ASK_AGAIN_LIVE = 5 * 60_000
 
 type Waiting = { id: string; sender_id: string; created_at: string }
 
@@ -54,11 +56,14 @@ function start(uid: string) {
   const supabase = createClient()
   let gone = false
   let turn = 0
+  let live = false
+  let askedAt = 0
   let soon: ReturnType<typeof setTimeout> | undefined
 
   const load = async () => {
     if (document.visibilityState !== "visible" || !navigator.onLine) return
     const mine = ++turn
+    askedAt = Date.now()
     const { data, error } = await supabase
       .from("messages")
       .select("id, sender_id, created_at")
@@ -88,9 +93,9 @@ function start(uid: string) {
     })
     // Read on another device
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `receiver_id=eq.${uid}` }, loadSoon)
-    .subscribe(status => { if (status === "SUBSCRIBED") loadSoon() })
+    .subscribe(status => { live = status === "SUBSCRIBED"; if (live) loadSoon() })
 
-  const every = setInterval(load, ASK_AGAIN)
+  const every = setInterval(() => { if (!live || Date.now() - askedAt >= ASK_AGAIN_LIVE) void load() }, ASK_AGAIN)
   document.addEventListener("visibilitychange", load)
   window.addEventListener("online", loadSoon)
   window.addEventListener(CHANGED, onRead)

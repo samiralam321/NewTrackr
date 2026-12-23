@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { runOpportunitySync } from "@/lib/opportunities/sync"
-import { validateAdminSecret } from "@/lib/security/api-security"
+import { validateAdminSecret } from "@/lib/security/admin-secret"
 
 export const dynamic = 'force-dynamic'
 

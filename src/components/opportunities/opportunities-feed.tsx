@@ -3,7 +3,6 @@
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Award, Loader2, RefreshCw } from "lucide-react"
-import { AnimatePresence, motion } from "framer-motion"
 import type { Opportunity, OpportunityCategory, OpportunityMode, OpportunityStats } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
@@ -274,15 +273,12 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
           </button>
         </div>
 
-        <AnimatePresence initial={false}>
-          {filtersOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
+        {/* Row height from 0 to its own size: opens and closes smoothly without knowing how tall it is */}
+        <div
+          inert={!filtersOpen}
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        >
+            <div className="overflow-hidden min-h-0">
               <div className="pt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <FilterGroup label="Format" value={mode} onChange={v => setMode(v as OpportunityMode | 'All')} options={[['All', 'Any'], ['Online', 'Online'], ['Offline', 'In person'], ['Hybrid', 'Hybrid']]} />
                 <FilterGroup label="Where" value={location} onChange={v => setLocation(v as Location)} options={[['All', 'Anywhere'], ['India', 'India'], ['Remote', 'Remote'], ['International', 'Abroad']]} />
@@ -291,9 +287,8 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
                   Paid or prize money
                 </label>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+        </div>
       </div>
 
       {/* Top companies: the big names first */}

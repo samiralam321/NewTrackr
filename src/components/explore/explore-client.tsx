@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { hiddenUsers } from "@/lib/post-actions"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
@@ -34,15 +35,15 @@ type ExplorePost = {
   tags: string[] | null
   image_url: string | null
   profiles: ExploreProfile | null
-  likes: { user_id: string }[] | null
-  comments: { id: string }[] | null
+  likes: { count: number }[] | null
+  comments: { count: number }[] | null
 }
 
 const POST_SELECT = `
   id, content, created_at, tags, image_url,
   profiles!posts_user_id_fkey(id, full_name, username, avatar_url, college, consistency_score, last_post_date),
-  likes(user_id),
-  comments(id)
+  likes(count),
+  comments(count)
 `
 
 function fallbackAvatar(p?: ExploreProfile | null) {
@@ -52,7 +53,7 @@ function fallbackAvatar(p?: ExploreProfile | null) {
 /** Profile photo that falls back to initials when the image fails (e.g. Google rate limits) */
 function ProfileImage({ profile, className }: { profile?: ExploreProfile | null; className: string }) {
   const [failed, setFailed] = useState(false)
-  const src = !failed && profile?.avatar_url ? profile.avatar_url : fallbackAvatar(profile)
+  const src = !failed && profile?.avatar_url ? smallImage(profile.avatar_url, 128) : fallbackAvatar(profile)
   return (
     // eslint-disable-next-line @next/next/no-img-element -- remote avatars from many hosts, with an error fallback
     <img
@@ -333,7 +334,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                     {post.image_url && (
                       // eslint-disable-next-line @next/next/no-img-element -- user uploads of unknown size
                       <img
-                        src={post.image_url}
+                        src={smallImage(post.image_url, 1080)}
                         alt="Post attachment"
                         loading="lazy"
                         decoding="async"
@@ -342,8 +343,8 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                     )}
                   </div>
                   <div className="flex items-center gap-6 mt-2.5 text-[13px] text-[#536471] dark:text-[#71767b]">
-                    <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4" />{post.comments?.length || 0}</span>
-                    <span className="inline-flex items-center gap-1.5"><Heart className="w-4 h-4" />{post.likes?.length || 0}</span>
+                    <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4" />{post.comments?.[0]?.count || 0}</span>
+                    <span className="inline-flex items-center gap-1.5"><Heart className="w-4 h-4" />{post.likes?.[0]?.count || 0}</span>
                     {(post.tags || []).filter(t => !/^(quote|repost|pinned):/i.test(t)).slice(0, 3).map(t => (
                       <button
                         key={t}

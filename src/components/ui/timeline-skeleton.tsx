@@ -114,7 +114,7 @@ export function HomeSkeleton() {
     <TimelineSkeletonFrame>
       <div className="md:hidden h-[52px] grid grid-cols-[44px_1fr_44px] items-center px-2 border-b border-[#eff3f4] dark:border-[#2f3336]">
         <div className="grid place-items-center"><Bone className="w-8 h-8" /></div>
-        <Image src="/logo.png" alt="" width={30} height={30} className="justify-self-center" priority />
+        <Image src="/logo-160.webp" alt="" width={30} height={30} className="justify-self-center" priority />
         <span />
       </div>
       <div className="hidden md:flex items-center gap-3 px-4 h-[53px]">

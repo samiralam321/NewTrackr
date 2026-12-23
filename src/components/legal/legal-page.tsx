@@ -15,7 +15,7 @@ export function LegalPage({
       <header className="sticky top-0 z-10 bg-white/80 dark:bg-black/80 backdrop-blur border-b border-gray-100 dark:border-gray-900">
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
-            <img src="/logo.png" alt="" width={28} height={28} className="w-7 h-7 object-contain" />
+            <img src="/logo-160.webp" alt="" width={28} height={28} className="w-7 h-7 object-contain" />
             Trackr
           </Link>
           <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-violet-600">

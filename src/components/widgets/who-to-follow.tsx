@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -255,7 +256,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
                 className="flex items-center gap-3 min-w-0 flex-1 mr-2"
               >
                 <img
-                  src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff&size=80`}
+                  src={smallImage(user.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff&size=80`}
                   alt={user.full_name || "User"}
                   width={42}
                   height={42}

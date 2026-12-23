@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { stillAvatar } from "@/lib/still-avatar"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { useState, useRef, useCallback } from "react"
@@ -67,7 +68,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                   <div className="flex items-start justify-between">
                     <Link href={profile?.id ? `/profile/${profile.id}` : '/profile'} onClick={() => setIsOpen(false)} aria-label="Your profile">
                       {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
-                      <img src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=128`} alt="" width={44} height={44} className="w-11 h-11 rounded-full object-cover" />
+                      <img src={smallImage(profile?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=128`} alt="" width={44} height={44} className="w-11 h-11 rounded-full object-cover" />
                     </Link>
                     <button onClick={() => setIsOpen(false)} aria-label="Close menu" className="-mr-2 w-9 h-9 grid place-items-center rounded-full text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10">
                       <X className="w-5 h-5" />

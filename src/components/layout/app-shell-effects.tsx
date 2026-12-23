@@ -8,6 +8,7 @@
  */
 
 import { visibleMains } from "@/lib/utils/scroll"
+import { originalImage } from "@/lib/small-image"
 import { useEffect } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { installOverlayHistory } from "@/lib/overlay-history"
@@ -29,7 +30,25 @@ function rememberPath(path: string) {
   } catch {}
 }
 
+/** A small copy of a photo that can't be loaded is replaced by the photo itself */
+function useImageFallback() {
+  useEffect(() => {
+    const swap = (img: HTMLImageElement) => {
+      const original = originalImage(img.getAttribute("src") || "")
+      if (original) img.src = original
+      return !!original
+    }
+    // Before the picture's own error handler, which would call the photo broken
+    const onError = (e: Event) => { if (e.target instanceof HTMLImageElement && swap(e.target)) e.stopPropagation() }
+    document.addEventListener("error", onError, true)
+    // Pictures in the page from the server may have failed before this ran
+    document.querySelectorAll<HTMLImageElement>('img[src^="/_next/image"]').forEach(img => { if (img.complete && !img.naturalWidth) swap(img) })
+    return () => document.removeEventListener("error", onError, true)
+  }, [])
+}
+
 export function AppShellEffects() {
+  useImageFallback()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()

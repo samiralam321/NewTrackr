@@ -1,10 +1,13 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { useEffect, useState, useRef } from "react"
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { onFeedLive } from "@/lib/feed-live"
+import { NOBODY, POST_SELECT, countOf, postNumbers } from "@/lib/post-query"
+import { whileActive } from "@/lib/while-active"
 import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Post } from "@/lib/supabase/types"
@@ -203,12 +206,6 @@ export function Feed({
             : p))
         }
       },
-      comment: r => {
-        // Your own comments, and everything in an open conversation, arrive through onCommentCount
-        const row = r as { post_id: string; user_id: string }
-        if (row.user_id === (currentUserIdProp || currentUserId)) return
-        setPosts(prev => prev.map(p => applyCommentCount(p, { postId: row.post_id, delta: 1 })))
-      },
     })
 
     return () => {
@@ -218,6 +215,23 @@ export function Feed({
       offLive()
     }
   }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
+
+  // Other people's comments: while this list is on screen, its comment numbers are read again every 20 to 25 seconds
+  const shownIds = useRef<string[]>([])
+  useEffect(() => { shownIds.current = posts.slice(0, 30).map(p => p.id) }, [posts])
+  useEffect(() => whileActive(() => {
+    const read = async () => {
+      const ids = shownIds.current
+      if (!ids.length || document.visibilityState !== 'visible' || !navigator.onLine || !isTabOpen(rootRef.current) || !rootRef.current?.getClientRects().length) return
+      const { data } = await createClient().from('posts').select('id, comments(count)').in('id', ids)
+      if (!data) return
+      const now = new Map(data.map(row => [row.id as string, countOf(row.comments as { count: number }[])]))
+      const moved = (p: Post) => now.has(p.id) && now.get(p.id) !== ((p as Post & { comments_count?: number }).comments_count || 0)
+      setPosts(prev => prev.some(moved) ? prev.map(p => moved(p) ? applyCommentCount(p, { postId: p.id, count: now.get(p.id) }) : p) : prev)
+    }
+    const every = setInterval(read, 20_000 + Math.random() * 5_000)
+    return () => clearInterval(every)
+  }), [])
 
   // Reposts and quotes made anywhere in the app (this list, the post page, the quote screen)
   useEffect(() => onCommentCount(ch => setPosts(prev => prev.map(p => applyCommentCount(p, ch)))), [])
@@ -252,13 +266,8 @@ export function Feed({
 
     let query = supabase
       .from('posts')
-      .select(`
-        *,
-        profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
-        likes(user_id),
-        comments(user_id, id),
-        bookmarks(user_id)
-      `)
+      .select(POST_SELECT)
+      .eq('mine.user_id', currentUid || NOBODY)
       .order('created_at', { ascending: false })
       .limit(30)
       
@@ -333,35 +342,29 @@ export function Feed({
     }
 
     if (collegeOnlyFilter && currentUid) {
-      const { data: profileData } = await supabase.from('profiles').select('college').eq('id', currentUid).single()
-      if (profileData?.college) {
-        const { data: collegeUsers } = await supabase.from('profiles').select('id').eq('college', profileData.college)
-        const collegeUserIds = collegeUsers?.map(u => u.id) || []
-        if (collegeUserIds.length > 0) {
-          query = query.in('user_id', collegeUserIds)
-        } else {
-          setPosts([])
-          setIsLoading(false)
-          return
-        }
-      } else {
+      const { data: me } = await supabase.from('profiles').select('college').eq('id', currentUid).single()
+      const college = me?.college
+      if (!college) {
         setPosts([])
         setIsLoading(false)
         return
       }
+      // The database picks the posts by the author's college; a list of everyone there would not fit in the address
+      query = supabase
+        .from('posts')
+        .select(POST_SELECT.replace('posts_user_id_fkey(', 'posts_user_id_fkey!inner('))
+        .eq('mine.user_id', currentUid)
+        .eq('profiles.college', college)
+        .order('created_at', { ascending: false })
+        .limit(30) as unknown as typeof query
     }
     
     // The pinned post can be older than the newest 30
     const pinned = onProfile
       ? supabase
           .from('posts')
-          .select(`
-            *,
-            profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
-            likes(user_id),
-            comments(user_id, id),
-            bookmarks(user_id)
-          `)
+          .select(POST_SELECT)
+          .eq('mine.user_id', currentUid || NOBODY)
           .eq('user_id', userIdFilter!)
           .contains('tags', [PIN_TAG])
           .limit(1)
@@ -402,13 +405,8 @@ export function Feed({
       missingIds.size > 0
         ? supabase
             .from('posts')
-            .select(`
-              *,
-              profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
-              likes(user_id),
-              comments(user_id, id),
-              bookmarks(user_id)
-            `)
+            .select(POST_SELECT)
+            .eq('mine.user_id', currentUid || NOBODY)
             .in('id', Array.from(missingIds))
             .then((r: any) => r, () => ({ data: null }))
         : Promise.resolve({ data: null }),
@@ -442,11 +440,7 @@ export function Feed({
             is_repost: true,
             reposted_by: p.profiles,
             reposted_at: p.created_at,
-            user_has_liked: (original.likes || []).some((l: any) => l.user_id === currentUid),
-            user_has_bookmarked: (original.bookmarks || []).some((b: any) => b.user_id === currentUid),
-            likes_count: (original.likes || []).length,
-            comments_count: (original.comments || []).length,
-            bookmarks_count: (original.bookmarks || []).length,
+            ...postNumbers(original, currentUid),
             ...quoted(original),
             ...shares(original.id)
           })
@@ -459,11 +453,7 @@ export function Feed({
         ...p,
         feed_item_id: p.id,
         ...quoted(p),
-        user_has_liked: (p.likes || []).some((l: any) => l.user_id === currentUid),
-        user_has_bookmarked: (p.bookmarks || []).some((b: any) => b.user_id === currentUid),
-        likes_count: (p.likes || []).length,
-        comments_count: (p.comments || []).length,
-        bookmarks_count: (p.bookmarks || []).length,
+        ...postNumbers(p, currentUid),
         ...shares(p.id)
       })
     }
@@ -505,14 +495,6 @@ export function Feed({
       formattedPosts = formattedPosts.filter(p => p.user_has_bookmarked)
     }
     
-    if (likedByFilter) {
-      formattedPosts = formattedPosts.filter(p => (p as any).likes?.some((l: any) => l.user_id === likedByFilter) ?? true)
-    }
-
-    if (commentedByFilter) {
-      formattedPosts = formattedPosts.filter(p => (p as any).comments?.some((c: any) => c.user_id === commentedByFilter) ?? true)
-    }
-
     if (highlightsOnlyFilter && formattedPosts.length > 0) {
       const topPost = formattedPosts.reduce((prev, current) => ((prev as any).likes_count > (current as any).likes_count) ? prev : current)
       formattedPosts = [topPost]
@@ -817,7 +799,7 @@ export function Feed({
                 {/* Left Column: Author Avatar */}
                 <Link href={`/profile/${post.user_id}`} className="shrink-0 group mt-0.5">
                   <img 
-                    src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : post.profiles?.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
+                    src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : smallImage(post.profiles?.avatar_url, 128)) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
                     className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
                     alt={post.profiles?.full_name || "Author"} 
                     width={40} 
@@ -936,7 +918,7 @@ export function Feed({
                       onClick={() => setPreviewImageUrl(post.image_url!)}
                     >
                       <img 
-                        src={post.image_url} 
+                        src={smallImage(post.image_url, 1080)}
                         alt="Post attachment" 
                         className="block w-auto max-w-full h-auto max-h-[260px] sm:max-h-[320px] object-contain rounded-2xl transition-transform duration-150 group-hover/img:scale-[1.005]" 
                         loading="lazy" 

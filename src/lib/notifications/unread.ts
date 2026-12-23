@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/client"
 const seenKey = (uid: string) => `trackr_notifs_seen_${uid}`
 const unsentKey = (uid: string) => `trackr_notifs_unsent_${uid}`
 const ASK_AGAIN = 60_000
+/** While the live connection works, asking again is only a safety net */
+const ASK_AGAIN_LIVE = 5 * 60_000
 
 let owner: string | null = null
 let count = 0
@@ -76,11 +78,14 @@ function start(uid: string) {
   owner = uid
   const supabase = createClient()
   let gone = false
+  let live = false
+  let askedAt = 0
   let soon: ReturnType<typeof setTimeout> | undefined
 
   load = async () => {
     if (gone || viewing || document.visibilityState !== "visible" || !navigator.onLine) return
     const mine = ++turn
+    askedAt = Date.now()
     const seen = read(seenKey(uid))
     // The same rule as the list: your own actions are not shown there, so they must not light the dot
     let query = supabase
@@ -106,9 +111,9 @@ function start(uid: string) {
     .channel(`unread-notifications:${uid}`)
     .on("postgres_changes", { event: "INSERT", ...mine }, loadSoon)
     .on("postgres_changes", { event: "UPDATE", ...mine }, loadSoon) // read on another device
-    .subscribe(status => { if (status === "SUBSCRIBED") loadSoon() })
+    .subscribe(status => { live = status === "SUBSCRIBED"; if (live) loadSoon() })
   const online = () => { resend(); loadSoon() }
-  const every = setInterval(load, ASK_AGAIN)
+  const every = setInterval(() => { if (!live || Date.now() - askedAt >= ASK_AGAIN_LIVE) load() }, ASK_AGAIN)
   document.addEventListener("visibilitychange", load)
   window.addEventListener("online", online)
 

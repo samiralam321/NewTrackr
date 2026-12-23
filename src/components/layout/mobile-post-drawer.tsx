@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
@@ -403,10 +404,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
         image_url: imageUrl
       }).select(`
         *,
-        profiles!posts_user_id_fkey(id, full_name, avatar_url, bio, college, consistency_score, last_post_date, streak),
-        likes(user_id),
-        comments(user_id, id),
-        bookmarks(user_id)
+        profiles!posts_user_id_fkey(id, full_name, avatar_url, bio, college, consistency_score, last_post_date, streak)
       `).single()
 
       if (error) throw error
@@ -616,7 +614,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
                   className="w-full flex items-center gap-3 px-4 py-2.5 text-left active:bg-black/[0.04] dark:active:bg-white/[0.06]"
                 >
                   <img
-                    src={u.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || u.username || 'U')}&background=7C3AED&color=fff`}
+                    src={smallImage(u.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name || u.username || 'U')}&background=7C3AED&color=fff`}
                     alt=""
                     className="w-10 h-10 rounded-full object-cover shrink-0"
                   />

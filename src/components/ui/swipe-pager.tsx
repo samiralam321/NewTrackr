@@ -83,6 +83,7 @@ export function SwipePager({
   const held = useRef(false)
   const goal = useRef<number | null>(null) // the tab our own slide is going to; the browser's snapping is off until it arrives
   const byTouch = useRef(false) // a finger moved the panels last, not a trackpad
+  const forget = useRef(() => {}) // drops the flick that is still on its way
   const pageTop = useRef(0) // read before a hand-over: a shorter tab makes the browser pull the page up at once
   const setShift = useCallback((i: number, px: number) => {
     if ((shifts.current[i] ?? 0) === px) return
@@ -208,6 +209,11 @@ export function SwipePager({
       only(goal.current)
       el.style.scrollSnapType = ""
       goal.current = null
+    }
+    forget.current = () => {
+      checking = false
+      heading = null
+      clearTimeout(timer)
     }
     const sendOn = () => {
       clearTimeout(timer)
@@ -511,6 +517,7 @@ export function SwipePager({
     if (flow) place(el.closest("main")?.scrollTop ?? 0)
     leave()
     hold(false)
+    forget.current() // or it would send the panels on to its own tab as soon as they turn round
     at.current = index
     if (goal.current !== null) { // still sliding after a flick: that slide goes there instead
       goal.current = index

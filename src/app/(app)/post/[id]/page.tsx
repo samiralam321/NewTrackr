@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation"
 import { RightSidebar } from "@/components/layout/right-sidebar"
 import { PostDetailClient } from "./post-detail-client"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
+import { POST_SELECT, postNumbers } from "@/lib/post-query"
 
 export const dynamic = 'force-dynamic'
 
@@ -20,13 +21,8 @@ export default async function PostDetailPage({
   // Fetch target post
   const { data: post, error } = await supabase
     .from('posts')
-    .select(`
-      *,
-      profiles!posts_user_id_fkey(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak),
-      likes(user_id),
-      comments(id),
-      bookmarks(user_id)
-    `)
+    .select(POST_SELECT)
+    .eq('mine.user_id', user.id)
     .eq('id', id)
     .maybeSingle()
 
@@ -62,14 +58,10 @@ export default async function PostDetailPage({
             ...post,
             quoted_post: quotedPost,
             quoted_post_id: quotedPostId,
-            user_has_liked: post.likes?.some((l: any) => l.user_id === user.id),
-            user_has_bookmarked: post.bookmarks?.some((b: any) => b.user_id === user.id),
+            ...postNumbers(post, user.id),
             reposts_count: reposters.size,
             quotes_count: shares.filter(r => r.tags?.includes(`quote:${post.id}`)).length,
-            user_has_reposted: reposters.has(user.id),
-            likes_count: post.likes?.length || 0,
-            comments_count: post.comments?.length || 0,
-            bookmarks_count: post.bookmarks?.length || 0
+            user_has_reposted: reposters.has(user.id)
           }}
           currentUserId={user.id}
           currentUserProfile={profile}

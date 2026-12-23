@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -129,7 +130,7 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
       {post.image_url && (
         // eslint-disable-next-line @next/next/no-img-element -- user uploads of unknown size
         <img
-          src={post.image_url}
+          src={smallImage(post.image_url, 1080)}
           alt="Picture in the quoted post"
           loading="lazy"
           decoding="async"

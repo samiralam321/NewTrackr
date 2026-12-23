@@ -47,6 +47,11 @@ type Message = {
 // Marks the history entry of a chat opened on a phone
 const CHAT_ENTRY = '__trackrChat'
 
+/** Messages loaded at a time: the newest first, earlier ones when you scroll up */
+const CHAT_PAGE = 200
+/** Newest messages read to build the list of chats */
+const LIST_PAGE = 400
+
 // In-memory instant cache for zero-lag conversation switching
 const chatMemoryCache = new Map<string, Message[]>()
 
@@ -58,6 +63,7 @@ function MessagesContent() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([])
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
+  const [hasOlder, setHasOlder] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [directorySearchQuery, setDirectorySearchQuery] = useState("")
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
@@ -83,7 +89,6 @@ function MessagesContent() {
   }, [selectedUser])
   
   const supabase = createClient()
-  const onlineUsers = usePresence()
   const searchParams = useSearchParams()
   const targetUserId = searchParams.get('userId')
   
@@ -319,12 +324,21 @@ function MessagesContent() {
     }
 
     try {
-      // 2. Fetch all messages involving the current user
-      const { data: msgs, error } = await supabase
+      // 2. The newest messages say which chats there are. Older chats are in this device's saved list; on a new
+      //    device one more step back finds them.
+      const newest = (from: number, to: number) => supabase
         .from('messages')
         .select('*')
         .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
         .order('created_at', { ascending: false })
+        .range(from, to)
+      const { data: msgs, error } = await newest(0, LIST_PAGE - 1)
+      const full = msgs?.length === LIST_PAGE
+      let older: Record<string, Message> = {}
+      if (full) {
+        try { older = JSON.parse(localStorage.getItem(latestMsgsKey) || '{}') } catch {}
+        if (!Object.keys(older).length) msgs.push(...((await newest(LIST_PAGE, LIST_PAGE + 999)).data || []))
+      }
 
       if (error) {
         console.error("Error fetching conversations messages:", error)
@@ -354,6 +368,11 @@ function MessagesContent() {
             }
           }
         })
+        for (const id of Object.keys(older)) {
+          if (latest[id]) continue
+          latest[id] = older[id]
+          activeUserIds.add(id)
+        }
         setLatestMessages(latest)
         setUnreadCounts(unreads)
       }
@@ -478,13 +497,7 @@ function MessagesContent() {
   useEffect(() => {
     if (!currentUser?.id) return
 
-    const channel = supabase
-      .channel(`global-messages:${currentUser.id}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages'
-      }, async (payload) => {
+    const onMessage = async (payload: { new: unknown }) => {
         const newMsg = payload.new as Message
         
         if (newMsg.sender_id === currentUser.id || newMsg.receiver_id === currentUser.id) {
@@ -531,7 +544,13 @@ function MessagesContent() {
             setUnreadCounts(prev => ({ ...prev, [otherId]: (prev[otherId] || 0) + 1 }))
           }
         }
-      })
+    }
+    // Only your own: without the filters the database checks every message on Trackr against everyone who has this open
+    const mine = (column: string) => ({ event: 'INSERT' as const, schema: 'public', table: 'messages', filter: `${column}=eq.${currentUser.id}` })
+    const channel = supabase
+      .channel(`global-messages:${currentUser.id}`)
+      .on('postgres_changes', mine('receiver_id'), onMessage)
+      .on('postgres_changes', mine('sender_id'), onMessage)
       .subscribe((status) => {
         setWsConnected(status === 'SUBSCRIBED')
       })
@@ -576,7 +595,8 @@ function MessagesContent() {
       setIsLoadingMessages(true)
     }
 
-    // 2. Fast Indexed Fetch from DB using native .in() syntax
+    setHasOlder(false)
+    // 2. Fast Indexed Fetch from DB using native .in() syntax: the newest part of the chat
     let isCancelled = false
     const fetchMessages = async () => {
       try {
@@ -585,10 +605,12 @@ function MessagesContent() {
           .select('*')
           .in('sender_id', [currentUser.id, currentChatUser.id])
           .in('receiver_id', [currentUser.id, currentChatUser.id])
-          .order('created_at', { ascending: true })
+          .order('created_at', { ascending: false })
+          .limit(CHAT_PAGE)
         
         if (!isCancelled && data && !error) {
-          const filtered = data.filter(m => 
+          setHasOlder(data.length === CHAT_PAGE)
+          const filtered = data.reverse().filter(m => 
             (m.sender_id === currentUser.id && m.receiver_id === currentChatUser.id) ||
             (m.sender_id === currentChatUser.id && m.receiver_id === currentUser.id)
           )
@@ -671,6 +693,27 @@ function MessagesContent() {
     load()
     return onHiddenUsers(load)
   }, [currentUser?.id])
+
+  // Scrolled up to the first message that is loaded: the ones before it
+  const loadingOlder = useRef(false)
+  const loadOlder = async () => {
+    const other = selectedUser?.id
+    const first = messages[0]
+    if (loadingOlder.current || !hasOlder || !currentUser || !other || !first) return
+    loadingOlder.current = true
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .in('sender_id', [currentUser.id, other])
+      .in('receiver_id', [currentUser.id, other])
+      .lt('created_at', first.created_at)
+      .order('created_at', { ascending: false })
+      .limit(CHAT_PAGE)
+    loadingOlder.current = false
+    if (error || !data || selectedUserRef.current?.id !== other) return
+    setHasOlder(data.length === CHAT_PAGE)
+    setMessages(prev => [...data.reverse().filter(m => m.sender_id !== m.receiver_id && !prev.some(p => p.id === m.id)), ...prev])
+  }
 
   const sendTyping = () => {
     if (activeRoomChannelRef.current && currentUser) {
@@ -887,6 +930,13 @@ function MessagesContent() {
      p.college?.toLowerCase().includes(directorySearchQuery.toLowerCase()))
   )
 
+  // The rows you can see without scrolling
+  const onlineUsers = usePresence([
+    selectedUser?.id,
+    ...filteredUsers.slice(0, 10).map(u => u.id),
+    ...(isNewChatOpen ? modalFilteredProfiles.slice(0, 8).map(u => u.id) : []),
+  ])
+
   return (
     <div className="flex h-full w-full bg-[#FDFCFE] dark:bg-[#07060A] text-gray-900 dark:text-white transition-colors overflow-hidden">
       
@@ -965,7 +1015,7 @@ function MessagesContent() {
               )}
               {filteredUsers.map((user) => {
                 const isSelected = selectedUser?.id === user.id
-                const isOnline = onlineUsers.includes(user.id)
+                const isOnline = onlineUsers.has(user.id)
                 const latestMsg = latestMessages[user.id]
                 const unread = unreadCounts[user.id] || 0
                 
@@ -1140,10 +1190,12 @@ function MessagesContent() {
             meId={currentUser?.id}
             messages={messages}
             loading={isLoadingMessages}
-            online={onlineUsers.includes(selectedUser.id)}
+            online={onlineUsers.has(selectedUser.id)}
             typing={isOtherUserTyping}
             uploading={isUploading}
             onBack={() => selectUserAndUrl(null)}
+            hasOlder={hasOlder}
+            onOlder={loadOlder}
             onSend={sendMessage}
             onTyping={sendTyping}
             onPickImage={handleFileUpload}
@@ -1226,7 +1278,7 @@ function MessagesContent() {
                 </div>
               ) : (
                 modalFilteredProfiles.map((student) => {
-                  const isOnline = onlineUsers.includes(student.id)
+                  const isOnline = onlineUsers.has(student.id)
                   return (
                     <button
                       key={student.id}

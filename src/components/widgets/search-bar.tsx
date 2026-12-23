@@ -1,5 +1,6 @@
 'use client'
 
+import { smallImage } from "@/lib/small-image"
 import { searchText } from "@/lib/utils/search"
 import { stillAvatar } from "@/lib/still-avatar"
 import { useState, useEffect, useRef } from "react"
@@ -210,7 +211,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
                   className="flex items-center gap-3 px-4 py-2.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors"
                 >
                   <img
-                    src={user.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff`}
+                    src={smallImage(user.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=7C3AED&color=fff`}
                     alt={user.full_name || "User"}
                     className="w-9 h-9 rounded-full object-cover shrink-0"
                   />

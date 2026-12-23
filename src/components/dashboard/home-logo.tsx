@@ -18,7 +18,7 @@ export function HomeLogo() {
         if (!openMainFeed()) scrollToFeedTop()
       }}
     >
-      <Image src="/logo.png" alt="" width={30} height={30} priority />
+      <Image src="/logo-160.webp" alt="" width={30} height={30} priority />
     </Link>
   )
 }
