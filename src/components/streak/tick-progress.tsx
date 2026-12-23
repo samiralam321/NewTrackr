@@ -1,14 +1,16 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { X } from "lucide-react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
+import { nudgeWords, quietNudge, takeNudge } from "@/lib/streak-nudge"
 import { TICKS, dayEndsAt, getStreakStatus, plural, type StreakFields } from "@/lib/utils/streak"
 
 /*
  * The road to the ticks: Blue at 5 days in a row, Golden at 30, Diamond at 100.
- * StreakStat sits on the profile, StreakNudge on Home (only on a day without a post yet).
+ * StreakStat sits on the profile, StreakNudge on Home (rarely, on a day without a post yet).
  */
 
 // The day ends at a different clock time for everyone, so it is only written in the browser
@@ -109,9 +111,10 @@ function StreakSheet({ open, onClose, profile }: { open: boolean; onClose: () =>
   )
 }
 
-/** Home: a streak is running and today's post is still missing */
+/** Home, now and then: a reminder of today's post. When it may appear is decided in lib/streak-nudge.ts. */
 export function StreakNudge({ profile }: { profile?: StreakFields | null }) {
   const [latest, setLatest] = useState<StreakFields | null>(null)
+  const [on, setOn] = useState(false)
   useEffect(() => {
     const update = (e: Event) => {
       const d = (e as CustomEvent<StreakFields>).detail
@@ -122,18 +125,40 @@ export function StreakNudge({ profile }: { profile?: StreakFields | null }) {
   }, [])
   const ends = useDayEnd()
   const me = latest ? { ...profile, ...latest } : profile
-  if (!ends || !me?.last_post_date) return null
   const s = getStreakStatus(me)
-  if (!s.streak || s.postedToday) return null
+  const uid = profile?.id
+
+  // Asked when Trackr is opened or comes back to the front, not on every visit to Home. Leaving Home takes it away.
+  const status = useRef(s)
+  useLayoutEffect(() => { status.current = s })
+  const asked = useRef(false)
+  useLayoutEffect(() => {
+    if (!uid) return
+    const ask = () => { if (document.visibilityState === "visible" && takeNudge(uid, status.current)) setOn(true) }
+    if (!asked.current) { asked.current = true; ask() }
+    document.addEventListener("visibilitychange", ask)
+    return () => { document.removeEventListener("visibilitychange", ask); setOn(false) }
+  }, [uid])
+
+  if (!on || !ends || !uid || !s.streak || s.postedToday) return null
   const wins = s.next && s.left === 1
+  const [title, line] = nudgeWords(s, ends)
   return (
-    <div data-streak-nudge="" className="flex items-center gap-3 px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336]">
+    <div data-streak-nudge="" className="flex items-center gap-3 pl-4 pr-2 py-3 border-b border-[#eff3f4] dark:border-[#2f3336]">
       {wins ? <VerifiedBadge level={s.next!.level} className="[&_svg]:w-8 [&_svg]:h-8" /> : <StreakFlame days={s.streak} className="w-8 h-8" />}
       <p className="min-w-0 flex-1 text-[14px] leading-[19px] text-[#536471] dark:text-[#8b98a5]">
-        <b className="block text-[15px] text-[#0f1419] dark:text-[#e7e9ea]">{wins ? `Post today to get your ${s.next!.name}` : `Keep your ${s.streak}-day streak`}</b>
-        {wins || !s.next ? `Today ends at ${ends}` : `${plural(s.left)} to your ${s.next.name}. Today ends at ${ends}`}
+        <b className="block text-[15px] text-[#0f1419] dark:text-[#e7e9ea]">{title}</b>
+        {line}
       </p>
       <button type="button" onClick={writePost} className={POST_BUTTON}>Post</button>
+      <button
+        type="button"
+        onClick={() => { quietNudge(uid); setOn(false) }}
+        aria-label="Hide reminder"
+        className="grid place-items-center w-9 h-9 -ml-1.5 shrink-0 rounded-full text-[#536471] dark:text-[#8b98a5] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:bg-black/[0.05] dark:active:bg-white/[0.08] transition-colors cursor-pointer"
+      >
+        <X className="w-[18px] h-[18px]" />
+      </button>
     </div>
   )
 }
