@@ -1,9 +1,9 @@
 "use client"
 
 import { ProfileBanner } from "@/components/profile/profile-banners"
-import { TickCard } from "@/components/streak/tick-progress"
+import { StreakStat } from "@/components/streak/tick-progress"
 import { startTransition, useEffect, useMemo, useRef, useState } from "react"
-import { Flame, Star, BookOpen, Share2, Puzzle, Trophy, Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
+import { Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
 import { SwipePager } from "@/components/ui/swipe-pager"
@@ -19,7 +19,7 @@ import { ProfileMenu } from "@/components/profile/profile-menu"
 import { createClient } from "@/lib/supabase/client"
 import { usePresence } from "@/components/providers/presence-provider"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { getBadgeLevel, liveStreak, mergeStreak } from "@/lib/utils/streak"
+import { getBadgeLevel, mergeStreak } from "@/lib/utils/streak"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { getUserHandle } from "@/lib/utils/user"
 
@@ -34,7 +34,6 @@ export function ProfileDashboard({
   profile, 
   posts, 
   postsCount,
-  hasProblemSolved,
   followersCount, 
   followingCount, 
   isCurrentUser,
@@ -44,7 +43,6 @@ export function ProfileDashboard({
   profile: any, 
   posts?: any[], 
   postsCount?: number,
-  hasProblemSolved?: boolean,
   followersCount: number, 
   followingCount: number, 
   isCurrentUser: boolean,
@@ -59,10 +57,6 @@ export function ProfileDashboard({
   const [postsCountState, setPostsCountState] = useState<number>(cached?.data?.postsCount ?? postsCount ?? posts?.length ?? 0)
   const [followersCountState, setFollowersCountState] = useState<number>(cached?.data?.followersCount ?? followersCount ?? 0)
   const [followingCountState, setFollowingCountState] = useState<number>(cached?.data?.followingCount ?? followingCount ?? 0)
-  const [problemSolvedState, setProblemSolvedState] = useState(
-    cached?.data?.hasProblemSolved ?? hasProblemSolved ?? 
-    ((posts || []).some(p => p.tags?.includes('#DSA') || p.tags?.includes('#Algorithms') || p.tags?.includes('DSA') || p.content?.toLowerCase().includes('dsa') || p.content?.toLowerCase().includes('algorithm')))
-  )
   const [tab, setTab] = useState(0)
   const barRef = useRef<HTMLDivElement>(null)
   // Tabs stay once opened. The others load right behind the first one, the neighbours first, so that a swipe
@@ -107,11 +101,10 @@ export function ProfileDashboard({
         profile: profileState,
         postsCount: postsCountState,
         followersCount: followersCountState,
-        followingCount: followingCountState,
-        hasProblemSolved: problemSolvedState
+        followingCount: followingCountState
       }, currentUserId)
     }
-  }, [profile?.id, profileState, postsCountState, followersCountState, followingCountState, problemSolvedState, currentUserId, cacheKey])
+  }, [profile?.id, profileState, postsCountState, followersCountState, followingCountState, currentUserId, cacheKey])
 
   // Sync state if initial props change (prevent stale server refreshes from overwriting local state)
   useEffect(() => {
@@ -124,10 +117,7 @@ export function ProfileDashboard({
     setPostsCountState(postsCount ?? posts?.length ?? 0)
     setFollowersCountState(followersCount || 0)
     setFollowingCountState(followingCount || 0)
-    if (hasProblemSolved !== undefined) {
-      setProblemSolvedState(hasProblemSolved)
-    }
-  }, [profile, posts, postsCount, hasProblemSolved, followersCount, followingCount])
+  }, [profile, posts, postsCount, followersCount, followingCount])
 
   // Listen for custom profile-updated event (handles local updates from posts & profile edits)
   useEffect(() => {
@@ -218,18 +208,7 @@ export function ProfileDashboard({
     }
   }, [profile?.id])
 
-  const displayStreak = liveStreak(profileState)
   const currentBadgeLevel = getBadgeLevel(profileState?.consistency_score, profileState)
-
-  // Badges Logic
-  const badges = [
-    { id: 'first_post', name: 'First Post', active: postsCountState > 0, icon: Star, color: 'text-violet-500 bg-violet-50 font-bold' },
-    { id: 'streak_starter', name: 'Streak Starter', active: displayStreak > 0, icon: Flame, color: 'text-orange-500 bg-orange-50' },
-    { id: 'active_learner', name: 'Active Learner', active: postsCountState >= 10, icon: BookOpen, color: 'text-emerald-500 bg-emerald-50' },
-    { id: 'sharer', name: 'Sharer', active: (followersCountState || 0) > 0, icon: Share2, color: 'text-blue-500 bg-blue-50' },
-    { id: 'problem_solver', name: 'Problem Solver', active: problemSolvedState || (posts || []).some(p => p.tags?.includes('#DSA') || p.tags?.includes('#Algorithms') || p.tags?.includes('DSA') || p.content?.toLowerCase().includes('dsa') || p.content?.toLowerCase().includes('algorithm')), icon: Puzzle, color: 'text-fuchsia-500 bg-fuchsia-50' },
-    { id: 'top_contributor', name: 'Top Contributor', active: postsCountState >= 50, icon: Trophy, color: 'text-amber-500 bg-amber-50' }
-  ]
 
   // Format Joined Date
   const joinedDate = new Date(profileState?.created_at || profileState?.updated_at || new Date()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
@@ -271,7 +250,7 @@ export function ProfileDashboard({
               alt=""
               className="w-full h-full rounded-full object-cover border-4 border-white dark:border-black bg-white"
             />
-            {isOnline && <span className="absolute bottom-[8%] right-[8%] w-[14%] h-[14%] min-w-3 min-h-3 bg-emerald-500 border-2 border-white dark:border-black rounded-full" title="Online" />}
+            {isOnline && !isCurrentUser && <span className="absolute bottom-[8%] right-[8%] w-[14%] h-[14%] min-w-3 min-h-3 bg-emerald-500 border-2 border-white dark:border-black rounded-full" title="Online" />}
           </div>
 
           <div className="mt-3 flex gap-2 items-center">
@@ -306,54 +285,39 @@ export function ProfileDashboard({
           <p className="mt-3 text-[15px] leading-5 text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-line">{profileState.bio}</p>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-[#536471] dark:text-[#71767b]">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14.5px] text-[#536471] dark:text-[#71767b]">
           {profileState?.college && (
-            <span className="inline-flex items-center gap-1"><GraduationCap className="w-[18px] h-[18px]" />{profileState.college}</span>
+            <span className="inline-flex items-center gap-1"><GraduationCap className="w-[17px] h-[17px] shrink-0" />{profileState.college}</span>
           )}
           {profileState?.website && (
             <a
               href={/^https?:\/\//.test(profileState.website) ? profileState.website : `https://${profileState.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-violet-600 hover:underline"
+              className="inline-flex items-center gap-1 text-violet-600 dark:text-violet-400 hover:underline"
             >
-              <Link2 className="w-[18px] h-[18px] text-[#536471]" />
-              <span className="truncate max-w-[220px]">{profileState.website.replace(/^https?:\/\/(www\.)?/, '')}</span>
+              <Link2 className="w-[17px] h-[17px] shrink-0 text-[#536471] dark:text-[#71767b]" />
+              <span className="truncate max-w-[220px]">{profileState.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>
             </a>
           )}
-          <span className="inline-flex items-center gap-1"><Calendar className="w-[18px] h-[18px]" />Joined {joinedDate}</span>
           {profileState?.resume_url && (
-            <a href={profileState.resume_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-violet-600 hover:underline">
-              <FileText className="w-[18px] h-[18px] text-[#536471]" />{profileState.resume_name || 'Resume'}
+            <a href={profileState.resume_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-violet-600 dark:text-violet-400 hover:underline">
+              <FileText className="w-[17px] h-[17px] shrink-0 text-[#536471] dark:text-[#71767b]" />Resume
             </a>
           )}
+          <span className="inline-flex items-center gap-1"><Calendar className="w-[17px] h-[17px] shrink-0" />Joined {joinedDate}</span>
         </div>
 
-        <div className="mt-3 flex items-center gap-5 text-[14.5px]">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14.5px]">
           <FollowListDialog userId={profileState?.id} type="following" count={followingCountState || 0}>
             <span className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{followingCountState || 0}</b> <span className="text-[#536471] dark:text-[#71767b]">Following</span></span>
           </FollowListDialog>
           <FollowListDialog userId={profileState?.id} type="followers" count={followersCountState || 0}>
             <span className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{followersCountState || 0}</b> <span className="text-[#536471] dark:text-[#71767b]">Follower{followersCountState === 1 ? '' : 's'}</span></span>
           </FollowListDialog>
+          <StreakStat profile={profileState || {}} own={isCurrentUser} />
         </div>
 
-        <TickCard profile={profileState || {}} own={isCurrentUser} />
-          <ul className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_85%,transparent)]" aria-label="Badges">
-            {badges.map(b => (
-              <li
-                key={b.id}
-                title={b.active ? `${b.name} earned` : `${b.name} not earned yet`}
-                className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-semibold border ${
-                  b.active
-                    ? 'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-200'
-                    : 'border-[#eff3f4] dark:border-[#2f3336] text-[#8b98a5] dark:text-[#536471]'
-                }`}
-              >
-                <b.icon className="w-3.5 h-3.5" /> {b.name}
-              </li>
-            ))}
-          </ul>
       </div>
 
       {/* Tabs */}
@@ -363,7 +327,7 @@ export function ProfileDashboard({
         onChange={id => setTab(TABS.findIndex(t => t.id === id))}
         label="Profile"
         barRef={barRef}
-        className="sticky! top-[53px] z-20 mt-3 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl"
+        className="sticky! top-[53px] z-20 mt-2.5 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl"
       />
       <SwipePager flow stickyTop={107} index={tab} onIndexChange={setTab} barRef={barRef}>{lists}</SwipePager>
     </TimelineLayout>

@@ -60,7 +60,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
     username: profile.username || (user?.id === profile.id ? user?.user_metadata?.username : null)
   }
 
-  const [postsCountRes, followersRes, followingRes, problemSolvedRes, isFollowingRes] = await Promise.all([
+  const [postsCountRes, followersRes, followingRes, isFollowingRes] = await Promise.all([
     supabase
       .from('posts')
       .select('*', { count: 'exact', head: true })
@@ -73,12 +73,6 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
       .from('follows')
       .select('*', { count: 'exact', head: true })
       .eq('follower_id', profile.id),
-    supabase
-      .from('posts')
-      .select('id')
-      .eq('user_id', profile.id)
-      .or('content.ilike.%dsa%,content.ilike.%algorithm%')
-      .limit(1),
     user && user.id !== profile.id
       ? supabase.from('follows').select('following_id').match({ follower_id: user.id, following_id: profile.id }).limit(1)
       : null
@@ -88,7 +82,6 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
     <ProfileDashboard 
       profile={profile}
       postsCount={postsCountRes.count || 0}
-      hasProblemSolved={(problemSolvedRes.data && problemSolvedRes.data.length > 0) || false}
       followersCount={followersRes.count || 0}
       followingCount={followingRes.count || 0}
       isCurrentUser={user?.id === profile.id}

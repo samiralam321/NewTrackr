@@ -15,7 +15,7 @@ export default async function ProfilePage() {
   const supabase = await createClient()
 
   // Parallelize secondary lightweight count & badge queries (0 row payloads over the wire)
-  const [postsCountRes, followersRes, followingRes, problemSolvedRes] = await Promise.all([
+  const [postsCountRes, followersRes, followingRes] = await Promise.all([
     supabase
       .from('posts')
       .select('*', { count: 'exact', head: true })
@@ -27,13 +27,7 @@ export default async function ProfilePage() {
     supabase
       .from('follows')
       .select('*', { count: 'exact', head: true })
-      .eq('follower_id', user.id),
-    supabase
-      .from('posts')
-      .select('id')
-      .eq('user_id', user.id)
-      .or('content.ilike.%dsa%,content.ilike.%algorithm%')
-      .limit(1)
+      .eq('follower_id', user.id)
   ])
 
   const resolvedProfile = profile || {
@@ -57,7 +51,6 @@ export default async function ProfilePage() {
     <ProfileDashboard 
       profile={resolvedProfile}
       postsCount={postsCountRes.count || 0}
-      hasProblemSolved={(problemSolvedRes.data && problemSolvedRes.data.length > 0) || false}
       followersCount={followersRes.count || 0}
       followingCount={followingRes.count || 0}
       isCurrentUser={true}

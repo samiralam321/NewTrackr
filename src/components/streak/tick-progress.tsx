@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { ChevronRight } from "lucide-react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -9,7 +8,7 @@ import { TICKS, dayEndsAt, getStreakStatus, plural, type StreakFields } from "@/
 
 /*
  * The road to the ticks: Blue at 5 days in a row, Golden at 30, Diamond at 100.
- * TickCard sits on the profile, StreakNudge on Home (only on a day without a post yet).
+ * StreakStat sits on the profile, StreakNudge on Home (only on a day without a post yet).
  */
 
 // The day ends at a different clock time for everyone, so it is only written in the browser
@@ -45,61 +44,55 @@ export function TickTrack({ streak, held = 0 }: { streak: number; held?: number 
   )
 }
 
-export function TickCard({ profile, own }: { profile: StreakFields; own: boolean }) {
+/** The streak on a profile: one quiet number next to the followers. On your own profile it opens the details. */
+export function StreakStat({ profile, own }: { profile: StreakFields; own: boolean }) {
   const [open, setOpen] = useState(false)
   const s = getStreakStatus(profile)
-  const ends = useDayEnd()
-  const title = s.streak ? `${s.streak}-day streak` : own ? "Start your streak" : "No streak right now"
-  const line = !own
-    ? s.tick ? `${s.tick.name} for ${s.tick.days}+ days in a row` : s.streak ? "Posting every day" : "Hasn't posted in the last day"
-    : s.postedToday
-      ? `Posted today. Come back tomorrow for day ${s.streak + 1}.`
-      : s.streak
-        ? `Post ${ends ? `before ${ends}` : "today"} to keep it`
-        : s.ended ? `Your ${s.ended}-day streak ended. Post today to begin again.` : "Post today for day 1"
-
+  if (!own && !s.streak) return null
+  const label = s.streak
+    ? <><b className="text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{s.streak}</b> day streak</>
+    : "Start a streak"
+  const look = "inline-flex items-center gap-1 text-[#536471] dark:text-[#71767b]"
+  if (!own) return <span className={look}><StreakFlame days={s.streak} className="w-[17px] h-[17px]" />{label}</span>
   return (
-    <div className="mt-4 rounded-2xl border border-[#eff3f4] dark:border-[#2f3336] p-3.5" data-tick-card="">
-      <div className="flex items-center gap-3">
-        <span className="grid place-items-center w-10 h-10 rounded-full bg-[#f7f9f9] dark:bg-[#16181c] shrink-0">
-          <StreakFlame days={s.streak} className="w-6 h-6" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{title}</p>
-          <p className="text-[13px] leading-[18px] text-[#536471] dark:text-[#8b98a5]">{line}</p>
-        </div>
-        {own && !s.postedToday && <button type="button" onClick={writePost} className={POST_BUTTON}>Post</button>}
-      </div>
-      {own && (
-        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="mt-3 block w-full text-left rounded-xl cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-violet-600">
-          <TickTrack streak={s.streak} held={s.held} />
-          <span className="mt-2 flex items-center justify-between gap-2 text-[13px]">
-            <span className="text-[#0f1419] dark:text-[#e7e9ea]">
-              {s.next ? <><b className="tabular-nums">{s.left} more day{s.left === 1 ? "" : "s"}</b> to your {s.next.name}</> : "You have every tick. Keep it alive."}
-            </span>
-            <span className="inline-flex items-center shrink-0 text-violet-600 dark:text-violet-400 font-semibold">How it works<ChevronRight className="w-4 h-4" /></span>
-          </span>
-        </button>
-      )}
-      {own && <TickSheet open={open} onClose={() => setOpen(false)} streak={s.streak} held={s.held} ends={ends} />}
-    </div>
+    <>
+      <button type="button" data-streak-stat="" onClick={() => setOpen(true)} aria-haspopup="dialog" className={`${look} relative cursor-pointer hover:underline rounded outline-none focus-visible:ring-2 focus-visible:ring-violet-600 before:absolute before:-inset-x-2 before:-inset-y-3`}>
+        <StreakFlame days={s.streak} className="w-[17px] h-[17px]" />
+        <span>{label}</span>
+      </button>
+      <StreakSheet open={open} onClose={() => setOpen(false)} profile={profile} />
+    </>
   )
 }
 
-function TickSheet({ open, onClose, streak, held, ends }: { open: boolean; onClose: () => void; streak: number; held: number; ends: string }) {
+function StreakSheet({ open, onClose, profile }: { open: boolean; onClose: () => void; profile: StreakFields }) {
+  const ends = useDayEnd()
+  const { streak, held, postedToday, ended } = getStreakStatus(profile)
   const gifted = TICKS.find(t => t.level === held && streak < t.days) // the creator's own Blue Tick
+  const line = postedToday
+    ? `Posted today. Come back tomorrow for day ${streak + 1}.`
+    : streak
+      ? `Post ${ends ? `before ${ends}` : "today"} to keep it.`
+      : ended ? `Your ${ended}-day streak ended. Post today to begin again.` : "Post today for day 1."
   return (
-    <BottomSheet open={open} onClose={onClose} label="How ticks work" zIndex={300} className="md:max-w-[480px] md:mx-auto">
+    <BottomSheet open={open} onClose={onClose} label="Your streak" zIndex={300} className="md:max-w-[480px] md:mx-auto">
       <div className="px-5 pt-3 pb-6">
-        <h2 className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Post every day, earn your tick</h2>
-        <ul className="mt-3">
+        <div className="flex items-center gap-3.5">
+          <StreakFlame days={streak} className="w-10 h-10 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[20px] leading-6 font-extrabold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{streak ? `${streak}-day streak` : "Start your streak"}</h2>
+            <p className="mt-0.5 text-[14px] leading-[19px] text-[#536471] dark:text-[#8b98a5]">{line}</p>
+          </div>
+          {!postedToday && <button type="button" onClick={() => { onClose(); writePost() }} className={POST_BUTTON}>Post</button>}
+        </div>
+        <ul className="mt-4 pt-2 border-t border-[#eff3f4] dark:border-[#2f3336]">
           {TICKS.map(t => {
             const earned = streak >= t.days || held >= t.level
             return (
               <li key={t.level} className="flex items-center gap-3.5 py-2.5">
-                <VerifiedBadge level={t.level} className="[&_svg]:w-9 [&_svg]:h-9" />
+                <VerifiedBadge level={t.level} muted={!earned} className="[&_svg]:w-8 [&_svg]:h-8" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{t.name}</span>
+                  <span className="block text-[15.5px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{t.name}</span>
                   <span className="block text-[14px] text-[#536471] dark:text-[#8b98a5]">{t.days} days in a row</span>
                 </span>
                 <span className={`text-[14px] tabular-nums ${earned ? "font-bold text-emerald-700 dark:text-emerald-400" : "text-[#536471] dark:text-[#8b98a5]"}`}>{earned ? "Earned" : `${plural(t.days - streak)} left`}</span>
@@ -107,11 +100,10 @@ function TickSheet({ open, onClose, streak, held, ends }: { open: boolean; onClo
             )
           })}
         </ul>
-        <ul className="mt-2 pt-4 border-t border-[#eff3f4] dark:border-[#2f3336] space-y-2 text-[14.5px] leading-5 text-[#536471] dark:text-[#8b98a5]">
-          <li>One post or quote a day is enough. Likes, comments and reposts don&apos;t count.</li>
-          {ends && <li>Each day ends at <b className="text-[#0f1419] dark:text-[#e7e9ea]">{ends}</b> your time.</li>}
-          <li>{gifted ? `You made Trackr, so your ${gifted.name} always stays. The others follow your streak.` : "Miss a day and your streak starts again. Your tick goes away until you earn it back."}</li>
-        </ul>
+        <p className="mt-2 pt-4 border-t border-[#eff3f4] dark:border-[#2f3336] text-[14px] leading-5 text-[#536471] dark:text-[#8b98a5]">
+          One post or quote a day keeps it going.{" "}
+          {gifted ? `You made Trackr, so your ${gifted.name} always stays. The others follow your streak.` : "Miss a day and it starts again, and the tick goes with it."}
+        </p>
       </div>
     </BottomSheet>
   )
