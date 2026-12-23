@@ -16,7 +16,8 @@ import { X, Image as ImageIcon, Loader2, PenLine, Smile, AtSign, Code2, Bold, Li
 import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-snippet-modal"
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter, usePathname } from "next/navigation"
+import { useRouter } from "next/navigation"
+import { useShownPath } from "@/lib/nav/tabs"
 import { updateUserStreakAndBadge, getStreakSnapshot, getStreakStatus, plural, postedNote } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
@@ -35,7 +36,7 @@ const KEYBOARD_KEY = "trackr_keyboard"
 const savedKeyboard = () => { try { return Number(localStorage.getItem(KEYBOARD_KEY)) || 0 } catch { return 0 } }
 
 export function MobilePostDrawer({ profile }: { profile?: any }) {
-  const pathname = usePathname()
+  const shownPath = useShownPath() // follows a tap at once, together with the page
   const [isOpen, setIsOpen] = useState(false)
   const [content, setContent] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -452,7 +453,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   }
 
   // No floating button on Messages (it has its own composer) or in the Arena (it would cover the quiz)
-  const hideFab = pathname?.startsWith('/messages') || pathname?.startsWith('/challenges') || pathname?.startsWith('/post/')
+  const hideFab = shownPath?.startsWith('/messages') || shownPath?.startsWith('/challenges') || shownPath?.startsWith('/post/')
 
   const LIMIT = 500
   const used = plainText.length

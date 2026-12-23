@@ -7,6 +7,12 @@
 
 let wanted = false
 let screen: ((returning: boolean) => boolean) | null = null
+let onMain = true
+
+/** Called by the home screen: whether the main feed is the tab that is open there */
+export const noteMainFeed = (open: boolean) => { onMain = open }
+/** Home was asked for while it is in the background with another tab open */
+export const mainFeedWaiting = () => wanted && !onMain
 
 /** Asks for the main feed. True when the home screen was in view and had to change tab. */
 export function openMainFeed(): boolean {

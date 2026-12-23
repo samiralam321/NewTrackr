@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Keyboard, X } from "lucide-react"
 import { openMainFeed } from "@/lib/nav/main-feed"
+import { inView } from "@/lib/utils/scroll"
 
 const NAV_SHORTCUTS: Record<string, { href: string; label: string }> = {
   h: { href: "/dashboard", label: "Home feed" },
@@ -62,7 +63,7 @@ export function KeyboardShortcuts() {
           window.dispatchEvent(new CustomEvent("open-post-modal"))
           break
         case "/": {
-          const input = Array.from(document.querySelectorAll<HTMLInputElement>("[data-global-search]")).find(el => el.getClientRects().length > 0)
+          const input = Array.from(document.querySelectorAll<HTMLInputElement>("[data-global-search]")).find(inView)
           if (input && input.offsetParent !== null) {
             e.preventDefault()
             input.focus()

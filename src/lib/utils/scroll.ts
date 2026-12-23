@@ -3,15 +3,18 @@ function inner(main?: HTMLElement) {
   return main?.querySelector<HTMLElement>('[data-active-scroller]') ?? main
 }
 
+/** On screen, and not in a parked page or one that is just sliding away (tab-keeper.tsx) */
+export const inView = (el: HTMLElement) => !el.closest('[data-parked],[data-motion="out"]') && el.getClientRects().length > 0
+
 /** The scrolling column of the page on screen. Tabs kept in the background have one too, so ids are not enough. */
 export function visibleScroller(id = 'main-feed-container'): HTMLElement | null {
   const all = Array.from(document.querySelectorAll<HTMLElement>(`#${id}`))
-  return inner(all.find(el => el.getClientRects().length > 0)) ?? null
+  return inner(all.find(inView)) ?? null
 }
 
 /** The scroller of every <main> that is on screen (not in a background tab). */
 export function visibleMains(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('main')).filter(el => el.getClientRects().length > 0).map(el => inner(el)!)
+  return Array.from(document.querySelectorAll<HTMLElement>('main')).filter(inView).map(el => inner(el)!)
 }
 
 /**

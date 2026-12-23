@@ -11,7 +11,7 @@ import { SwipePager } from "@/components/ui/swipe-pager"
 import { StreakNudge } from "@/components/streak/tick-progress"
 import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
-import { onOpenMainFeed } from "@/lib/nav/main-feed"
+import { noteMainFeed, onOpenMainFeed } from "@/lib/nav/main-feed"
 
 interface DashboardTabsProps {
   currentUserId?: string
@@ -94,6 +94,8 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
     }, 450)
     return () => clearTimeout(t)
   }, [activeTab])
+
+  useLayoutEffect(() => noteMainFeed(activeTab === 'for-you'), [activeTab])
 
   // The Home button always leads to For You
   useLayoutEffect(() => onOpenMainFeed(returning => {
