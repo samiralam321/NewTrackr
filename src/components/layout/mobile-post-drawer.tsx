@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakFlame } from "@/components/ui/streak-flame"
-import { pageZoom, layoutWidth } from "@/lib/layout-width"
+import { isPhoneLayout, pageZoom, layoutWidth } from "@/lib/layout-width"
 import { stillAvatar } from "@/lib/still-avatar"
 import { useBackToClose } from "@/lib/overlay-history"
 import { extractHashtags } from "@/lib/explore/trending"
@@ -264,7 +264,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   })
   useEffect(() => {
     const onCompose = (e: Event) => {
-      if (!window.matchMedia("(max-width: 767px)").matches) return
+      if (!isPhoneLayout()) return
       openWithRef.current((e as CustomEvent<{ text?: string }>).detail?.text ?? "")
     }
     window.addEventListener("trackr:compose", onCompose)

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { readSnow } from "@/lib/appearance"
+import { pageZoom } from "@/lib/layout-width"
 
 type Flake = { x: number; y: number; r: number; vy: number; sway: number; phase: number; o: number; crystal: boolean; spin: number; a: number }
 
@@ -48,7 +49,8 @@ export function Snowfall() {
     }
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 2)
-      w = window.innerWidth; h = window.innerHeight
+      const z = pageZoom()
+      w = window.innerWidth / z; h = window.innerHeight / z
       canvas.width = w * dpr; canvas.height = h * dpr
       canvas.style.width = `${w}px`; canvas.style.height = `${h}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

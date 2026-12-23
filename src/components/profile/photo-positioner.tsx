@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, Loader2, Minus, Plus } from "lucide-react"
 import { canvasPhoto } from "@/lib/shrink-image"
+import { pageZoom } from "@/lib/layout-width"
 
 const MAX_ZOOM = 4
 const OUT = { avatar: { w: 800, h: 800 }, banner: { w: 1500, h: 500 } }
@@ -76,7 +77,8 @@ export function PhotoPositioner({ file, kind, face, onDone, onBack }: {
     const r = stage.current!.getBoundingClientRect()
     const all = [...fingers.current.values()]
     const x = all.reduce((s, p) => s + p.x, 0) / all.length, y = all.reduce((s, p) => s + p.y, 0) / all.length
-    return { x: x - r.left - r.width / 2, y: y - r.top - r.height / 2, apart: all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0 }
+    const z = pageZoom()
+    return { x: (x - r.left - r.width / 2) / z, y: (y - r.top - r.height / 2) / z, apart: all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0 }
   }
   const down = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -106,8 +108,8 @@ export function PhotoPositioner({ file, kind, face, onDone, onBack }: {
     if (!el) return
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      const r = el.getBoundingClientRect()
-      zoomTo(z => z * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2)
+      const r = el.getBoundingClientRect(), s = pageZoom()
+      zoomTo(z => z * Math.exp(-e.deltaY * 0.0015), (e.clientX - r.left - r.width / 2) / s, (e.clientY - r.top - r.height / 2) / s)
     }
     el.addEventListener("wheel", wheel, { passive: false })
     return () => el.removeEventListener("wheel", wheel)

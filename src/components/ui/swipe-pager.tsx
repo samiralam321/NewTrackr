@@ -2,6 +2,7 @@
 
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import { pageZoom } from "@/lib/layout-width"
 
 /**
  * X-style swipeable tab content, built on the browser's own scrolling: the panels sit side by side in a
@@ -96,7 +97,7 @@ export function SwipePager({
     const el = ref.current
     const page = el?.closest("main")
     if (!el || !page) return
-    const pinned = Math.floor(page.scrollTop + el.getBoundingClientRect().top - page.getBoundingClientRect().top - stickyTop)
+    const pinned = Math.floor(page.scrollTop + (el.getBoundingClientRect().top - page.getBoundingClientRect().top) / pageZoom() - stickyTop)
     for (let i = 0; i < count; i++) {
       if (i !== shown.current && i !== at.current) setShift(i, top < pinned - 1 ? 0 : top - Math.max(top > pinned ? pinned : top, saved.current[i] ?? 0))
     }

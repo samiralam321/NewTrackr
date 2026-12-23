@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useBackToClose } from "@/lib/overlay-history"
+import { pageZoom } from "@/lib/layout-width"
 
 const noop = () => () => {}
 function useIsClient() {
@@ -70,7 +71,7 @@ function useDragToClose(axis: Axis, onClose: () => void) {
       panel.style.transition = "none"
     }
     if (!s.active) return
-    const d = axis === "y" ? Math.max(0, along) : Math.min(0, along)
+    const d = (axis === "y" ? Math.max(0, along) : Math.min(0, along)) / pageZoom()
     panel.style.transform = axis === "y" ? `translate3d(0,${d}px,0)` : `translate3d(${d}px,0,0)`
   }, [axis])
 
@@ -80,7 +81,7 @@ function useDragToClose(axis: Axis, onClose: () => void) {
     start.current = null
     if (!s || !s.active || !panel) return
     const along = (axis === "y" ? e.clientY : e.clientX) - s.p
-    const dist = axis === "y" ? along : -along
+    const dist = (axis === "y" ? along : -along) / pageZoom()
     const velocity = dist / Math.max(1, performance.now() - s.t) // px per ms
     panel.style.transition = ""
     panel.style.transform = ""

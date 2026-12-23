@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useBackToClose } from "@/lib/overlay-history"
+import { isPhoneLayout, pageZoom, subscribeLayoutWidth } from "@/lib/layout-width"
 
 export type PostMenuItem = {
   key: string
@@ -17,18 +18,12 @@ export type PostMenuItem = {
   danger?: boolean
 }
 
-const query = "(max-width: 767px)"
-function subscribe(cb: () => void) {
-  const m = window.matchMedia(query)
-  m.addEventListener("change", cb)
-  return () => m.removeEventListener("change", cb)
-}
 export function useIsPhone() {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false)
+  return useSyncExternalStore(subscribeLayoutWidth, isPhoneLayout, () => false)
 }
 
 /** Desktop: is there too little room under this button for a menu? */
-export const opensUp = (button: Element, rows = 5) => button.getBoundingClientRect().bottom + rows * 42 + 24 > window.innerHeight
+export const opensUp = (button: Element, rows = 5) => button.getBoundingClientRect().bottom + (rows * 42 + 24) * pageZoom() > window.innerHeight
 
 const CARD = "rounded-[20px] bg-white dark:bg-[#1c1e22] py-1.5 overflow-hidden shadow-[0_12px_40px_rgba(15,20,25,0.22),0_0_0_1px_rgba(15,20,25,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6),0_0_0_1px_rgba(255,255,255,0.09)]"
 
@@ -86,14 +81,15 @@ export function PostMenu({ open, onClose, items, up = false, alignLeft = false, 
   useLayoutEffect(() => {
     const card = box.current
     if (!open || !isPhone || !card || !anchor) return
-    const b = anchor.getBoundingClientRect()
+    const z = pageZoom(), r = anchor.getBoundingClientRect()
+    const b = { top: r.top / z, bottom: r.bottom / z, left: r.left / z, right: r.right / z, width: r.width / z }
     const h = card.offsetHeight
-    const below = b.bottom + 4 + h <= window.innerHeight - 12
+    const below = b.bottom + 4 + h <= window.innerHeight / z - 12
     const top = below ? b.bottom + 4 : Math.max(12, b.top - 4 - h)
     card.style.top = `${top}px`
     // Something near the left edge: lined up with its left side instead
     const left = b.right - card.offsetWidth < 10
-    card.style.right = left ? "auto" : `${Math.max(10, window.innerWidth - b.right)}px`
+    card.style.right = left ? "auto" : `${Math.max(10, window.innerWidth / z - b.right)}px`
     card.style.left = left ? `${Math.max(10, b.left)}px` : "auto"
     card.style.transformOrigin = `${left ? `${b.width / 2}px` : `calc(100% - ${b.width / 2}px)`} ${below ? "0" : "100%"}`
   }, [open, isPhone, anchor, items.length])

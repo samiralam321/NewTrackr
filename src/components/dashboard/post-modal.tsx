@@ -6,7 +6,7 @@ import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
-import { pageZoom } from "@/lib/layout-width"
+import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
 import { useState, useRef, useEffect } from "react"
 import { 
@@ -895,7 +895,7 @@ export function PostModal({ user, profile }: PostModalProps) {
     }
     // "Post to feed" from elsewhere in the app (e.g. Daily Arena results); phones use the mobile composer
     const handleCompose = (e: Event) => {
-      if (window.matchMedia("(max-width: 767px)").matches) return
+      if (isPhoneLayout()) return
       setInitialText((e as CustomEvent<{ text?: string }>).detail?.text ?? "")
       setModalKey(prev => prev + 1)
       setIsOpen(true)

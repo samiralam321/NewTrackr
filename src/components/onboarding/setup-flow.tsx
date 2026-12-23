@@ -193,7 +193,7 @@ function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boole
       <div className="relative min-h-full flex flex-col md:items-center">
         <BerryPile ref={pile} top={top} floor={floor} tag={getUserHandle(person)} />
         <div className="setup-words relative pointer-events-none px-6 md:text-center pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))] md:pt-[9svh]">
-          <Headline text={again ? `Welcome back${name ? `, ${name}` : ""}` : name ? `Hey ${name}` : "Hey there"} size="clamp(34px, min(calc((min(100vw, 1100px) - 48px) / var(--n) / 0.61), 16svh), var(--cap))" />
+          <Headline text={again ? `Welcome back${name ? `, ${name}` : ""}` : name ? `Hey ${name}` : "Hey there"} size="clamp(34px, min(calc((min(var(--screen-w), 1100px) - 48px) / var(--n) / 0.61), 16svh), var(--cap))" />
           <p id="setup-text" className="setup-rise mt-4 md:mt-6 md:mx-auto max-w-[31ch] md:max-w-[40ch] text-[19px] leading-[26px] md:text-[23px] md:leading-8 font-medium text-pretty text-white/90" style={{ animationDelay: "420ms" }}>
             {again ? "Your profile is coming along. Let's finish it." : "Good to have you. Let's give you a face, a banner and a few words. It takes a minute."}
           </p>
@@ -246,7 +246,7 @@ function Finish({ person }: { person: Person }) {
           </div>
         </div>
         <div className="relative md:flex-1 min-w-0">
-          <Headline text={done === 0 ? "You're all set" : name ? `That's you, ${name}` : "That's you"} size="clamp(32px, min(calc((min(100vw, 560px) - 48px) / var(--n) / 0.61), 9svh), var(--cap2))" />
+          <Headline text={done === 0 ? "You're all set" : name ? `That's you, ${name}` : "That's you"} size="clamp(32px, min(calc((min(var(--screen-w), 560px) - 48px) / var(--n) / 0.61), 9svh), var(--cap2))" />
           <p id="setup-text" className="setup-rise mt-3 md:mt-6 max-w-[36ch] text-[18px] leading-[25px] md:text-[21px] md:leading-[30px] font-medium text-pretty text-white/90" style={{ animationDelay: "500ms" }}>
             {done === 3
               ? "Your profile is ready. Post what you learned today and your streak starts."

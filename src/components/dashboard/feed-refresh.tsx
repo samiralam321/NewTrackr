@@ -9,6 +9,7 @@
  */
 
 import { visibleScroller } from "@/lib/utils/scroll"
+import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
@@ -57,7 +58,7 @@ export function PullToRefresh({
     const scroller = list()?.closest("main")
     const el = ring.current
     if (!scroller || !el || !mounted) return
-    if (!window.matchMedia("(max-width: 767px)").matches) return
+    if (!isPhoneLayout()) return
 
     let startY = 0
     let startX = 0
@@ -103,7 +104,7 @@ export function PullToRefresh({
       }
       if (!pulling) return
       if (e.cancelable) e.preventDefault()
-      const pull = Math.max(0, e.touches[0].clientY - startY)
+      const pull = Math.max(0, e.touches[0].clientY - startY) / pageZoom()
       dist = Math.min(MAX, pull * 0.55)
       if (dist >= TRIGGER && !armed) { armed = true; haptic() }
       if (dist < TRIGGER) armed = false

@@ -14,6 +14,9 @@ export function layoutWidth(): number {
   return window.innerWidth / pageZoom()
 }
 
+/** Is the phone layout showing? Use this, not a media query: those see the 980 of "Desktop site" */
+export const isPhoneLayout = () => layoutWidth() < 768
+
 /** For useSyncExternalStore: re-check on resize/rotation */
 export function subscribeLayoutWidth(cb: () => void) {
   window.addEventListener("resize", cb)

@@ -742,8 +742,9 @@ const Bubble = memo(function Bubble({ message: m, mine, quoted, quotedName, join
       press.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { press.current.done = true; navigator.vibrate?.(10); swallowTap(); open() }, 420) }
     },
     onPointerMove: (e: React.PointerEvent) => {
-      const dx = e.clientX - press.current.x
-      const dy = e.clientY - press.current.y
+      const z = pageZoom()
+      const dx = (e.clientX - press.current.x) / z
+      const dy = (e.clientY - press.current.y) / z
       if (Math.hypot(dx, dy) > 8) letGo()
       if (e.pointerType === "mouse" || !maySwipe || press.current.done) return
       if (pulled.current < 0) {

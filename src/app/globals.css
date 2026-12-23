@@ -52,6 +52,20 @@ html.phone-desktop-mode .min-h-\[60vh\] { min-height: calc(60vh / var(--pdm-zoom
 html.phone-desktop-mode .max-w-\[calc\(100vw-24px\)\] { max-width: calc(100vw / var(--pdm-zoom, 1) - 24px); }
 html.phone-desktop-mode .max-w-\[92vw\] { max-width: calc(92vw / var(--pdm-zoom, 1)); }
 html.phone-desktop-mode .max-w-\[60vw\] { max-width: calc(60vw / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .h-\[88dvh\] { height: calc(88dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .h-\[72vh\] { height: calc(72vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .min-h-dvh { min-height: calc(100dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[50vh\] { max-height: calc(50vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[44dvh\] { max-height: calc(44dvh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .max-h-\[40vh\] { max-height: calc(40vh / var(--pdm-zoom, 1)); }
+html.phone-desktop-mode .min-h-\[var\(--room\,60vh\)\] { min-height: var(--room, calc(60vh / var(--pdm-zoom, 1))); }
+html.phone-desktop-mode .max-w-\[min\(300px\,calc\(100vw-20px\)\)\] { max-width: min(300px, calc(var(--screen-w) - 20px)); }
+html.phone-desktop-mode .w-\[calc\(100vw-1\.5rem\)\] { width: calc(var(--screen-w) - 1.5rem); }
+html.phone-desktop-mode .w-\[min\(340px\,calc\(100vw-32px\)\)\] { width: min(340px, calc(var(--screen-w) - 32px)); }
+/* The width of the screen as the page is laid out, for sizes written in vw elsewhere */
+:root { --screen-w: 100vw; }
+html.phone-desktop-mode { --screen-w: calc(100vw / var(--pdm-zoom, 1)); }
+/* A new class with vh or vw in it needs a line here too: scripts/check-desktop-site.mjs lists the ones that are missing */
 
 @theme inline {
   --color-background: var(--background);
@@ -510,8 +524,8 @@ body {
 
 /* The quote screen (quote-screen.tsx) slides up on phones like the post screen; on desktop it is a dialog */
 @media (min-width: 768px) {
-  .quote-screen { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(0.97); transition: opacity 0.14s linear, transform 0.14s ease-in, visibility 0s linear 0.14s; }
-  .quote-screen[data-state="open"] { opacity: 1; transform: translate3d(-50%, 0, 0); transition: opacity 0.14s linear, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+  :where(html:not(.phone-desktop-mode)) .quote-screen { opacity: 0; transform: translate3d(-50%, 14px, 0) scale(0.97); transition: opacity 0.14s linear, transform 0.14s ease-in, visibility 0s linear 0.14s; }
+  :where(html:not(.phone-desktop-mode)) .quote-screen[data-state="open"] { opacity: 1; transform: translate3d(-50%, 0, 0); transition: opacity 0.14s linear, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
 }
 /* Comments (components/comments): lines that join a reply to the comment above it */
 .comment-rail { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e1e8ed; }
@@ -557,9 +571,9 @@ body {
 .smooth-layer[data-state="open"] .smooth-drawer { transform: translate3d(0, 0, 0); }
 /* `sheet-card`: from a tablet up the sheet is a card in the middle, which fades in instead of sliding */
 @media (min-width: 768px) {
-  .smooth-sheet.sheet-card { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.98); transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; }
-  .smooth-layer[data-state="open"] .smooth-sheet.sheet-card { opacity: 1; transform: none; }
-  .sheet-card > [aria-hidden]:first-child { display: none; }
+  :where(html:not(.phone-desktop-mode)) .smooth-sheet.sheet-card { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.98); transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; }
+  :where(html:not(.phone-desktop-mode)) .smooth-layer[data-state="open"] .smooth-sheet.sheet-card { opacity: 1; transform: none; }
+  :where(html:not(.phone-desktop-mode)) .sheet-card > [aria-hidden]:first-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .smooth-backdrop, .smooth-sheet, .smooth-drawer { transition-duration: 0.01ms; }
@@ -916,8 +930,8 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 .ep-popup[data-starting-style],.ep-popup[data-ending-style]{transform:translate3d(0,100%,0)}
 .ep-popup[data-ending-style]{transition-duration:240ms,160ms;transition-timing-function:cubic-bezier(0.4,0,0.8,0.4)}
 @media (min-width:640px){
-  .ep-popup{transform:translate3d(-50%,-50%,0)}
-  .ep-popup[data-starting-style],.ep-popup[data-ending-style]{transform:translate3d(-50%,calc(-50% + 20px),0) scale(0.98);opacity:0}
+  :where(html:not(.phone-desktop-mode)) .ep-popup{transform:translate3d(-50%,-50%,0)}
+  :where(html:not(.phone-desktop-mode)) .ep-popup[data-starting-style],:where(html:not(.phone-desktop-mode)) .ep-popup[data-ending-style]{transform:translate3d(-50%,calc(-50% + 20px),0) scale(0.98);opacity:0}
 }
 .ep-form{transition:transform 280ms cubic-bezier(0.22,0.9,0.3,1)}
 .ep-form[data-behind]{transform:translate3d(-22%,0,0)}
@@ -932,6 +946,7 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 
 /* Chat: the conversation slides in on phones, new bubbles rise into place */
 @media (max-width:767px){.chat-view{animation:chat-enter .26s cubic-bezier(.22,1,.36,1)}}
+html.phone-desktop-mode .chat-view{animation:chat-enter .26s cubic-bezier(.22,1,.36,1)}
 @keyframes chat-enter{from{transform:translateX(28%);opacity:0}to{transform:none;opacity:1}}
 .chat-in{animation:chat-in .24s cubic-bezier(.22,1,.36,1)}
 @keyframes chat-in{from{transform:translateY(10px) scale(.97);opacity:0}to{transform:none;opacity:1}}
@@ -1014,8 +1029,8 @@ html.dim .tab-page { background: #15202b; }
 @keyframes tab-out-right { to { opacity: 0; transform: translate3d(28px, 0, 0); } }
 @media (min-width: 768px) {
   /* Side column and menu stay the same from page to page: only fade, or they would jump */
-  .tab-page[data-motion="out"][data-way] { animation: none; }
-  .tab-page[data-motion="in"][data-way] { animation: tab-in 180ms ease-out both; }
+  :where(html:not(.phone-desktop-mode)) .tab-page[data-motion="out"][data-way] { animation: none; }
+  :where(html:not(.phone-desktop-mode)) .tab-page[data-motion="in"][data-way] { animation: tab-in 180ms ease-out both; }
 }
 
 /* Bottom bar: the light behind the open tab grows in, a new dot pops */
@@ -1065,10 +1080,10 @@ html.dim .tab-page { background: #15202b; }
 .setup-cover{animation:setup-cover 5s linear both;pointer-events:none}
 @keyframes setup-cover{0%,92%{opacity:1}100%{opacity:0;visibility:hidden}}
 .setup-stage{background-color:color-mix(in oklab,var(--color-violet-600,#7c3aed) 88%,#12063a)}
-.setup-screen{--cap:min(112px,27vw);--cap2:58px;transition:opacity 380ms ease}
+.setup-screen{--cap:min(112px,calc(var(--screen-w)*0.27));--cap2:58px;transition:opacity 380ms ease}
 .setup-screen.is-welcome{animation:setup-in 220ms ease-out both}
 .setup-screen[data-open][data-leaving]{opacity:0}
-@media (min-width:768px){.setup-screen{--cap:158px;--cap2:92px}}
+@media (min-width:768px){:where(html:not(.phone-desktop-mode)) .setup-screen{--cap:158px;--cap2:92px}}
 .setup-letter{transform-origin:20% 100%;animation:setup-letter 780ms cubic-bezier(0.2,1.5,0.35,1) both}
 @keyframes setup-letter{from{opacity:0;transform:translate3d(0,0.55em,0) rotate(14deg) scale(0.6)}45%{opacity:1}}
 .setup-toy{border:3px solid #fff;box-sizing:border-box;will-change:transform}
@@ -1086,7 +1101,8 @@ html.dim .tab-page { background: #15202b; }
 @media (max-width:767px) and (max-height:655px){.setup-screen{--cap2:37px}.setup-passbox{zoom:0.47}}
 .setup-words{transition:opacity 160ms ease}
 [data-leaving] .setup-words{opacity:0;animation:none}
-@media (min-width:1024px) and (min-height:760px){.setup-passbox{zoom:1.16}}
+@media (min-width:1024px) and (min-height:760px){:where(html:not(.phone-desktop-mode)) .setup-passbox{zoom:1.16}}
+html.phone-desktop-mode .setup-passbox{zoom:0.67}
 @keyframes setup-in{from{opacity:0}}
 .setup-rise{animation:setup-rise 620ms cubic-bezier(0.16,1,0.3,1) both}
 @keyframes setup-rise{from{opacity:0;transform:translate3d(0,12px,0)}}
