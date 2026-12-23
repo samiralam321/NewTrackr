@@ -93,6 +93,12 @@ function start(uid: string) {
     })
     // Read on another device
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `receiver_id=eq.${uid}` }, loadSoon)
+    // Deleted before you read it
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, ({ old }) => {
+      if (!rows.some(r => r.id === (old as Partial<Waiting>).id)) return
+      rows = rows.filter(r => r.id !== (old as Partial<Waiting>).id)
+      recount()
+    })
     .subscribe(status => { live = status === "SUBSCRIBED"; if (live) loadSoon() })
 
   const every = setInterval(() => { if (!live || Date.now() - askedAt >= ASK_AGAIN_LIVE) void load() }, ASK_AGAIN)

@@ -33,6 +33,8 @@ export type ChatMessage = {
   /** The message this one answers */
   reply_to?: string | null
   edited_at?: string | null
+  /** Not sent for lack of internet: goes out by itself later */
+  waiting?: boolean
 }
 
 const INK = "text-[#0f1419] dark:text-[#e7e9ea]"
@@ -80,13 +82,42 @@ function copy(text: string) {
   navigator.clipboard.writeText(text).then(() => showToast({ text: "Copied" }), () => showToast({ text: "Your browser didn't allow copying.", tone: "error" }))
 }
 
+/** What you were writing to each person, until it is sent */
+const DRAFTS = "trackr_chat_drafts"
+const drafts = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(DRAFTS) || "{}") } catch { return {} } }
+function keepDraft(id: string, text: string) {
+  const all = drafts()
+  if ((all[id] || "") === text) return
+  if (text) all[id] = text.slice(0, 5000)
+  else delete all[id]
+  try { localStorage.setItem(DRAFTS, JSON.stringify(all)) } catch {}
+}
+
+/** Web addresses in a message can be tapped */
+const LINK = /((?:https?:\/\/|www\.)[^\s<>"]+)/gi
+function Linked({ text, onViolet }: { text: string; onViolet: boolean }) {
+  return text.split(LINK).map((part, i) => {
+    if (i % 2 === 0) return part
+    const url = part.replace(/[.,!?;:'")\]]+$/, "")
+    return (
+      <span key={i}>
+        <a href={/^www\./i.test(url) ? `https://${url}` : url} target="_blank" rel="noopener noreferrer nofollow" onClick={e => e.stopPropagation()} className={`underline underline-offset-2 ${onViolet ? "decoration-white/60 hover:decoration-white" : "text-violet-700 dark:text-violet-300 decoration-violet-500/50 hover:decoration-current"}`}>{url}</a>
+        {part.slice(url.length)}
+      </span>
+    )
+  })
+}
+
+/** How far a message is pulled to answer it */
+const PULL = 52
+
 /** One to three emoji and nothing else: shown large, without a bubble */
 const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,3}$/u.test(s.trim())
 
 /* ------------------------------------------------------------------ */
 
 export function ChatView({
-  person, meId, messages, quotes, loading, online, typing, uploading, hasOlder,
+  person, meId, messages, quotes, leaving, loading, online, typing, uploading, hasOlder,
   onOlder, onFind, onBack, onSend, onEdit, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete,
 }: {
   person: ChatPerson
@@ -94,6 +125,8 @@ export function ChatView({
   messages: ChatMessage[]
   /** Quoted messages by id, also those too old to be loaded */
   quotes: Record<string, ChatMessage>
+  /** Deleted ones that are folding away */
+  leaving: Set<string>
   loading: boolean
   online: boolean
   typing: boolean
@@ -111,15 +144,17 @@ export function ChatView({
   onPickImage: (file: File, replyTo?: string) => void
   onRetry: (m: ChatMessage) => void
   onBlock: () => void
-  /** Asks first, then deletes messages you sent */
-  onDelete: (list: ChatMessage[]) => void
+  /** Asks first, then deletes messages you sent. `others`: how many selected ones are not yours and stay. */
+  onDelete: (list: ChatMessage[], others?: number) => void
   onOpenImage: (url: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
   const [away, setAway] = useState(false)
-  const [text, setText] = useState("")
+  const [text, setText] = useState(() => (typeof window === "undefined" ? "" : drafts()[person.id] || ""))
+  // Scrolled up: when the newest message was the one you had seen
+  const [awaySince, setAwaySince] = useState<string | null>(null)
 
   // Handlers change on every render of the page; the thread only needs the latest ones
   const router = useRouter()
@@ -128,8 +163,7 @@ export function ChatView({
   const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [blocking, setBlocking] = useState(false)
   const closeMenu = useCallback(() => setMenu(false), [])
-  const handlers = useRef({ onRetry, onOpenImage, onFind })
-  useEffect(() => { handlers.current = { onRetry, onOpenImage, onFind } })
+  const handlers = useRef({ onRetry, onOpenImage, onFind, startReply: (() => {}) as (m: ChatMessage) => void })
   // The options of a message: hold it on a phone, ⋮ or right click on a computer
   const [held, setHeld] = useState<{ message: ChatMessage; anchor: Element } | null>(null)
   const [heldOpen, setHeldOpen] = useState(false)
@@ -142,6 +176,11 @@ export function ChatView({
   const [draft, setDraft] = useState("") // what was in the box before editing
   const replying = replyId ? messages.find(m => m.id === replyId) : undefined
   const editing = editId ? messages.find(m => m.id === editId) : undefined
+  const unsentText = editing ? draft : text
+  useEffect(() => {
+    const t = setTimeout(() => keepDraft(person.id, unsentText), unsentText ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [person.id, unsentText])
   const focusText = () => document.querySelector<HTMLTextAreaElement>("[data-chat-input]")?.focus()
   const stopEditing = () => { if (editing) { setEditId(null); setText(draft) } }
   const startReply = (m: ChatMessage) => { stopEditing(); setReplyId(m.id); focusText() }
@@ -152,6 +191,7 @@ export function ChatView({
     setText(m.content)
     focusText()
   }
+  useEffect(() => { handlers.current = { onRetry, onOpenImage, onFind, startReply } })
   const send = (value: string) => {
     if (editing) {
       if (value === editing.content || onEdit(editing, value)) stopEditing()
@@ -164,7 +204,7 @@ export function ChatView({
 
   // Selecting several: ends by itself when none is left
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set())
-  const picked = useMemo(() => (pickedIds.size ? messages.filter(m => pickedIds.has(m.id)) : []), [messages, pickedIds])
+  const picked = useMemo(() => (pickedIds.size ? messages.filter(m => pickedIds.has(m.id) && !leaving.has(m.id)) : []), [messages, pickedIds, leaving])
   const selecting = picked.length > 0
   const stopSelecting = useCallback(() => setPickedIds(new Set()), [])
   useBackToClose(selecting, stopSelecting)
@@ -181,7 +221,8 @@ export function ChatView({
     return next.add(m.id)
   }), [])
   const pickedText = picked.map(textOf).filter(Boolean).join("\n")
-  const allMine = picked.every(m => m.sender_id === meId)
+  const pickedMine = picked.filter(m => m.sender_id === meId)
+  const fresh = awaySince ? messages.filter(m => m.sender_id !== meId && m.created_at > awaySince).length : 0
 
   const icon = "w-[19px] h-[19px]"
   const optionsOf = (m: ChatMessage): PostMenuItem[] => {
@@ -196,7 +237,7 @@ export function ChatView({
       ...(mine ? [option("delete", "Delete", <Trash2 className={icon} />, () => onDelete([m]), true)] : []),
     ]
   }
-  const heldNow = held && (messages.find(m => m.id === held.message.id) ?? held.message)
+  const heldNow = held && (messages.find(m => m.id === held.message.id || m.client_id === held.message.id) ?? held.message)
   const heldItems = heldNow ? optionsOf(heldNow) : []
 
   // Tapping a quote goes to that message, loading the chat back to it when needed
@@ -213,6 +254,7 @@ export function ChatView({
   useEffect(() => { if (goingTo.current && goTo(goingTo.current)) goingTo.current = null }, [messages, goTo])
   const stable = useMemo(() => ({
     retry: (m: ChatMessage) => handlers.current.onRetry(m),
+    reply: (m: ChatMessage) => handlers.current.startReply(m),
     openImage: (url: string) => handlers.current.onOpenImage(url),
     showQuoted: (m: ChatMessage) => { if (!goTo(m.id)) { goingTo.current = m.id; handlers.current.onFind(m) } },
   }), [goTo])
@@ -265,6 +307,14 @@ export function ChatView({
     const box = scroller.current
     if (box && atEnd.current) box.scrollTop = box.scrollHeight
   }, [replying?.id, editing?.id, quotes])
+  // A photo takes more room once it has loaded
+  useEffect(() => {
+    const box = scroller.current
+    if (!box) return
+    const onLoad = () => { if (atEnd.current) box.scrollTop = box.scrollHeight }
+    box.addEventListener("load", onLoad, true)
+    return () => box.removeEventListener("load", onLoad, true)
+  }, [])
 
   const onScroll = () => {
     const box = scroller.current
@@ -272,6 +322,7 @@ export function ChatView({
     const gap = box.scrollHeight - box.scrollTop - box.clientHeight
     atEnd.current = gap < 80
     setAway(gap > 320)
+    setAwaySince(since => (gap < 80 ? null : since ?? messages[messages.length - 1]?.created_at ?? null))
     noteOldest()
     if (hasOlder && box.scrollTop < 600) onOlder()
   }
@@ -289,16 +340,11 @@ export function ChatView({
               <Copy className="w-5 h-5" aria-hidden="true" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => (allMine ? onDelete(picked) : showToast({ text: "You can only delete messages you sent." }))}
-            aria-label="Delete selected"
-            title="Delete"
-            aria-disabled={!allMine}
-            className={`${ICON_BUTTON} text-[#d91c2a] dark:text-[#ff6b75] hover:bg-[#d91c2a]/10 ${allMine ? "" : "opacity-40"}`}
-          >
-            <Trash2 className="w-5 h-5" aria-hidden="true" />
-          </button>
+          {pickedMine.length > 0 && (
+            <button type="button" onClick={() => onDelete(pickedMine, picked.length - pickedMine.length)} aria-label="Delete selected" title="Delete" className={`${ICON_BUTTON} text-[#d91c2a] dark:text-[#ff6b75] hover:bg-[#d91c2a]/10`}>
+              <Trash2 className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
         </header>
       ) : (
       <header className="shrink-0 flex items-center gap-1 h-[60px] pl-1.5 pr-2 md:px-4 border-b border-[#eff3f4] dark:border-[#2f3336]">
@@ -367,6 +413,7 @@ export function ChatView({
                   <Thread
                     messages={messages}
                     quotes={quotes}
+                    leaving={leaving}
                     meId={meId}
                     name={person.full_name}
                     act={stable}
@@ -389,11 +436,12 @@ export function ChatView({
         <button
           type="button"
           onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })}
-          aria-label="Go to newest message"
-          inert={!away}
-          className={`absolute right-3 bottom-3 grid place-items-center w-10 h-10 rounded-full bg-white dark:bg-[#202327] border border-[#eff3f4] dark:border-[#2f3336] shadow-[0_6px_18px_-6px_rgba(15,20,25,0.35)] cursor-pointer transition-[opacity,transform] duration-200 ${INK} ${away ? "" : "opacity-0 translate-y-2"}`}
+          aria-label={fresh ? `${fresh} new ${fresh === 1 ? "message" : "messages"}. Go to newest message` : "Go to newest message"}
+          inert={!away && !fresh}
+          className={`absolute right-3 bottom-3 inline-flex items-center justify-center gap-1.5 min-w-10 h-10 ${fresh ? "pl-3 pr-3.5" : ""} rounded-full bg-white dark:bg-[#202327] border border-[#eff3f4] dark:border-[#2f3336] shadow-[0_6px_18px_-6px_rgba(15,20,25,0.35)] cursor-pointer transition-[opacity,transform] duration-200 ${fresh ? "text-violet-700 dark:text-violet-300" : INK} ${away || fresh ? "" : "opacity-0 translate-y-2"}`}
         >
           <ArrowDown className="w-5 h-5" aria-hidden="true" />
+          {fresh > 0 && <span className="text-[14px] font-bold tabular-nums">{fresh} new</span>}
         </button>
       </div>
 
@@ -434,6 +482,7 @@ function PersonCard({ person }: { person: ChatPerson }) {
 
 type Actions = {
   retry: (m: ChatMessage) => void
+  reply: (m: ChatMessage) => void
   openImage: (url: string) => void
   showQuoted: (m: ChatMessage) => void
 }
@@ -453,9 +502,10 @@ function Quote({ message: m, title, onViolet }: { message: ChatMessage; title: s
   )
 }
 
-const Thread = memo(function Thread({ messages, quotes, meId, name, act, hold, pick, picked, heldId, menu }: {
+const Thread = memo(function Thread({ messages, quotes, leaving, meId, name, act, hold, pick, picked, heldId, menu }: {
   messages: ChatMessage[]
   quotes: Record<string, ChatMessage>
+  leaving: Set<string>
   meId?: string
   /** The other person */
   name: string
@@ -471,7 +521,7 @@ const Thread = memo(function Thread({ messages, quotes, meId, name, act, hold, p
 }) {
   const [openId, setOpenId] = useState<string | null>(null) // tapped bubble: shows its time
   return (
-    <ol className="flex flex-col">
+    <ol data-offline-ok className="flex flex-col">
       {messages.map((m, i) => {
         const at = new Date(m.created_at)
         const prev = messages[i - 1]
@@ -480,7 +530,8 @@ const Thread = memo(function Thread({ messages, quotes, meId, name, act, hold, p
           !!a && !!b && a.sender_id === b.sender_id && Math.abs(+new Date(a.created_at) - +new Date(b.created_at)) < GROUP_GAP && sameDay(new Date(a.created_at), new Date(b.created_at))
         const key = m.client_id || m.id
         return (
-          <li key={key} data-message={m.id} className="relative flex flex-col">
+          <li key={key} data-message={m.id} inert={leaving.has(m.id)} className={`relative flex flex-col ${leaving.has(m.id) ? "chat-out" : ""}`}>
+            <div className="flex flex-col">
             {(!prev || !sameDay(at, new Date(prev.created_at))) && (
               <p className={`self-center mt-4 mb-1 text-[12.5px] font-semibold ${MUTED}`}>{dayLabel(at)}</p>
             )}
@@ -510,6 +561,7 @@ const Thread = memo(function Thread({ messages, quotes, meId, name, act, hold, p
                 </button>
               )}
             </div>
+            </div>
           </li>
         )
       })}
@@ -534,7 +586,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
   const [broken, setBroken] = useState(false)
   const image = chatImage(m.content)
   const contact = image ? null : parseContact(m.content)
-  const failed = m.status === "error"
+  const failed = m.status === "error" && !m.waiting
   const big = !image && !contact && !quoted && isBigEmoji(m.content)
 
   // Bubbles sent together lean into each other on the sender's side
@@ -553,6 +605,24 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
   const more = useRef<HTMLButtonElement>(null)
   const press = useRef({ timer: 0, x: 0, y: 0, done: false })
   const letGo = () => clearTimeout(press.current.timer)
+  // Phones: pull a message to the right to answer it
+  const pull = useRef<HTMLDivElement>(null)
+  const pulled = useRef(-1) // -1: not pulling
+  const maySwipe = options && isSaved(m)
+  const pullTo = (x: number, smooth: boolean) => {
+    const el = pull.current
+    if (!el) return
+    el.style.transition = smooth ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none"
+    el.style.transform = x ? `translate3d(${x}px, 0, 0)` : ""
+    el.style.setProperty("--pull", String(Math.min(1, x / PULL)))
+  }
+  const endPull = (answer: boolean) => {
+    if (pulled.current < 0) return
+    const far = pulled.current >= PULL
+    pulled.current = -1
+    pullTo(0, true)
+    if (answer && far) act.reply(m)
+  }
   useEffect(() => letGo, [])
   const open = () => { const at = more.current?.offsetParent ? more.current : body.current; if (at) hold(m, at) }
   // iPhones don't report a long press, so it is timed here; other phones and computers send `contextmenu` as well
@@ -560,12 +630,28 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
     onPointerDown: (e: React.PointerEvent) => {
       letGo()
       press.current.done = false
+      pulled.current = -1
       if (e.pointerType === "mouse") return
       press.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { press.current.done = true; navigator.vibrate?.(10); swallowTap(); open() }, 420) }
     },
-    onPointerMove: (e: React.PointerEvent) => { if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) letGo() },
-    onPointerUp: letGo,
-    onPointerCancel: letGo,
+    onPointerMove: (e: React.PointerEvent) => {
+      const dx = e.clientX - press.current.x
+      const dy = e.clientY - press.current.y
+      if (Math.hypot(dx, dy) > 8) letGo()
+      if (e.pointerType === "mouse" || !maySwipe || press.current.done) return
+      if (pulled.current < 0) {
+        if (dx < 10 || Math.abs(dy) > dx * 0.7) return
+        swallowTap()
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }
+      const x = Math.max(0, dx - 10)
+      const next = x < PULL ? x : PULL + (x - PULL) * 0.25
+      if (next >= PULL && pulled.current < PULL) navigator.vibrate?.(8)
+      pulled.current = next
+      pullTo(next, false)
+    },
+    onPointerUp: () => { letGo(); endPull(true) },
+    onPointerCancel: () => { letGo(); endPull(false) },
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); letGo(); if (!press.current.done) { press.current.done = true; open() } },
   } : {}
 
@@ -577,7 +663,12 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
 
   return (
     <div className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end" : "self-start items-start"} ${(m.client_id || m.id).startsWith("temp-") ? "chat-in" : ""}`}>
-      <div className={`group relative flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
+      <div ref={pull} className={`group relative flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
+      {maySwipe && (
+        <span aria-hidden="true" className="md:hidden absolute right-full top-1/2 -mt-[15px] mr-2.5 grid place-items-center w-[30px] h-[30px] rounded-full bg-[#eff3f4] dark:bg-[#202327] text-violet-600 dark:text-violet-400 opacity-(--pull,0) scale-(--pull,0)">
+          <Reply className="w-4 h-4" />
+        </span>
+      )}
       {options && (
         <div className={`hidden md:flex absolute inset-y-0 items-center ${mine ? "right-full pr-1.5" : "left-full pl-1.5"} ${held ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
           <div className="relative">
@@ -588,7 +679,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
           </div>
         </div>
       )}
-      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${options ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
+      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${maySwipe ? "touch-pan-y" : ""} ${options ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
       {quote && (image || contact) && <div className={`max-w-[300px] w-full mb-[3px] rounded-[16px] p-1 ${fill}`}>{quote}</div>}
       {image ? (
         broken ? (
@@ -616,7 +707,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
       ) : (
         <div onClick={onTap} className={`max-w-full rounded-[20px] px-3.5 py-2 text-[16px] leading-[1.4] whitespace-pre-wrap [overflow-wrap:anywhere] ${corners} ${fill}`}>
           {quote && <div className="-mx-2 -mt-0.5 mb-1.5 whitespace-normal">{quote}</div>}
-          {m.content}
+          <Linked text={m.content} onViolet={mine && !failed} />
         </div>
       )}
       </div>
@@ -624,9 +715,9 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
 
       {showTime && (
         <div className={`flex items-center gap-1 mt-1 px-1.5 text-[12px] leading-4 tabular-nums ${MUTED}`}>
-          {failed ? (
-            <button type="button" onClick={() => act.retry(m)} className="inline-flex items-center gap-1 -my-1 py-1 font-semibold text-rose-700 dark:text-rose-400 cursor-pointer">
-              <RotateCw className="w-3 h-3" aria-hidden="true" /> Not sent. Try again
+          {m.status === "error" ? (
+            <button type="button" onClick={() => act.retry(m)} className={`inline-flex items-center gap-1 -my-1 py-1 font-semibold cursor-pointer ${m.waiting ? MUTED : "text-rose-700 dark:text-rose-400"}`}>
+              <RotateCw className="w-3 h-3" aria-hidden="true" /> {m.waiting ? "Waiting for internet" : "Not sent. Try again"}
             </button>
           ) : (
             <>
@@ -754,6 +845,11 @@ function Composer({ name, text, setText, uploading, editing, about, aboutName, o
             if (Date.now() - lastTyping.current > 1200) { lastTyping.current = Date.now(); onTyping() }
           }}
           onKeyDown={e => { if (e.key === "Escape" && about && !emoji) { e.stopPropagation(); onCancel() } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
+          onPaste={e => {
+            const picture = [...e.clipboardData.files].find(f => f.type.startsWith("image/"))
+            if (picture && !editing && !uploading) { e.preventDefault(); onPickImage(picture) }
+          }}
+          maxLength={5000}
           placeholder="Message"
           aria-label={`Message ${name}`}
           className={`flex-1 min-w-0 self-center px-1.5 py-2 bg-transparent text-[16px] leading-[22px] outline-none resize-none no-scrollbar caret-violet-600 placeholder:text-[#536471] dark:placeholder:text-[#8b9096] ${INK}`}
@@ -763,6 +859,7 @@ function Composer({ name, text, setText, uploading, editing, about, aboutName, o
           onMouseDown={keepFocus}
           onClick={send}
           disabled={!ready}
+          data-offline-ok={editing ? undefined : true}
           aria-label={editing ? "Save edit" : "Send message"}
           className={`${ICON_BUTTON} transition-[background-color,color,transform] ${ready ? "bg-violet-600 hover:bg-violet-700 text-white" : "text-[#8b98a5] cursor-default"}`}
         >
