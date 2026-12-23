@@ -5,10 +5,10 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Home, Trophy, Bell, Mail } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { tapTab, useShownPath } from "@/lib/nav/tabs"
 import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
+import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 
 export function MobileBottomNav({ profile }: { profile?: any }) {
@@ -16,8 +16,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   const shownPath = useShownPath()
   const router = useRouter()
   const [hideNav, setHideNav] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
-  const supabase = createClient()
+  const unreadCount = useUnreadNotifications(profile?.id)
 
   // Eagerly prefetch routes for instant mobile navigation
   // ...but only once the page you opened has finished loading, so it never competes with it
@@ -70,47 +69,11 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
     }
   }, [])
 
-  // Clear unread badge immediately when user views notifications
-  useEffect(() => {
-    if (pathname === '/notifications') {
-      setUnreadCount(0)
-    }
-  }, [pathname])
-
-  // Live unread notifications tracker (stable channel, doesn't bounce on route changes)
+  // Warm up notifications cache on idle
   useEffect(() => {
     if (!profile?.id) return
-
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', profile.id)
-        .eq('is_read', false)
-      setUnreadCount(count || 0)
-    }
-
-    fetchUnread()
-
-    // Warm up notifications cache on idle
-    const prefetchTimer = setTimeout(() => {
-      prefetchNotifications(profile.id)
-    }, 500)
-
-    const channel = supabase
-      .channel(`mobile-nav-notifications:${profile.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
-        fetchUnread()
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => {
-        fetchUnread()
-      })
-      .subscribe()
-
-    return () => {
-      clearTimeout(prefetchTimer)
-      supabase.removeChannel(channel)
-    }
+    const t = setTimeout(() => prefetchNotifications(profile.id), 500)
+    return () => clearTimeout(t)
   }, [profile?.id])
 
   if (hideNav) return null

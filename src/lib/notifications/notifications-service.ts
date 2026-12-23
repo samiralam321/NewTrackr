@@ -285,12 +285,19 @@ export function saveCachedNotifications(data: GroupedNotification[], userId?: st
   } catch {}
 }
 
+/** Up to when this list is complete: the server's clock when it was read, or its newest entry when that is later */
+function latest(list: GroupedNotification[], asOf?: string): string {
+  const newest = list[0]?.latest_created_at
+  if (!asOf) return newest ?? new Date(0).toISOString()
+  return newest && Date.parse(newest) >= Date.parse(asOf) ? newest : asOf
+}
+
 /**
  * High-performance fetcher with session caching and request deduplication.
  */
 export async function fetchNotifications(
   userId?: string | null
-): Promise<{ data: GroupedNotification[]; userId: string; unreadCount: number } | null> {
+): Promise<{ data: GroupedNotification[]; userId: string; unreadCount: number; asOf: string } | null> {
   const supabase = createClient()
 
   let targetUserId = userId
@@ -317,7 +324,8 @@ export async function fetchNotifications(
           return {
             data: json.data as GroupedNotification[],
             userId: targetUserId,
-            unreadCount: json.unreadCount ?? json.data.filter((n: any) => !n.is_read).length
+            unreadCount: json.unreadCount ?? json.data.filter((n: any) => !n.is_read).length,
+            asOf: latest(json.data, json.asOf)
           }
         }
       }
@@ -365,7 +373,8 @@ export async function fetchNotifications(
     return {
       data: grouped,
       userId: targetUserId,
-      unreadCount: grouped.filter(g => !g.is_read).length
+      unreadCount: grouped.filter(g => !g.is_read).length,
+      asOf: latest(grouped)
     }
   })
 }
@@ -376,42 +385,6 @@ export async function fetchNotifications(
 export function prefetchNotifications(userId?: string | null): void {
   if (typeof window === 'undefined') return
   fetchNotifications(userId).catch(() => {})
-}
-
-/**
- * Non-blocking fire-and-forget update to mark notification IDs as read.
- */
-export function markNotificationsAsRead(rawIds: string[]): void {
-  if (!rawIds || rawIds.length === 0) return
-
-  // 1. Call server API
-  fetch('/api/notifications/read', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ notificationIds: rawIds })
-  }).catch(() => {
-    // Direct client fallback
-    const supabase = createClient()
-    supabase.from('notifications').update({ is_read: true }).in('id', rawIds).then(() => {}, () => {})
-  })
-}
-
-/**
- * Mark all notifications as read for current user
- */
-export async function markAllNotificationsAsRead(userId?: string | null): Promise<void> {
-  try {
-    await fetch('/api/notifications/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ all: true })
-    })
-  } catch {
-    if (userId) {
-      const supabase = createClient()
-      await supabase.from('notifications').update({ is_read: true }).eq('user_id', userId)
-    }
-  }
 }
 
 /**

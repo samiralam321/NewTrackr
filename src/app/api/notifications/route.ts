@@ -22,6 +22,9 @@ export async function GET(req: NextRequest) {
       )
     }
 
+    // Taken before reading: whatever arrives later is not part of this answer
+    const asOf = new Date().toISOString()
+
     // 1. Fetch raw notifications for the authenticated user (strictly excluding self-actions)
     const { data: rawNotifs, error: notifsError } = await supabase
       .from('notifications')
@@ -53,6 +56,7 @@ export async function GET(req: NextRequest) {
         success: true,
         data: [],
         unreadCount: 0,
+        asOf,
         userId: user.id
       })
     }
@@ -135,6 +139,7 @@ export async function GET(req: NextRequest) {
       success: true,
       data: grouped,
       unreadCount,
+      asOf,
       userId: user.id
     })
   } catch (error: any) {

@@ -16,6 +16,7 @@ import { getUserHandle } from "@/lib/utils/user"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
+import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 import { LogoutModal } from "@/components/auth/logout-modal"
 
@@ -24,7 +25,7 @@ export function Sidebar({ profile }: { profile?: any }) {
   const shownPath = useShownPath()
   const router = useRouter()
   const [profileState, setProfileState] = useState(profile)
-  const [unreadCount, setUnreadCount] = useState(0)
+  const unreadCount = useUnreadNotifications(profile?.id)
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0)
   const [activeDays, setActiveDays] = useState([false, false, false, false, false, false, false])
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
@@ -112,11 +113,8 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
 
-  // Instantly clear badges when user navigates to notifications or messages
+  // Instantly clear the badge when user navigates to messages
   useEffect(() => {
-    if (pathname === '/notifications') {
-      setUnreadCount(0)
-    }
     if (pathname === '/messages') {
       setUnreadMessagesCount(0)
     }
@@ -124,15 +122,6 @@ export function Sidebar({ profile }: { profile?: any }) {
 
   useEffect(() => {
     if (!profileState?.id) return
-
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', profileState.id)
-        .eq('is_read', false)
-      setUnreadCount(count || 0)
-    }
 
     const fetchUnreadMessages = async () => {
       const { count } = await supabase
@@ -171,7 +160,6 @@ export function Sidebar({ profile }: { profile?: any }) {
       setActiveDays(newActiveDays)
     }
 
-    fetchUnread()
     fetchUnreadMessages()
     fetchActiveDays()
 
@@ -182,12 +170,6 @@ export function Sidebar({ profile }: { profile?: any }) {
 
     const channel = supabase
       .channel(`sidebar-updates:${profileState.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => {
-        fetchUnread()
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications' }, () => {
-        fetchUnread()
-      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
         fetchUnreadMessages()
       })

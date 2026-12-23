@@ -11,8 +11,6 @@ import {
   ChevronLeft, 
   Repeat2, 
   PenLine, 
-  CheckCheck,
-  Check,
   ShieldAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -25,14 +23,14 @@ import { scrollToFeedTop } from "@/lib/utils/scroll"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { TICKS, getBadgeLevel } from "@/lib/utils/streak"
+import { notificationsSeen, viewingNotifications } from "@/lib/notifications/unread"
 import { formatTimeCompact } from "@/lib/utils/date"
 import { 
   GroupedNotification, 
   NotificationActor,
   getCachedNotifications, 
   fetchNotifications, 
-  markNotificationsAsRead,
-  markAllNotificationsAsRead,
+  saveCachedNotifications,
   getFallbackAvatar,
   cleanPostSnippet,
   mergeRealtimeNotification
@@ -57,27 +55,49 @@ export default function NotificationsPage() {
   })
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const barRef = useRef<HTMLDivElement>(null)
-  const [markedAllToast, setMarkedAllToast] = useState(false)
   const supabase = createClient()
   const activeUserIdRef = useRef<string | null>(null)
+  // New since the last visit. They are saved as read at once, but stay tinted until you leave, so you can tell them apart.
+  const fresh = useRef(new Set<string>())
 
   useEffect(() => {
     let isMounted = true
+    let answered = false
+    const isNew = fresh.current
+
+    // `until`: how far this list goes. All of it is on screen now, so all of it is seen.
+    const show = (list: GroupedNotification[], userId: string, until: string) => {
+      list.forEach(n => { if (!n.is_read) n.raw_ids.forEach(id => isNew.add(id)) })
+      const shown = list.map(n => ({ ...n, is_read: !n.raw_ids.some(id => isNew.has(id)) }))
+      setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(shown) ? prev : shown))
+      if (document.visibilityState !== 'visible') return
+      notificationsSeen(userId, until)
+      saveCachedNotifications(list.map(n => ({ ...n, is_read: true })), userId)
+    }
 
     const load = async () => {
       const res = await fetchNotifications(activeUserIdRef.current)
       if (!isMounted) return
 
       if (res?.data) {
+        answered = true
         activeUserIdRef.current = res.userId
-        setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
-        setLoading(false)
-      } else {
-        setLoading(false)
+        show(res.data, res.userId, res.asOf)
       }
+      setLoading(false)
     }
 
+    // The saved list is there at once. Someone who looks at it and leaves before the fresh one arrives has seen it too.
+    void supabase.auth.getSession().then(({ data }) => {
+      const uid = data.session?.user?.id
+      const saved = uid && isMounted && !answered ? getCachedNotifications(uid) : null
+      if (uid && saved?.length) show(saved, uid, saved[0].latest_created_at)
+    })
+    viewingNotifications(true)
     load()
+    // Trackr comes back to the front with this screen open
+    const onFront = () => { if (document.visibilityState === 'visible') load() }
+    document.addEventListener('visibilitychange', onFront)
 
     // Realtime listener scoped specifically to the current user
     const setupRealtime = async () => {
@@ -92,30 +112,13 @@ export default function NotificationsPage() {
           schema: 'public', 
           table: 'notifications',
           filter: `user_id=eq.${currentUserId}`
-        }, async (payload) => {
-          if (!isMounted) return
-          const newNotif = payload.new as any
-
-          // Fetch fresh aggregated notifications to ensure 100% active database likers and avatars
-          fetchNotifications(currentUserId).then(res => {
-            if (res?.data && isMounted) {
-              setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
-            }
-          })
-        })
+        }, load)
         .on('postgres_changes', { 
           event: 'DELETE', 
           schema: 'public', 
           table: 'notifications',
           filter: `user_id=eq.${currentUserId}`
-        }, () => {
-          if (!isMounted) return
-          fetchNotifications(currentUserId).then(res => {
-            if (res?.data && isMounted) {
-              setNotifications(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data))
-            }
-          })
-        })
+        }, load)
         .subscribe()
 
       return channel
@@ -125,34 +128,23 @@ export default function NotificationsPage() {
 
     return () => {
       isMounted = false
+      document.removeEventListener('visibilitychange', onFront)
+      viewingNotifications(false)
+      isNew.clear()
+      setNotifications(prev => prev.some(n => !n.is_read) ? prev.map(n => ({ ...n, is_read: true })) : prev)
       channelPromise.then(channel => {
         if (channel) supabase.removeChannel(channel)
       })
     }
   }, [])
 
-  const handleMarkAllRead = async () => {
-    if (!activeUserIdRef.current && notifications.length === 0) return
-    const unreadRawIds = notifications.filter(n => !n.is_read).flatMap(n => n.raw_ids)
-    
-    // Instant optimistic update
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
-    setMarkedAllToast(true)
-    setTimeout(() => setMarkedAllToast(false), 2500)
-
-    await markAllNotificationsAsRead(activeUserIdRef.current)
-    if (unreadRawIds.length > 0) {
-      markNotificationsAsRead(unreadRawIds)
-    }
-  }
-
   const handleNotificationClick = (n: GroupedNotification) => {
     // Comments and replies open their conversation on top of this page; nothing navigates away
     if ((n.type === 'comment' || n.type === 'reply') && n.post_id) openComments(n.post_id)
     if (n.type === 'report') router.push('/moderation')
     if (!n.is_read) {
+      n.raw_ids.forEach(id => fresh.current.delete(id))
       setNotifications(prev => prev.map(item => item.id === n.id ? { ...item, is_read: true } : item))
-      markNotificationsAsRead(n.raw_ids)
     }
   }
 
@@ -472,34 +464,13 @@ export default function NotificationsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const panels = useMemo(() => TABS.map(t => <div key={t.id}>{renderTab(t.id)}</div>), [notifications, loading])
 
-  const unreadCount = notifications.filter(n => !n.is_read).length
-
   return (
     <TimelineLayout paged>
         <ColumnHeader
           title="Notifications"
-          right={unreadCount > 0 ? (
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              aria-label="Mark all as read"
-              title="Mark all as read"
-              className="grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
-            >
-              <CheckCheck className="w-5 h-5" />
-            </button>
-          ) : undefined}
         >
           <TabBar tabs={TABS} value={activeTab} onChange={setActiveTab} onReselect={scrollToFeedTop} label="Notifications" barRef={barRef} />
         </ColumnHeader>
-
-        {/* Floating Toast when all marked as read */}
-        {markedAllToast && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-[#0f1419] dark:bg-white text-white dark:text-[#0f1419] px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-150">
-            <Check className="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
-            <span>All notifications marked as read</span>
-          </div>
-        )}
 
         <div className="flex-1 min-h-0">
         <SwipePager

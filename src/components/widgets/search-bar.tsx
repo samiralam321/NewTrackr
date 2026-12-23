@@ -7,6 +7,7 @@ import { Search, Bell, Sun, Moon, X, User } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTheme } from "@/components/theme-provider"
+import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { createClient } from "@/lib/supabase/client"
 
 interface SearchBarProps {
@@ -22,7 +23,6 @@ export function SearchBar({ userProfile }: SearchBarProps) {
   const router = useRouter()
   const { theme, setTheme } = useTheme()
   const [query, setQuery] = useState("")
-  const [unreadCount, setUnreadCount] = useState(0)
   const [searchResults, setSearchResults] = useState<any[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
@@ -128,31 +128,7 @@ export function SearchBar({ userProfile }: SearchBarProps) {
 
   const effectiveUserId = userProfile?.id || profileState?.id
 
-  useEffect(() => {
-    if (!effectiveUserId) return
-
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', effectiveUserId)
-        .eq('is_read', false)
-      setUnreadCount(count || 0)
-    }
-
-    fetchUnread()
-
-    const channel = supabase
-      .channel(`navbar-notifs:${effectiveUserId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => {
-        fetchUnread()
-      })
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [effectiveUserId, supabase])
+  const unreadCount = useUnreadNotifications(effectiveUserId)
 
   // Live debounced search across profiles and tags
   useEffect(() => {
