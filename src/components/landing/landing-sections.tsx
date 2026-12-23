@@ -431,7 +431,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
             <img src="/cta-left.webp" alt="" aria-hidden="true" loading="lazy"
               className="lp-float hidden md:block absolute bottom-6 lg:bottom-8 left-4 lg:left-12 w-[300px] lg:w-[400px] h-auto object-contain z-10" />
 
-            <div className="relative z-20 w-full max-w-xl mx-auto md:ml-[40%] lg:ml-[44%] py-12 px-6 md:px-0 text-center md:text-left">
+            <div className="relative z-20 w-full md:w-auto max-w-xl mx-auto md:mr-0 md:ml-[43%] lg:ml-[44%] py-12 px-6 md:pl-0 text-center md:text-left">
               {/* Phones: the mascot sits above the heading */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/avatars/grape.svg" alt="" aria-hidden="true" width={72} height={72} loading="lazy" className="lp-float md:hidden mx-auto mb-4 w-[72px] h-[72px] rounded-full shadow-lg shadow-violet-200" />
@@ -441,7 +441,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
               <p className="text-base text-[#615C75] mb-8 leading-relaxed">
                 Join students who are showing up every single day to master code and land great careers.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-3 sm:gap-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center md:justify-start gap-3 sm:gap-4">
                 <Link
                   href="/auth"
                   prefetch={true}
@@ -465,7 +465,7 @@ export function LandingSections({ collegesLabel, statTiles }: { collegesLabel: s
 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/cta-right.webp" alt="" aria-hidden="true" loading="lazy"
-              className="lp-sway hidden md:block absolute bottom-8 right-0 lg:right-8 w-40 lg:w-52 h-auto object-contain z-10" />
+              className="lp-sway hidden xl:block absolute bottom-8 right-0 w-52 h-auto object-contain z-10" />
           </div>
         </div>
       </section>
