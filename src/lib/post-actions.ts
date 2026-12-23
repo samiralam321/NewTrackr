@@ -45,8 +45,8 @@ const offline = () => typeof navigator !== "undefined" && navigator.onLine === f
 const failed = (text: string, retry?: () => void) =>
   showToast({ text: offline() ? "You're offline. Try again when you're connected." : text, tone: "error", action: retry ? { label: "Try again", onClick: retry } : undefined })
 
-/** The picture file of a post that no longer uses it; its link would keep working otherwise */
-async function removePicture(url: string | null | undefined) {
+/** The picture file of a post or message that no longer uses it; its link would keep working otherwise */
+export async function removePicture(url: string | null | undefined) {
   const name = url?.split("/storage/v1/object/public/post_images/")[1]
   if (!name) return
   const { error } = await createClient().storage.from("post_images").remove([decodeURIComponent(name)])

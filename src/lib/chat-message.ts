@@ -11,6 +11,13 @@ export function chatImage(content: string): string | null {
   return url.startsWith("blob:") || url.startsWith(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/`) ? url : null
 }
 
+/** Puts a message back where it was in time, after deleting it did not work */
+export function restoreMessage<T extends Msg & { created_at: string }>(list: T[], m: T): T[] {
+  if (list.some(x => x.id === m.id)) return list
+  const at = list.findIndex(x => Date.parse(x.created_at) > Date.parse(m.created_at))
+  return at < 0 ? [...list, m] : [...list.slice(0, at), m, ...list.slice(at)]
+}
+
 /** One line for the conversation list */
 export function messagePreview(content: string) {
   if (content.startsWith("[IMAGE]: ")) return "Photo"

@@ -8,14 +8,16 @@ import { layoutWidth } from "@/lib/layout-width"
 import { useEffect, useMemo, useState, useRef, Suspense } from "react"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto } from "@/lib/photo-check"
-import { blockedUsers, hideUser, onHiddenUsers } from "@/lib/post-actions"
+import { blockedUsers, hideUser, onHiddenUsers, removePicture } from "@/lib/post-actions"
+import { smallImage } from "@/lib/small-image"
+import { ConfirmSheet } from "@/components/ui/ask-sheets"
 import { showToast } from "@/lib/toast"
 import { createClient } from "@/lib/supabase/client"
-import { Search, MailPlus, Loader2, X, User } from "lucide-react"
+import { Search, MailPlus, Loader2, Trash2, X, User } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
 import { ChatView } from "@/components/messages/chat-view"
-import { confirmMessage, mergeMessage, messagePreview } from "@/lib/chat-message"
+import { chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
 import { liveStreak } from "@/lib/utils/streak"
 import { usePresence } from "@/components/providers/presence-provider"
@@ -77,6 +79,11 @@ function MessagesContent() {
   const [isOtherUserTyping, setIsOtherUserTyping] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [selectedImageModal, setSelectedImageModal] = useState<string | null>(null)
+  // The message you are asked about; it stays set while the question slides away
+  const [toDelete, setToDelete] = useState<Message | null>(null)
+  const [askingDelete, setAskingDelete] = useState(false)
+  /** Photos that were not sent, to send them again */
+  const unsentPhotos = useRef(new Map<string, File>())
   
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const activeRoomChannelRef = useRef<any>(null)
@@ -87,6 +94,8 @@ function MessagesContent() {
   useEffect(() => {
     selectedUserRef.current = selectedUser
   }, [selectedUser])
+  const messagesRef = useRef<Message[]>([])
+  useEffect(() => { messagesRef.current = messages }, [messages])
   
   const supabase = createClient()
   const searchParams = useSearchParams()
@@ -615,6 +624,7 @@ function MessagesContent() {
             (m.sender_id === currentChatUser.id && m.receiver_id === currentUser.id)
           )
           setMessages(filtered)
+          noteLatest(currentUser.id, currentChatUser.id, filtered)
           chatMemoryCache.set(cacheKey, filtered)
           try {
             localStorage.setItem(chatCacheKey, JSON.stringify(filtered))
@@ -656,6 +666,13 @@ function MessagesContent() {
           })
           markAsRead(currentChatUser.id)
         }
+      })
+      // Anyone who knows the channel's name can say this too, so the database is asked whether it is really gone
+      .on('broadcast', { event: 'chat_deleted' }, async (payload) => {
+        const id = payload.payload?.id
+        if (typeof id !== 'string') return
+        const { data, error } = await supabase.from('messages').select('id').eq('id', id).maybeSingle()
+        if (!isCancelled && !error && !data) forgetMessage(currentUser.id, currentChatUser.id, id)
       })
       .on('broadcast', { event: 'typing' }, (payload) => {
         if (payload.payload?.senderId === currentChatUser.id) {
@@ -714,6 +731,88 @@ function MessagesContent() {
     setHasOlder(data.length === CHAT_PAGE)
     setMessages(prev => [...data.reverse().filter(m => m.sender_id !== m.receiver_id && !prev.some(p => p.id === m.id)), ...prev])
   }
+
+  /** What the list of chats shows for one chat, here and in the copy this device opens with */
+  const noteLatest = (me: string, other: string, chat: Message[]) => {
+    const last = chat.findLast(m => m.status !== 'error')
+    const put = (all: Record<string, Message>) => {
+      const next = { ...all }
+      if (last) next[other] = last
+      else delete next[other]
+      return next
+    }
+    setLatestMessages(put)
+    try {
+      const key = `trackr_latest_msgs_${me}`
+      localStorage.setItem(key, JSON.stringify(put(JSON.parse(localStorage.getItem(key) || '{}'))))
+    } catch {}
+  }
+
+  /** Changes a chat on the screen (when it is the open one) and in the copies kept on this device */
+  const changeChat = (me: string, other: string, change: (chat: Message[]) => Message[]) => {
+    const key = `${me}_${other}`
+    if (selectedUserRef.current?.id === other) setMessages(change)
+    let kept = chatMemoryCache.get(key)
+    if (!kept) { try { kept = JSON.parse(localStorage.getItem(`trackr_chat_cache_${key}`) || 'null') ?? undefined } catch {} }
+    if (!Array.isArray(kept)) return
+    const next = change(kept)
+    chatMemoryCache.set(key, next)
+    try { localStorage.setItem(`trackr_chat_cache_${key}`, JSON.stringify(next)) } catch {}
+  }
+
+  const forgetMessage = (me: string, other: string, id: string) => {
+    changeChat(me, other, chat => chat.filter(m => m.id !== id))
+    setSelectedImageModal(shown => {
+      const m = shown ? messagesRef.current.find(x => x.id === id) : null
+      return m && chatImage(m.content) === shown ? null : shown
+    })
+    if (selectedUserRef.current?.id === other) noteLatest(me, other, messagesRef.current.filter(m => m.id !== id))
+  }
+
+  /** Deletes a message you sent for both people: first from the database, then its photo file */
+  const deleteMessage = async (m: Message) => {
+    if (!currentUser) return
+    const me = currentUser.id as string
+    const other = m.receiver_id
+    if (m.id.startsWith('temp-')) { // it was never sent
+      unsentPhotos.current.delete(m.id)
+      forgetMessage(me, other, m.id)
+      return
+    }
+    if (!navigator.onLine) {
+      showToast({ text: "You're offline. Try again when you're connected.", tone: 'error' })
+      return
+    }
+    const image = chatImage(m.content)
+    const room = selectedUserRef.current?.id === other ? activeRoomChannelRef.current : null
+    const before = messagesRef.current
+    forgetMessage(me, other, m.id)
+    const { data, error } = await supabase.from('messages').delete().eq('id', m.id).eq('sender_id', me).select('id')
+    let gone = !error && !!data?.length
+    if (!error && !gone) { // nothing deleted: not allowed, or already deleted on another device?
+      const check = await supabase.from('messages').select('id').eq('id', m.id).maybeSingle()
+      gone = !check.error && !check.data
+    }
+    if (!gone) {
+      console.warn('Could not delete the message:', error?.message || 'the database did not allow it')
+      changeChat(me, other, chat => restoreMessage(chat, m))
+      if (selectedUserRef.current?.id === other) noteLatest(me, other, restoreMessage(messagesRef.current, m))
+      else noteLatest(me, other, before)
+      showToast({ text: image ? "Couldn't delete the photo." : "Couldn't delete the message.", tone: 'error', action: { label: 'Try again', onClick: () => void deleteMessage(m) } })
+      return
+    }
+    room?.send({ type: 'broadcast', event: 'chat_deleted', payload: { id: m.id } })
+    // Only a file that was uploaded for a chat: a message could also hold the link of one of your posts' photos
+    if (image?.includes(`/post_images/chat-${me}-`)) void removePicture(image)
+    showToast({ text: image ? 'Photo deleted' : 'Message deleted' })
+  }
+
+  const askToDelete = (m: Message) => {
+    if (m.id.startsWith('temp-')) return void deleteMessage(m)
+    setToDelete(m)
+    setAskingDelete(true)
+  }
+  const shownPhoto = selectedImageModal ? messages.find(m => m.sender_id === currentUser?.id && !m.id.startsWith('temp-') && chatImage(m.content) === selectedImageModal) : undefined
 
   const sendTyping = () => {
     if (activeRoomChannelRef.current && currentUser) {
@@ -786,6 +885,13 @@ function MessagesContent() {
 
   const retryMessage = async (msg: Message) => {
     if (!currentUser || !selectedUser) return
+    // A photo has to be uploaded again: its message only holds an address on this device
+    const photo = unsentPhotos.current.get(msg.id)
+    if (photo) {
+      unsentPhotos.current.delete(msg.id)
+      setMessages(prev => prev.filter(m => m.id !== msg.id))
+      return handleFileUpload(photo)
+    }
     
     setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: 'sending' } : m))
     
@@ -854,6 +960,7 @@ function MessagesContent() {
       }
     } catch (err) {
       console.error("Failed to upload image:", err)
+      unsentPhotos.current.set(tempId, file)
       explain(err)
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'error' } : m))
     } finally {
@@ -1201,6 +1308,7 @@ function MessagesContent() {
             onPickImage={handleFileUpload}
             onRetry={retryMessage}
             onOpenImage={setSelectedImageModal}
+            onDelete={askToDelete}
             onBlock={() => {
               if (!currentUser) return
               void hideUser('blocked', currentUser.id, selectedUser.id, selectedUser.full_name)
@@ -1327,20 +1435,41 @@ function MessagesContent() {
       {selectedImageModal && (
         <div 
           onClick={() => setSelectedImageModal(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+          className="fixed inset-0 z-[205] bg-black/90 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
         >
-          <div className="relative max-w-3xl max-h-[90vh]">
-            <img src={selectedImageModal} alt="Preview" className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl" />
-            <button 
+          <img src={smallImage(selectedImageModal, 2048)} alt="Shared photo" onClick={e => e.stopPropagation()} className="max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl" />
+          <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top,0px))] flex gap-2">
+            {shownPhoto && (
+              <button
+                type="button"
+                onClick={e => { e.stopPropagation(); askToDelete(shownPhoto) }}
+                className="w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center cursor-pointer active:scale-90 transition-transform"
+                aria-label="Delete photo"
+              >
+                <Trash2 className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
               onClick={() => setSelectedImageModal(null)}
-              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center"
-              aria-label="Close image preview"
+              className="w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center cursor-pointer active:scale-90 transition-transform"
+              aria-label="Close photo"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
+
+      <ConfirmSheet
+        open={askingDelete}
+        onClose={() => setAskingDelete(false)}
+        heading={toDelete && chatImage(toDelete.content) ? 'Delete this photo?' : 'Delete this message?'}
+        body={`It will be gone for you and ${allUsers.find(u => u.id === toDelete?.receiver_id)?.full_name || 'the other person'}. This can't be undone.`}
+        action="Delete"
+        zIndex={210}
+        onConfirm={() => { setAskingDelete(false); if (toDelete) void deleteMessage(toDelete) }}
+      />
     </div>
   )
 }

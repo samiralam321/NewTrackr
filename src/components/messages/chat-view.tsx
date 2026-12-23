@@ -8,11 +8,12 @@
 import { smallImage } from "@/lib/small-image"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, MoreVertical, RotateCw, Smile, UserRound, UserX } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, MoreVertical, RotateCw, Smile, Trash2, UserRound, UserX, Copy } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { PostMenu, useIsPhone } from "@/components/dashboard/post-menu"
+import { PostMenu, opensUp, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
 import { blockExplained } from "@/lib/post-actions"
+import { showToast } from "@/lib/toast"
 import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
 import { chatImage, parseContact } from "@/lib/chat-message"
@@ -53,6 +54,20 @@ function dayLabel(d: Date) {
 
 const timeLabel = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 
+/** Lifting the finger after a hold is not a tap: it would open the photo, or close the options that just appeared */
+function swallowTap() {
+  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation() }
+  const done = () => {
+    window.removeEventListener("click", stop, true)
+    window.removeEventListener("touchend", soon, true)
+    window.removeEventListener("pointerdown", done, true)
+  }
+  const soon = () => setTimeout(done, 80)
+  window.addEventListener("click", stop, true)
+  window.addEventListener("touchend", soon, true)
+  window.addEventListener("pointerdown", done, true)
+}
+
 /** One to three emoji and nothing else: shown large, without a bubble */
 const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,3}$/u.test(s.trim())
 
@@ -60,7 +75,7 @@ const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emo
 
 export function ChatView({
   person, meId, messages, loading, online, typing, uploading, hasOlder,
-  onOlder, onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock,
+  onOlder, onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete,
 }: {
   person: ChatPerson
   meId?: string
@@ -78,6 +93,8 @@ export function ChatView({
   onPickImage: (file: File) => void
   onRetry: (m: ChatMessage) => void
   onBlock: () => void
+  /** Asks first, then deletes a message you sent */
+  onDelete: (m: ChatMessage) => void
   onOpenImage: (url: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -95,6 +112,22 @@ export function ChatView({
   const closeMenu = useCallback(() => setMenu(false), [])
   const handlers = useRef({ onRetry, onOpenImage })
   useEffect(() => { handlers.current = { onRetry, onOpenImage } })
+  // The options of one of your own messages: hold it on a phone, ⋮ or right click on a computer
+  const [held, setHeld] = useState<{ message: ChatMessage; anchor: Element } | null>(null)
+  const [heldOpen, setHeldOpen] = useState(false)
+  const closeHeld = useCallback(() => setHeldOpen(false), [])
+  const hold = useCallback((message: ChatMessage, anchor: Element) => { setHeld({ message, anchor }); setHeldOpen(true) }, [])
+  const heldText = held && !chatImage(held.message.content) ? parseContact(held.message.content)?.message ?? held.message.content : null
+  const heldItems: PostMenuItem[] = held ? [
+    ...(heldText ? [{
+      key: "copy", label: "Copy text", icon: <Copy className="w-[19px] h-[19px]" />,
+      onSelect: () => {
+        closeHeld()
+        navigator.clipboard.writeText(heldText).then(() => showToast({ text: "Text copied" }), () => showToast({ text: "Your browser didn't allow copying.", tone: "error" }))
+      },
+    }] : []),
+    { key: "delete", label: heldText ? "Delete message" : "Delete photo", danger: true, icon: <Trash2 className="w-[19px] h-[19px]" />, onSelect: () => { closeHeld(); onDelete(held.message) } },
+  ] : []
   const stable = useMemo(() => ({
     retry: (m: ChatMessage) => handlers.current.onRetry(m),
     openImage: (url: string) => handlers.current.onOpenImage(url),
@@ -185,6 +218,9 @@ export function ChatView({
         </div>
       </header>
 
+      {phone && <PostMenu open={heldOpen} anchor={held?.anchor} onClose={closeHeld} label="Message options" zIndex={210} items={heldItems} />}
+      {heldOpen && !phone && <div className="fixed inset-0 z-40" onClick={closeHeld} onContextMenu={e => { e.preventDefault(); closeHeld() }} />}
+
       <ConfirmSheet
         open={blocking}
         onClose={() => setBlocking(false)}
@@ -215,7 +251,7 @@ export function ChatView({
                     ))}
                   </div>
                 ) : (
-                  <Thread messages={messages} meId={meId} retry={stable.retry} openImage={stable.openImage} />
+                  <Thread messages={messages} meId={meId} retry={stable.retry} openImage={stable.openImage} hold={hold} heldId={heldOpen ? held?.message.id : undefined} menu={phone ? null : <PostMenu open onClose={closeHeld} label="Message options" up={!!held && opensUp(held.anchor, 2)} items={heldItems} />} />
                 )}
               </>
             )}
@@ -258,11 +294,16 @@ function PersonCard({ person }: { person: ChatPerson }) {
   )
 }
 
-const Thread = memo(function Thread({ messages, meId, retry, openImage }: {
+const Thread = memo(function Thread({ messages, meId, retry, openImage, hold, heldId, menu }: {
   messages: ChatMessage[]
   meId?: string
   retry: (m: ChatMessage) => void
   openImage: (url: string) => void
+  hold: (m: ChatMessage, anchor: Element) => void
+  /** The message whose options are open */
+  heldId?: string
+  /** Computers: the options, shown next to that message */
+  menu: React.ReactNode
 }) {
   const [openId, setOpenId] = useState<string | null>(null) // tapped bubble: shows its time
   return (
@@ -288,6 +329,9 @@ const Thread = memo(function Thread({ messages, meId, retry, openImage }: {
               onTap={() => setOpenId(id => (id === key ? null : key))}
               retry={retry}
               openImage={openImage}
+              hold={hold}
+              held={heldId === m.id}
+              menu={heldId === m.id ? menu : null}
             />
           </li>
         )
@@ -296,7 +340,7 @@ const Thread = memo(function Thread({ messages, meId, retry, openImage }: {
   )
 })
 
-function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry, openImage }: {
+function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry, openImage, hold, held, menu }: {
   message: ChatMessage
   mine: boolean
   joinsPrev: boolean
@@ -305,6 +349,9 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
   onTap: () => void
   retry: (m: ChatMessage) => void
   openImage: (url: string) => void
+  hold: (m: ChatMessage, anchor: Element) => void
+  held: boolean
+  menu: React.ReactNode
 }) {
   const [broken, setBroken] = useState(false)
   const image = chatImage(m.content)
@@ -322,8 +369,41 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
       ? "bg-violet-600 text-white"
       : `bg-[#eff3f4] dark:bg-[#202327] ${INK}`
 
+  // Yours, and not on its way right now
+  const mayDelete = mine && m.status !== "sending"
+  const body = useRef<HTMLDivElement>(null)
+  const press = useRef({ timer: 0, x: 0, y: 0, done: false })
+  const letGo = () => clearTimeout(press.current.timer)
+  useEffect(() => letGo, [])
+  const open = () => { if (body.current) hold(m, body.current) }
+  // iPhones don't report a long press, so it is timed here; other phones and computers send `contextmenu` as well
+  const holding = mayDelete ? {
+    onPointerDown: (e: React.PointerEvent) => {
+      letGo()
+      press.current.done = false
+      if (e.pointerType === "mouse") return
+      press.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { press.current.done = true; navigator.vibrate?.(10); swallowTap(); open() }, 420) }
+    },
+    onPointerMove: (e: React.PointerEvent) => { if (Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) letGo() },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); letGo(); if (!press.current.done) { press.current.done = true; open() } },
+  } : {}
+
   return (
     <div className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end" : "self-start items-start"} ${joinsPrev ? "mt-[3px]" : "mt-3"} ${(m.client_id || m.id).startsWith("temp-") ? "chat-in" : ""}`}>
+      <div className={`group relative flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
+      {mayDelete && (
+        <div className={`hidden md:flex absolute inset-y-0 right-full items-center pr-1.5 ${held ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
+          <div className="relative">
+            <button type="button" onClick={open} aria-label="Message options" aria-haspopup="menu" aria-expanded={held} className={`grid place-items-center w-8 h-8 rounded-full cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] ${MUTED}`}>
+              <MoreVertical className="w-[18px] h-[18px]" aria-hidden="true" />
+            </button>
+            {menu}
+          </div>
+        </div>
+      )}
+      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${mayDelete ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
       {image ? (
         broken ? (
           <div className={`flex items-center gap-2 h-11 px-4 rounded-[20px] text-[14px] bg-[#eff3f4] dark:bg-[#202327] ${MUTED}`}>
@@ -350,6 +430,8 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
       ) : (
         <div onClick={onTap} className={`rounded-[20px] px-3.5 py-2 text-[16px] leading-[1.4] whitespace-pre-wrap [overflow-wrap:anywhere] ${corners} ${fill}`}>{m.content}</div>
       )}
+      </div>
+      </div>
 
       {showTime && (
         <div className={`flex items-center gap-1 mt-1 px-1.5 text-[12px] leading-4 tabular-nums ${MUTED}`}>
