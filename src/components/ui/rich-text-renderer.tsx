@@ -175,7 +175,7 @@ function trimBlankEdges(root: Node) {
   }
 }
 
-/** Memoised: reading a post's text is the slowest part of drawing it, and it only changes when the text does. */
+/** Size and line height come from where it is used. Memoised: reading a post's text is the slowest part of drawing it, and it only changes when the text does. */
 export const RichTextRenderer = memo(function RichTextRenderer({ content }: RichTextRendererProps) {
   if (!content) return null
 
@@ -235,7 +235,7 @@ export const RichTextRenderer = memo(function RichTextRenderer({ content }: Rich
 
             if (tagName === "div" || tagName === "p") {
               return (
-                <div key={currentKey} className="block mb-1.5 last:mb-0 leading-[1.5]">
+                <div key={currentKey} className="block">
                   {parseNodes(el.childNodes, currentKey)}
                 </div>
               )
@@ -269,7 +269,7 @@ export const RichTextRenderer = memo(function RichTextRenderer({ content }: Rich
       : sanitized
 
     return (
-      <div key={segKey} className="text-[16px] leading-[1.5] text-[#0f1419] dark:text-[#e7e9ea] font-normal">
+      <div key={segKey} className="text-[#0f1419] dark:text-[#e7e9ea] font-normal">
         {htmlToReact(htmlContent, segKey)}
       </div>
     )

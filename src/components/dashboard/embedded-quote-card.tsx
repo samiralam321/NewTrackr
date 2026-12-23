@@ -25,7 +25,7 @@ interface EmbeddedQuoteCardProps {
   hidden?: boolean
 }
 
-const shell = 'mt-2 mb-1 rounded-2xl border border-[#cfd9de] dark:border-[#2f3336] overflow-hidden text-left'
+const shell = 'mt-2 mb-0.5 rounded-2xl border border-[#cfd9de] dark:border-[#2f3336] overflow-hidden text-left'
 
 /** The post inside a quote. A tap opens it, as on X; long text can also be read in place. */
 export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, interactive = true, hidden = false }: EmbeddedQuoteCardProps) {

@@ -734,7 +734,7 @@ export function Feed({
         </button>
       </div>
     )}
-    <div ref={rootRef} className={`divide-y divide-[#eff3f4] dark:divide-[#2f3336] bg-white dark:bg-[#000000] pb-28 md:pb-8 ${isJourneyMode ? 'pl-2' : ''}`}>
+    <div ref={rootRef} className={`bg-white dark:bg-[#000000] pb-28 md:pb-8 ${isJourneyMode ? 'pl-2' : ''}`}>
       {isLoading ? (
         <FeedListSkeleton count={4} />
       ) : posts.length === 0 ? (
@@ -779,11 +779,11 @@ export function Feed({
                 )}
 
                 <article 
-                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-[#eff3f4] dark:border-[#2f3336] flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 pt-3 pb-1 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
               {post.is_repost && !!post.reposters?.length && (
-                <div className="flex items-center gap-2 text-[13px] font-bold text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6">
+                <div className="flex items-center gap-2 text-[13px] font-bold leading-4 text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6">
                   <Repeat2 className="w-4 h-4 stroke-[2.4] shrink-0" />
                   <Link 
                     href={`/profile/${post.reposters[0].id}`}
@@ -797,7 +797,7 @@ export function Feed({
 
               <div className="flex gap-2.5 sm:gap-3 text-left w-full">
                 {/* Left Column: Author Avatar */}
-                <Link href={`/profile/${post.user_id}`} className="shrink-0 group mt-0.5">
+                <Link href={`/profile/${post.user_id}`} className="shrink-0 group">
                   <img 
                     src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : smallImage(post.profiles?.avatar_url, 128)) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
                     className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
@@ -812,11 +812,11 @@ export function Feed({
                 {/* Right Column: Post Body, Header, Media, Actions */}
                 <div className="flex-1 min-w-0">
                 {/* Twitter-style Header Line: Name · @Handle · Time · Category */}
-                <div className="flex items-center justify-between gap-1 w-full min-w-0 mb-1">
+                <div className="flex items-center justify-between gap-1 w-full min-w-0 h-5 mb-0.5">
                   <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden flex-nowrap">
                     <Link 
                       href={`/profile/${post.user_id}`} 
-                      className="text-[14px] sm:text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
+                      className="text-[15px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
                     >
                       {post.profiles?.full_name || 'Anonymous User'}
                     </Link>
@@ -860,7 +860,7 @@ export function Feed({
                       <button 
                         onClick={e => { setMenuUp(opensUp(e.currentTarget, 6)); setMenuButton(e.currentTarget); setMenuPost(post); setOpenMenuId(openMenuId === post.id ? null : post.id) }}
                         aria-expanded={openMenuId === post.id}
-                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 aria-expanded:text-violet-600 aria-expanded:bg-violet-600/12 dark:aria-expanded:text-violet-400 transition-colors cursor-pointer"
+                        className="w-9 h-9 -my-2 -mr-2.5 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 aria-expanded:text-violet-600 aria-expanded:bg-violet-600/12 dark:aria-expanded:text-violet-400 transition-colors cursor-pointer"
                         aria-label="More options"
                       >
                         <MoreVertical className="w-4 h-4" />
@@ -873,7 +873,7 @@ export function Feed({
 
                 {/* Embedded Hackathon / Opportunity Card */}
                 {(post.content?.toLowerCase().includes('sih') || post.content?.toLowerCase().includes('smart india hackathon') || post.tags?.some((t: string) => t.toLowerCase().includes('sih') || t.toLowerCase().includes('hackathon'))) && (
-                  <div className="mt-2.5 mb-3 rounded-2xl p-3.5 bg-gradient-to-r from-[#0C0A1D] via-[#1A1138] to-[#2E1854] text-white border border-violet-800/40 shadow-sm relative overflow-hidden group">
+                  <div className="my-2 rounded-2xl p-3.5 bg-gradient-to-r from-[#0C0A1D] via-[#1A1138] to-[#2E1854] text-white border border-violet-800/40 shadow-sm relative overflow-hidden group">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
                       <div className="flex items-center gap-2.5">
                         <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
@@ -901,18 +901,18 @@ export function Feed({
                 )}
         
                 {/* Content Section - 15-16px Typography */}
-                <div className="mb-1">
+                <div>
                     {post.hidden_at && (
                       <p className="mb-1 text-[14px] leading-5 font-semibold text-[#c81e2b] dark:text-[#ff6b75]">Hidden after reports. Only you can see this post.</p>
                     )}
-                    <div className="text-[15px] sm:text-[16px] leading-[1.45] sm:leading-[1.5] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
+                    <div className="text-[16px] leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
                       <RichTextRenderer content={post.content} />
                     </div>
                 </div>
                 
                 {/* Compact, Optimized Post Image Attachment (Twitter standard) */}
                 {post.image_url && (
-                  <div className="mt-2 mb-1.5 w-fit max-w-full sm:max-w-[504px]">
+                  <div className="mt-2 mb-0.5 w-fit max-w-full sm:max-w-[504px]">
                     <div 
                       className="rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] bg-black/[0.02] dark:bg-white/[0.02] cursor-pointer hover:opacity-95 transition-all shadow-2xs group/img inline-block w-fit max-w-full" 
                       onClick={() => setPreviewImageUrl(post.image_url!)}
@@ -939,7 +939,7 @@ export function Feed({
                 )}
                   
                 {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
-                <div className="flex items-center justify-between pt-1 -mb-1 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
+                <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
                   {/* Comment */}
                   <button 
                     onClick={() => openComments(post)} 

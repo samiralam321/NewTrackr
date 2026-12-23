@@ -902,7 +902,8 @@ html.dim .dark\:bg-\[\#1A1A24\]\/98{background-color:rgba(30,39,50,0.98)}
 html.dim .dark\:bg-\[\#0B0A10\]\/95{background-color:rgba(21,32,43,0.95)}
 html.dim .dark\:active\:bg-\[\#202327\]:active{background-color:#273340}
 html.dim .dark\:text-\[\#71767b\]{color:#8b98a5}
-:root{--sheet-bg:#fff}html.dark{--sheet-bg:#000}html.dim{--sheet-bg:#15202b}
+/* --post-line: the thin line between two posts, a little softer than the lines around menus and headers */
+:root{--sheet-bg:#fff;--post-line:#eff3f4}html.dark{--sheet-bg:#000;--post-line:#25282b}html.dim{--sheet-bg:#15202b;--post-line:#2c3944}
 
 /* Edit profile: only transform and opacity move, so it stays smooth on slow phones */
 .bn-still *{animation:none!important}
@@ -982,7 +983,7 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 
 /* Rows far outside the screen are not laid out until they come near, so opening a long list is instant.
    The browser remembers each row's real height ("auto"), so the scroll position holds. */
-.feed-item { content-visibility: auto; contain-intrinsic-size: auto 210px; }
+.feed-item { content-visibility: auto; contain-intrinsic-size: auto 160px; }
 /* The main pages lie on top of each other; a tap on the bottom bar glides from one to the next (tab-keeper.tsx).
    No inherited property may change here: that would restyle the whole page in the first frame of the glide. */
 .tab-page { position: absolute; inset: 0; background: #fff; }

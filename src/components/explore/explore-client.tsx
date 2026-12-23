@@ -322,7 +322,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                   </div>
                   <div className="mt-0.5">
                     {s.text && (
-                      <div className="text-[15px] leading-6 text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                      <div className="text-[15px] leading-[21px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                         <RichTextRenderer content={s.text} />
                       </div>
                     )}

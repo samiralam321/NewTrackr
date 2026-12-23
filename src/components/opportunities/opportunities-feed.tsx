@@ -359,7 +359,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       ) : loading ? (
         <ul aria-busy="true" aria-label="Loading opportunities">
           {[0, 1, 2, 3, 4].map(i => (
-            <li key={i} className="flex gap-3 px-4 py-4 border-b border-[#eff3f4] dark:border-[#2f3336]">
+            <li key={i} className="flex gap-3 px-4 py-4 border-b border-(--post-line)">
               <div className="w-10 h-10 rounded-xl skeleton-shimmer shrink-0" />
               <div className="flex-1 space-y-2">
                 <div className="h-3 w-1/3 rounded skeleton-shimmer" />
@@ -397,7 +397,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               const saved = bookmarkedIds.has(opp.id)
               const reward = opp.stipend || opp.prize_pool
               return (
-                <li key={opp.id} className="feed-item border-b border-[#eff3f4] dark:border-[#2f3336]">
+                <li key={opp.id} className="feed-item border-b border-(--post-line)">
                   <article
                     className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
                     onClick={() => setSelected(opp)}

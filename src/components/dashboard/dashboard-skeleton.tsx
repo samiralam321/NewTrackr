@@ -14,9 +14,9 @@ export interface FeedPostSkeletonProps {
  */
 export function FeedPostSkeleton({ withImage = false }: FeedPostSkeletonProps) {
   return (
-    <div className="px-4 py-3.5 border-b border-[#eff3f4] dark:border-[#2f3336] flex gap-3 text-left w-full bg-white dark:bg-[#000000]">
+    <div className="px-3 sm:px-4 py-3 border-b border-(--post-line) flex gap-2.5 sm:gap-3 text-left w-full bg-white dark:bg-[#000000]">
       {/* 1. Simple circular gray avatar placeholder */}
-      <div className="w-10 h-10 rounded-full bg-[#E8EAED] dark:bg-[#1f2328] skeleton-shimmer shrink-0 mt-0.5" />
+      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#E8EAED] dark:bg-[#1f2328] skeleton-shimmer shrink-0" />
 
       {/* 2. Text lines */}
       <div className="flex-1 min-w-0 space-y-2 py-0.5">
@@ -44,7 +44,7 @@ export function FeedPostSkeleton({ withImage = false }: FeedPostSkeletonProps) {
  */
 export function FeedListSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="divide-y divide-[#eff3f4] dark:divide-[#2f3336] bg-white dark:bg-[#000000]">
+    <div className="bg-white dark:bg-[#000000]">
       {Array.from({ length: count }).map((_, index) => (
         <FeedPostSkeleton key={index} withImage={index === 1} />
       ))}

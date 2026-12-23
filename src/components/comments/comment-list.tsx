@@ -212,7 +212,7 @@ const Conversation = memo(function Conversation({ comment, replies = [], open, f
   const left = Math.max(0, comment.replies_count - (replies.length - seen.length) - listed.length)
 
   return (
-    <li className="border-b border-[#eff3f4] dark:border-[#2f3336] px-4 pt-3 pb-1.5">
+    <li className="border-b border-(--post-line) px-4 pt-3 pb-1.5">
       <Item comment={comment} size={36} line={tree.length > 0 || left > 0} shared={shared} />
       <Branches nodes={tree} parentId={comment.id} depth={1} names={names} shared={shared}>
         {left > 0 && (
@@ -334,7 +334,7 @@ function Loading() {
   return (
     <div role="status" aria-label="Loading comments">
       {[0, 1, 2, 3].map(i => (
-        <div key={i} className="flex gap-2.5 px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336] animate-pulse">
+        <div key={i} className="flex gap-2.5 px-4 py-3 border-b border-(--post-line) animate-pulse">
           <div className="w-9 h-9 rounded-full bg-[#eff3f4] dark:bg-[#202327]" />
           <div className="flex-1 pt-1 space-y-2.5"><div className={`${bone} w-36 h-3`} /><div className={`${bone} h-3`} style={{ width: `${88 - i * 14}%` }} /><div className={`${bone} w-20 h-3`} /></div>
         </div>

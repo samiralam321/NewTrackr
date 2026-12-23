@@ -199,7 +199,7 @@ export function PostDetailClient({
         </div>
 
         {/* Content */}
-        <div className="text-[17px] leading-relaxed text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal mb-3">
+        <div className="text-[17px] leading-6 text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal mb-3">
           <RichTextRenderer content={post.content} />
         </div>
 
