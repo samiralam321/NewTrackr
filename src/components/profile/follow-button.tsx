@@ -12,11 +12,14 @@ export function FollowButton({
   targetUserId,
   viewerId,
   initialIsFollowing = false,
+  known = false,
   onFollowChange,
 }: {
   targetUserId: string
   viewerId: string
   initialIsFollowing?: boolean
+  /** `initialIsFollowing` was read just now, so there is no need to check it again */
+  known?: boolean
   onFollowChange?: (isFollowing: boolean) => void
 }) {
   const [following, setFollowing] = useState(initialIsFollowing)
@@ -28,7 +31,7 @@ export function FollowButton({
 
   // The page can come from the back/forward cache, so check quietly in the background
   useEffect(() => {
-    if (!viewerId || !targetUserId) return
+    if (known || !viewerId || !targetUserId) return
     let live = true
     createClient()
       .from('follows')
@@ -41,7 +44,7 @@ export function FollowButton({
         setFollowing(data.length > 0)
       })
     return () => { live = false }
-  }, [viewerId, targetUserId])
+  }, [known, viewerId, targetUserId])
 
   const show = (next: boolean) => {
     wanted.current = next

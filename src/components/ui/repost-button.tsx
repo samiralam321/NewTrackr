@@ -1,5 +1,6 @@
 'use client'
 
+import { compact } from '@/lib/utils/number'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { PenLine, Repeat2 } from 'lucide-react'
@@ -9,7 +10,6 @@ import { layoutWidth, pageZoom, subscribeLayoutWidth } from '@/lib/layout-width'
 import { openQuote, setRepost } from '@/lib/reposts'
 import type { Post } from '@/lib/supabase/types'
 
-const compact = (n: number) => (n < 1000 ? String(n) : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n))
 
 /** Repost and Quote, as on X: one green button with a menu (a sheet on phones, a popover on desktop). */
 export function RepostButton({ post, currentUserId }: { post: Post; currentUserId: string | null }) {

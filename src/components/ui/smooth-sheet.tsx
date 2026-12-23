@@ -90,6 +90,31 @@ function useDragToClose(axis: Axis, onClose: () => void) {
   return { panelRef, handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd } }
 }
 
+/**
+ * A list at its top that is pulled down belongs to the sheet, not to the list. The browser would start scrolling the
+ * list and cancel the drag, so it is told not to, only for that one movement.
+ */
+function usePullFromList(panelRef: React.RefObject<HTMLDivElement | null>, mounted: boolean) {
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!mounted || !panel) return
+    let from: { x: number; y: number } | null = null
+    const start = (e: TouchEvent) => {
+      const list = (e.target as Element).closest("[data-sheet-scroll]")
+      from = e.touches.length === 1 && list && list.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
+    }
+    const move = (e: TouchEvent) => {
+      if (!from || !e.cancelable) return
+      const down = e.touches[0].clientY - from.y
+      if (down > Math.abs(e.touches[0].clientX - from.x)) e.preventDefault()
+      else if (down < 0) from = null // the list is being scrolled
+    }
+    panel.addEventListener("touchstart", start, { passive: true })
+    panel.addEventListener("touchmove", move, { passive: false })
+    return () => { panel.removeEventListener("touchstart", start); panel.removeEventListener("touchmove", move) }
+  }, [panelRef, mounted])
+}
+
 function useEscape(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return
@@ -117,6 +142,7 @@ export function BottomSheet({
   const isClient = useIsClient()
   const { mounted, shown } = usePanelState(open)
   const { panelRef, handlers } = useDragToClose("y", onClose)
+  usePullFromList(panelRef, isClient && mounted)
   useEscape(open, onClose)
   useBackToClose(open, onClose)
   if (!isClient || !mounted) return null

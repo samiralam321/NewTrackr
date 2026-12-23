@@ -14,7 +14,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FollowButton } from "@/components/profile/follow-button"
 import { Feed } from "@/components/dashboard/feed"
-import { FollowListDialog } from "@/components/profile/follow-list-dialog"
+import { FollowStats } from "@/components/profile/follow-list"
 import { ProfileMenu } from "@/components/profile/profile-menu"
 import { createClient } from "@/lib/supabase/client"
 import { usePresence } from "@/components/providers/presence-provider"
@@ -309,12 +309,14 @@ export function ProfileDashboard({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14.5px]">
-          <FollowListDialog userId={profileState?.id} type="following" count={followingCountState || 0}>
-            <span className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{followingCountState || 0}</b> <span className="text-[#536471] dark:text-[#71767b]">Following</span></span>
-          </FollowListDialog>
-          <FollowListDialog userId={profileState?.id} type="followers" count={followersCountState || 0}>
-            <span className="hover:underline cursor-pointer"><b className="text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{followersCountState || 0}</b> <span className="text-[#536471] dark:text-[#71767b]">Follower{followersCountState === 1 ? '' : 's'}</span></span>
-          </FollowListDialog>
+          <FollowStats
+            userId={profileState?.id}
+            name={profileState?.full_name || 'Student'}
+            followers={followersCountState || 0}
+            following={followingCountState || 0}
+            viewerId={currentUserId}
+            onViewerFollow={change => { if (isCurrentUser) setFollowingCountState(n => Math.max(0, n + change)) }}
+          />
           <StreakStat profile={profileState || {}} own={isCurrentUser} />
         </div>
 
