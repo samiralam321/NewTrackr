@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { usePWA } from '@/lib/hooks/use-pwa'
 import { Download, Share, PlusSquare, X, Smartphone, Sparkles, MoreVertical } from 'lucide-react'
 
@@ -18,9 +19,12 @@ export function InstallPWA() {
   const [showIOSGuide, setShowIOSGuide] = useState(false)
   const [showAndroidGuide, setShowAndroidGuide] = useState(false)
   const [isInstalling, setIsInstalling] = useState(false)
+  // In a chat it would cover the buttons at the top (phones) or the text box (computers)
+  const inChat = !!usePathname()?.startsWith('/messages')
+  const shown = useRef(false)
 
   useEffect(() => {
-    if (!isMounted) return
+    if (!isMounted || inChat || shown.current) return
 
     // If running inside already installed standalone app, do not show install prompt
     if (isStandalone) {
@@ -66,13 +70,14 @@ export function InstallPWA() {
         try {
           localStorage.setItem(PWA_PROMPT_COUNT_KEY, String(promptCount + 1))
         } catch {}
+        shown.current = true
         setIsVisible(true)
       }, SHOW_DELAY_MS)
       return () => window.clearTimeout(timer)
     } catch {
       setIsVisible(false)
     }
-  }, [isMounted, isStandalone, canInstall, isIOS, isAndroid])
+  }, [isMounted, isStandalone, canInstall, isIOS, isAndroid, inChat])
 
   const handleDismiss = () => {
     try {
@@ -111,7 +116,7 @@ export function InstallPWA() {
   }
 
   // Never render if not mounted or already running in standalone mode
-  if (!isMounted || isStandalone || !isVisible) {
+  if (!isMounted || isStandalone || !isVisible || inChat) {
     return null
   }
 

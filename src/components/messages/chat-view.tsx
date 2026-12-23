@@ -8,7 +8,7 @@
 import { smallImage } from "@/lib/small-image"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, MoreVertical, RotateCw, Smile, Trash2, UserRound, UserX, Copy } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, CircleCheck, Copy, MoreVertical, Pencil, Reply, RotateCw, Smile, Trash2, UserRound, UserX, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { PostMenu, opensUp, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
@@ -16,7 +16,8 @@ import { blockExplained } from "@/lib/post-actions"
 import { showToast } from "@/lib/toast"
 import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
-import { chatImage, parseContact } from "@/lib/chat-message"
+import { MAX_PICKED, chatImage, messagePreview, parseContact } from "@/lib/chat-message"
+import { useBackToClose } from "@/lib/overlay-history"
 
 export type ChatPerson = { id: string; full_name: string; avatar_url: string; college?: string }
 export type ChatMessage = {
@@ -29,6 +30,9 @@ export type ChatMessage = {
   status?: "sending" | "sent" | "error"
   /** The id it had while sending, so React keeps the same bubble once it is saved */
   client_id?: string
+  /** The message this one answers */
+  reply_to?: string | null
+  edited_at?: string | null
 }
 
 const INK = "text-[#0f1419] dark:text-[#e7e9ea]"
@@ -68,18 +72,28 @@ function swallowTap() {
   window.addEventListener("pointerdown", done, true)
 }
 
+/** What "Copy" takes from a message; nothing from a photo */
+const textOf = (m: ChatMessage) => (chatImage(m.content) ? "" : parseContact(m.content)?.message ?? m.content)
+const isSaved = (m: ChatMessage) => !m.id.startsWith("temp-")
+
+function copy(text: string) {
+  navigator.clipboard.writeText(text).then(() => showToast({ text: "Copied" }), () => showToast({ text: "Your browser didn't allow copying.", tone: "error" }))
+}
+
 /** One to three emoji and nothing else: shown large, without a bubble */
 const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,3}$/u.test(s.trim())
 
 /* ------------------------------------------------------------------ */
 
 export function ChatView({
-  person, meId, messages, loading, online, typing, uploading, hasOlder,
-  onOlder, onBack, onSend, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete,
+  person, meId, messages, quotes, loading, online, typing, uploading, hasOlder,
+  onOlder, onFind, onBack, onSend, onEdit, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete,
 }: {
   person: ChatPerson
   meId?: string
   messages: ChatMessage[]
+  /** Quoted messages by id, also those too old to be loaded */
+  quotes: Record<string, ChatMessage>
   loading: boolean
   online: boolean
   typing: boolean
@@ -87,14 +101,18 @@ export function ChatView({
   /** Earlier messages exist that are not loaded yet */
   hasOlder: boolean
   onOlder: () => void
+  /** Loads the chat back to this message */
+  onFind: (m: ChatMessage) => void
   onBack: () => void
-  onSend: (text: string) => void
+  onSend: (text: string, replyTo?: string) => void
+  /** False: it can't be saved now, keep the text */
+  onEdit: (m: ChatMessage, text: string) => boolean
   onTyping: () => void
-  onPickImage: (file: File) => void
+  onPickImage: (file: File, replyTo?: string) => void
   onRetry: (m: ChatMessage) => void
   onBlock: () => void
-  /** Asks first, then deletes a message you sent */
-  onDelete: (m: ChatMessage) => void
+  /** Asks first, then deletes messages you sent */
+  onDelete: (list: ChatMessage[]) => void
   onOpenImage: (url: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -110,28 +128,94 @@ export function ChatView({
   const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [blocking, setBlocking] = useState(false)
   const closeMenu = useCallback(() => setMenu(false), [])
-  const handlers = useRef({ onRetry, onOpenImage })
-  useEffect(() => { handlers.current = { onRetry, onOpenImage } })
-  // The options of one of your own messages: hold it on a phone, ⋮ or right click on a computer
+  const handlers = useRef({ onRetry, onOpenImage, onFind })
+  useEffect(() => { handlers.current = { onRetry, onOpenImage, onFind } })
+  // The options of a message: hold it on a phone, ⋮ or right click on a computer
   const [held, setHeld] = useState<{ message: ChatMessage; anchor: Element } | null>(null)
   const [heldOpen, setHeldOpen] = useState(false)
   const closeHeld = useCallback(() => setHeldOpen(false), [])
   const hold = useCallback((message: ChatMessage, anchor: Element) => { setHeld({ message, anchor }); setHeldOpen(true) }, [])
-  const heldText = held && !chatImage(held.message.content) ? parseContact(held.message.content)?.message ?? held.message.content : null
-  const heldItems: PostMenuItem[] = held ? [
-    ...(heldText ? [{
-      key: "copy", label: "Copy text", icon: <Copy className="w-[19px] h-[19px]" />,
-      onSelect: () => {
-        closeHeld()
-        navigator.clipboard.writeText(heldText).then(() => showToast({ text: "Text copied" }), () => showToast({ text: "Your browser didn't allow copying.", tone: "error" }))
-      },
-    }] : []),
-    { key: "delete", label: heldText ? "Delete message" : "Delete photo", danger: true, icon: <Trash2 className="w-[19px] h-[19px]" />, onSelect: () => { closeHeld(); onDelete(held.message) } },
-  ] : []
+
+  // Answering or editing: shown above the text box. Gone when that message is deleted meanwhile.
+  const [replyId, setReplyId] = useState<string | null>(null)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [draft, setDraft] = useState("") // what was in the box before editing
+  const replying = replyId ? messages.find(m => m.id === replyId) : undefined
+  const editing = editId ? messages.find(m => m.id === editId) : undefined
+  const focusText = () => document.querySelector<HTMLTextAreaElement>("[data-chat-input]")?.focus()
+  const stopEditing = () => { if (editing) { setEditId(null); setText(draft) } }
+  const startReply = (m: ChatMessage) => { stopEditing(); setReplyId(m.id); focusText() }
+  const startEdit = (m: ChatMessage) => {
+    if (!editing) setDraft(text)
+    setReplyId(null)
+    setEditId(m.id)
+    setText(m.content)
+    focusText()
+  }
+  const send = (value: string) => {
+    if (editing) {
+      if (value === editing.content || onEdit(editing, value)) stopEditing()
+      return
+    }
+    onSend(value, replying?.id)
+    setText("")
+    setReplyId(null)
+  }
+
+  // Selecting several: ends by itself when none is left
+  const [pickedIds, setPickedIds] = useState<Set<string>>(new Set())
+  const picked = useMemo(() => (pickedIds.size ? messages.filter(m => pickedIds.has(m.id)) : []), [messages, pickedIds])
+  const selecting = picked.length > 0
+  const stopSelecting = useCallback(() => setPickedIds(new Set()), [])
+  useBackToClose(selecting, stopSelecting)
+  useEffect(() => {
+    if (!selecting) return
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector('[data-state="open"] [role=dialog]')) stopSelecting() }
+    window.addEventListener("keydown", esc)
+    return () => window.removeEventListener("keydown", esc)
+  }, [selecting, stopSelecting])
+  const pick = useCallback((m: ChatMessage) => setPickedIds(ids => {
+    const next = new Set(ids)
+    if (next.delete(m.id)) return next
+    if (next.size >= MAX_PICKED) { showToast({ text: `You can select up to ${MAX_PICKED} messages.` }); return ids }
+    return next.add(m.id)
+  }), [])
+  const pickedText = picked.map(textOf).filter(Boolean).join("\n")
+  const allMine = picked.every(m => m.sender_id === meId)
+
+  const icon = "w-[19px] h-[19px]"
+  const optionsOf = (m: ChatMessage): PostMenuItem[] => {
+    const mine = m.sender_id === meId
+    const words = textOf(m)
+    const option = (key: string, label: string, i: React.ReactNode, run: () => void, danger?: boolean) => ({ key, label, icon: i, danger, onSelect: () => { closeHeld(); run() } })
+    return [
+      ...(isSaved(m) ? [option("reply", "Reply", <Reply className={icon} />, () => startReply(m))] : []),
+      ...(isSaved(m) && mine && words && !parseContact(m.content) ? [option("edit", "Edit", <Pencil className={icon} />, () => startEdit(m))] : []),
+      ...(words ? [option("copy", "Copy", <Copy className={icon} />, () => copy(words))] : []),
+      ...(isSaved(m) ? [option("select", "Select", <CircleCheck className={icon} />, () => { stopEditing(); setReplyId(null); setPickedIds(new Set([m.id])) })] : []),
+      ...(mine ? [option("delete", "Delete", <Trash2 className={icon} />, () => onDelete([m]), true)] : []),
+    ]
+  }
+  const heldNow = held && (messages.find(m => m.id === held.message.id) ?? held.message)
+  const heldItems = heldNow ? optionsOf(heldNow) : []
+
+  // Tapping a quote goes to that message, loading the chat back to it when needed
+  const goingTo = useRef<string | null>(null)
+  const goTo = useCallback((id: string) => {
+    const row = scroller.current?.querySelector(`[data-message="${CSS.escape(id)}"]`)
+    const box = scroller.current
+    if (!row || !box) return false
+    const far = Math.abs(row.getBoundingClientRect().top - box.getBoundingClientRect().top) > 3000
+    row.scrollIntoView({ block: "center", behavior: far ? "auto" : "smooth" })
+    row.querySelector("[data-flash]")?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 1700, easing: "ease-out" })
+    return true
+  }, [])
+  useEffect(() => { if (goingTo.current && goTo(goingTo.current)) goingTo.current = null }, [messages, goTo])
   const stable = useMemo(() => ({
     retry: (m: ChatMessage) => handlers.current.onRetry(m),
     openImage: (url: string) => handlers.current.onOpenImage(url),
-  }), [])
+    showQuoted: (m: ChatMessage) => { if (!goTo(m.id)) { goingTo.current = m.id; handlers.current.onFind(m) } },
+  }), [goTo])
 
   // Phones: follow the part of the screen the keyboard leaves free, so the header and the last message stay in view
   useEffect(() => {
@@ -176,6 +260,11 @@ export function ChatView({
     if (first) box.scrollTop = box.scrollHeight
     else if (atEnd.current || lastMine) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" })
   }, [count, lastMine, typing, loading])
+  // The bar above the text box takes room from the messages, and a quote can come in after its reply: the newest stays in view
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (box && atEnd.current) box.scrollTop = box.scrollHeight
+  }, [replying?.id, editing?.id, quotes])
 
   const onScroll = () => {
     const box = scroller.current
@@ -188,7 +277,30 @@ export function ChatView({
   }
 
   return (
-    <div ref={root} className="chat-view fixed inset-x-0 top-0 z-40 h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full flex flex-col bg-white dark:bg-black overflow-hidden">
+    <div ref={root} data-selecting={selecting || undefined} className="chat-view fixed inset-x-0 top-0 z-40 h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full flex flex-col bg-white dark:bg-black overflow-hidden">
+      {selecting ? (
+        <header className="shrink-0 flex items-center gap-1 h-[60px] pl-1.5 pr-2 md:px-4 border-b border-[#eff3f4] dark:border-[#2f3336] animate-in fade-in duration-150">
+          <button type="button" data-offline-ok onClick={stopSelecting} aria-label="Stop selecting" className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <p role="status" aria-label={`${picked.length} selected`} className={`flex-1 pl-1 text-[17px] font-bold tabular-nums tracking-[-0.01em] ${INK}`}>{picked.length} selected</p>
+          {pickedText && (
+            <button type="button" data-offline-ok onClick={() => { copy(pickedText); stopSelecting() }} aria-label="Copy selected" title="Copy" className={`${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
+              <Copy className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => (allMine ? onDelete(picked) : showToast({ text: "You can only delete messages you sent." }))}
+            aria-label="Delete selected"
+            title="Delete"
+            aria-disabled={!allMine}
+            className={`${ICON_BUTTON} text-[#d91c2a] dark:text-[#ff6b75] hover:bg-[#d91c2a]/10 ${allMine ? "" : "opacity-40"}`}
+          >
+            <Trash2 className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </header>
+      ) : (
       <header className="shrink-0 flex items-center gap-1 h-[60px] pl-1.5 pr-2 md:px-4 border-b border-[#eff3f4] dark:border-[#2f3336]">
         <button type="button" data-offline-ok onClick={onBack} aria-label="Back to conversations" className={`md:hidden ${ICON_BUTTON} ${INK} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
@@ -217,6 +329,7 @@ export function ChatView({
           ]} />
         </div>
       </header>
+      )}
 
       {phone && <PostMenu open={heldOpen} anchor={held?.anchor} onClose={closeHeld} label="Message options" zIndex={210} items={heldItems} />}
       {heldOpen && !phone && <div className="fixed inset-0 z-40" onClick={closeHeld} onContextMenu={e => { e.preventDefault(); closeHeld() }} />}
@@ -251,7 +364,18 @@ export function ChatView({
                     ))}
                   </div>
                 ) : (
-                  <Thread messages={messages} meId={meId} retry={stable.retry} openImage={stable.openImage} hold={hold} heldId={heldOpen ? held?.message.id : undefined} menu={phone ? null : <PostMenu open onClose={closeHeld} label="Message options" up={!!held && opensUp(held.anchor, 2)} items={heldItems} />} />
+                  <Thread
+                    messages={messages}
+                    quotes={quotes}
+                    meId={meId}
+                    name={person.full_name}
+                    act={stable}
+                    hold={hold}
+                    pick={pick}
+                    picked={selecting ? pickedIds : null}
+                    heldId={heldOpen ? held?.message.id : undefined}
+                    menu={phone || !heldOpen ? null : <PostMenu open onClose={closeHeld} label="Message options" alignLeft={heldNow?.sender_id !== meId} up={!!held && opensUp(held.anchor, heldItems.length)} items={heldItems} />}
+                  />
                 )}
               </>
             )}
@@ -273,7 +397,21 @@ export function ChatView({
         </button>
       </div>
 
-      <Composer name={person.full_name} text={text} setText={setText} uploading={uploading} onSend={onSend} onTyping={onTyping} onPickImage={onPickImage} />
+      <div inert={selecting} className={`shrink-0 transition-opacity duration-150 ${selecting ? "opacity-40" : ""}`}>
+        <Composer
+          name={person.full_name}
+          text={text}
+          setText={setText}
+          uploading={uploading}
+          editing={!!editing}
+          about={editing || replying}
+          aboutName={replying?.sender_id === meId ? "yourself" : person.full_name}
+          onCancel={() => { if (editing) stopEditing(); else setReplyId(null) }}
+          onSend={send}
+          onTyping={onTyping}
+          onPickImage={file => { onPickImage(file, replying?.id); setReplyId(null) }}
+        />
+      </div>
     </div>
   )
 }
@@ -294,12 +432,38 @@ function PersonCard({ person }: { person: ChatPerson }) {
   )
 }
 
-const Thread = memo(function Thread({ messages, meId, retry, openImage, hold, heldId, menu }: {
-  messages: ChatMessage[]
-  meId?: string
+type Actions = {
   retry: (m: ChatMessage) => void
   openImage: (url: string) => void
+  showQuoted: (m: ChatMessage) => void
+}
+
+/** The message being answered: inside a bubble, and above the text box */
+function Quote({ message: m, title, onViolet }: { message: ChatMessage; title: string; onViolet?: boolean }) {
+  const image = chatImage(m.content)
+  return (
+    <span className="flex items-center gap-2.5 min-w-0">
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-[13px] leading-[18px] font-bold ${onViolet ? "text-white" : "text-violet-700 dark:text-violet-300"}`}>{title}</span>
+        <span className={`block truncate text-[14px] leading-[19px] ${onViolet ? "text-white/85" : MUTED}`}>{messagePreview(m.content).replace(/\s+/g, " ")}</span>
+      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
+      {image && <img src={smallImage(image, 128)} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />}
+    </span>
+  )
+}
+
+const Thread = memo(function Thread({ messages, quotes, meId, name, act, hold, pick, picked, heldId, menu }: {
+  messages: ChatMessage[]
+  quotes: Record<string, ChatMessage>
+  meId?: string
+  /** The other person */
+  name: string
+  act: Actions
   hold: (m: ChatMessage, anchor: Element) => void
+  pick: (m: ChatMessage) => void
+  /** While selecting: the selected messages */
+  picked: Set<string> | null
   /** The message whose options are open */
   heldId?: string
   /** Computers: the options, shown next to that message */
@@ -316,23 +480,36 @@ const Thread = memo(function Thread({ messages, meId, retry, openImage, hold, he
           !!a && !!b && a.sender_id === b.sender_id && Math.abs(+new Date(a.created_at) - +new Date(b.created_at)) < GROUP_GAP && sameDay(new Date(a.created_at), new Date(b.created_at))
         const key = m.client_id || m.id
         return (
-          <li key={key} className="flex flex-col">
+          <li key={key} data-message={m.id} className="relative flex flex-col">
             {(!prev || !sameDay(at, new Date(prev.created_at))) && (
               <p className={`self-center mt-4 mb-1 text-[12.5px] font-semibold ${MUTED}`}>{dayLabel(at)}</p>
             )}
-            <Bubble
-              message={m}
-              mine={m.sender_id === meId}
-              joinsPrev={joins(prev, m)}
-              joinsNext={joins(m, next)}
-              showTime={!joins(m, next) || openId === key || m.status === "error"}
-              onTap={() => setOpenId(id => (id === key ? null : key))}
-              retry={retry}
-              openImage={openImage}
-              hold={hold}
-              held={heldId === m.id}
-              menu={heldId === m.id ? menu : null}
-            />
+            <div className={`relative flex flex-col ${joins(prev, m) ? "mt-[3px]" : "mt-3"}`}>
+              <span data-flash aria-hidden="true" className={`absolute -inset-x-3 md:-inset-x-5 -inset-y-[1.5px] bg-violet-500/15 pointer-events-none ${picked?.has(m.id) ? "" : "opacity-0"}`} />
+              <div inert={!!picked} className={`relative flex flex-col transition-[padding] duration-200 ${picked && m.sender_id !== meId ? "pl-9" : ""}`}>
+                <Bubble
+                  message={m}
+                  mine={m.sender_id === meId}
+                  quoted={m.reply_to ? quotes[m.reply_to] : undefined}
+                  quotedName={m.reply_to && quotes[m.reply_to]?.sender_id === meId ? "You" : name}
+                  joinsPrev={joins(prev, m)}
+                  joinsNext={joins(m, next)}
+                  showTime={!joins(m, next) || openId === key || m.status === "error" || !!m.edited_at}
+                  onTap={() => setOpenId(id => (id === key ? null : key))}
+                  act={act}
+                  hold={hold}
+                  held={heldId === m.id}
+                  menu={heldId === m.id ? menu : null}
+                />
+              </div>
+              {picked && isSaved(m) && (
+                <button type="button" role="checkbox" aria-checked={picked.has(m.id)} aria-label={`${m.sender_id === meId ? "You" : name}: ${messagePreview(m.content)}`} onClick={() => pick(m)} className="absolute -inset-x-3 md:-inset-x-5 -inset-y-[1.5px] flex items-center pl-3 md:pl-5 cursor-pointer">
+                  <span aria-hidden="true" className={`grid place-items-center w-[22px] h-[22px] rounded-full animate-in fade-in zoom-in-75 duration-200 ${picked.has(m.id) ? "bg-violet-600 text-white" : "border-2 border-[#8b98a5] bg-white dark:bg-black"}`}>
+                    {picked.has(m.id) && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                  </span>
+                </button>
+              )}
+            </div>
           </li>
         )
       })}
@@ -340,15 +517,16 @@ const Thread = memo(function Thread({ messages, meId, retry, openImage, hold, he
   )
 })
 
-function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry, openImage, hold, held, menu }: {
+function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, showTime, onTap, act, hold, held, menu }: {
   message: ChatMessage
   mine: boolean
+  quoted?: ChatMessage
+  quotedName: string
   joinsPrev: boolean
   joinsNext: boolean
   showTime: boolean
   onTap: () => void
-  retry: (m: ChatMessage) => void
-  openImage: (url: string) => void
+  act: Actions
   hold: (m: ChatMessage, anchor: Element) => void
   held: boolean
   menu: React.ReactNode
@@ -357,7 +535,7 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
   const image = chatImage(m.content)
   const contact = image ? null : parseContact(m.content)
   const failed = m.status === "error"
-  const big = !image && !contact && isBigEmoji(m.content)
+  const big = !image && !contact && !quoted && isBigEmoji(m.content)
 
   // Bubbles sent together lean into each other on the sender's side
   const corners = mine
@@ -369,15 +547,16 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
       ? "bg-violet-600 text-white"
       : `bg-[#eff3f4] dark:bg-[#202327] ${INK}`
 
-  // Yours, and not on its way right now
-  const mayDelete = mine && m.status !== "sending"
+  // Not on its way right now
+  const options = m.status !== "sending"
   const body = useRef<HTMLDivElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
   const press = useRef({ timer: 0, x: 0, y: 0, done: false })
   const letGo = () => clearTimeout(press.current.timer)
   useEffect(() => letGo, [])
-  const open = () => { if (body.current) hold(m, body.current) }
+  const open = () => { const at = more.current?.offsetParent ? more.current : body.current; if (at) hold(m, at) }
   // iPhones don't report a long press, so it is timed here; other phones and computers send `contextmenu` as well
-  const holding = mayDelete ? {
+  const holding = options ? {
     onPointerDown: (e: React.PointerEvent) => {
       letGo()
       press.current.done = false
@@ -390,27 +569,34 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); letGo(); if (!press.current.done) { press.current.done = true; open() } },
   } : {}
 
+  const quote = quoted && (
+    <button type="button" onClick={e => { e.stopPropagation(); act.showQuoted(quoted) }} aria-label={`Go to the message from ${quotedName}`} className={`block w-full min-w-[120px] text-left rounded-[14px] px-2.5 py-1.5 cursor-pointer ${mine || failed ? "bg-white/[0.17]" : "bg-black/[0.05] dark:bg-white/[0.07]"} ${failed ? "bg-black/[0.05]" : ""}`}>
+      <Quote message={quoted} title={quotedName} onViolet={mine && !failed} />
+    </button>
+  )
+
   return (
-    <div className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end" : "self-start items-start"} ${joinsPrev ? "mt-[3px]" : "mt-3"} ${(m.client_id || m.id).startsWith("temp-") ? "chat-in" : ""}`}>
+    <div className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end" : "self-start items-start"} ${(m.client_id || m.id).startsWith("temp-") ? "chat-in" : ""}`}>
       <div className={`group relative flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
-      {mayDelete && (
-        <div className={`hidden md:flex absolute inset-y-0 right-full items-center pr-1.5 ${held ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
+      {options && (
+        <div className={`hidden md:flex absolute inset-y-0 items-center ${mine ? "right-full pr-1.5" : "left-full pl-1.5"} ${held ? "" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`}>
           <div className="relative">
-            <button type="button" onClick={open} aria-label="Message options" aria-haspopup="menu" aria-expanded={held} className={`grid place-items-center w-8 h-8 rounded-full cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] ${MUTED}`}>
+            <button ref={more} type="button" onClick={open} aria-label="Message options" aria-haspopup="menu" aria-expanded={held} className={`grid place-items-center w-8 h-8 rounded-full cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] ${MUTED}`}>
               <MoreVertical className="w-[18px] h-[18px]" aria-hidden="true" />
             </button>
             {menu}
           </div>
         </div>
       )}
-      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${mayDelete ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
+      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${options ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
+      {quote && (image || contact) && <div className={`max-w-[300px] w-full mb-[3px] rounded-[16px] p-1 ${fill}`}>{quote}</div>}
       {image ? (
         broken ? (
           <div className={`flex items-center gap-2 h-11 px-4 rounded-[20px] text-[14px] bg-[#eff3f4] dark:bg-[#202327] ${MUTED}`}>
             <ImageIcon className="w-4 h-4" aria-hidden="true" /> Photo unavailable
           </div>
         ) : (
-          <button type="button" onClick={() => openImage(image)} aria-label="Open photo" className={`block overflow-hidden rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer active:opacity-90 ${corners}`}>
+          <button type="button" onClick={() => act.openImage(image)} aria-label="Open photo" className={`block overflow-hidden rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer active:opacity-90 ${corners}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
             <img src={smallImage(image, 1080)} alt="Shared photo" loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
           </button>
@@ -428,7 +614,10 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
       ) : big ? (
         <button type="button" onClick={onTap} className="px-1 text-[40px] leading-[1.15] cursor-default">{m.content.trim()}</button>
       ) : (
-        <div onClick={onTap} className={`rounded-[20px] px-3.5 py-2 text-[16px] leading-[1.4] whitespace-pre-wrap [overflow-wrap:anywhere] ${corners} ${fill}`}>{m.content}</div>
+        <div onClick={onTap} className={`max-w-full rounded-[20px] px-3.5 py-2 text-[16px] leading-[1.4] whitespace-pre-wrap [overflow-wrap:anywhere] ${corners} ${fill}`}>
+          {quote && <div className="-mx-2 -mt-0.5 mb-1.5 whitespace-normal">{quote}</div>}
+          {m.content}
+        </div>
       )}
       </div>
       </div>
@@ -436,11 +625,12 @@ function Bubble({ message: m, mine, joinsPrev, joinsNext, showTime, onTap, retry
       {showTime && (
         <div className={`flex items-center gap-1 mt-1 px-1.5 text-[12px] leading-4 tabular-nums ${MUTED}`}>
           {failed ? (
-            <button type="button" onClick={() => retry(m)} className="inline-flex items-center gap-1 -my-1 py-1 font-semibold text-rose-700 dark:text-rose-400 cursor-pointer">
+            <button type="button" onClick={() => act.retry(m)} className="inline-flex items-center gap-1 -my-1 py-1 font-semibold text-rose-700 dark:text-rose-400 cursor-pointer">
               <RotateCw className="w-3 h-3" aria-hidden="true" /> Not sent. Try again
             </button>
           ) : (
             <>
+              {m.edited_at && <span title={new Date(m.edited_at).toLocaleString()}>Edited ·</span>}
               <time dateTime={m.created_at}>{timeLabel(new Date(m.created_at))}</time>
               {mine && (m.status === "sending"
                 ? <Loader2 className="w-3 h-3 animate-spin" aria-label="Sending" />
@@ -470,11 +660,17 @@ function ThreadSkeleton() {
 
 /* ------------------------------------------------------------------ */
 
-function Composer({ name, text, setText, uploading, onSend, onTyping, onPickImage }: {
+function Composer({ name, text, setText, uploading, editing, about, aboutName, onCancel, onSend, onTyping, onPickImage }: {
   name: string
   text: string
   setText: React.Dispatch<React.SetStateAction<string>>
   uploading: boolean
+  /** The text belongs to a message that was already sent */
+  editing: boolean
+  /** The message being edited or answered */
+  about?: ChatMessage
+  aboutName: string
+  onCancel: () => void
   onSend: (text: string) => void
   onTyping: () => void
   onPickImage: (file: File) => void
@@ -505,9 +701,13 @@ function Composer({ name, text, setText, uploading, onSend, onTyping, onPickImag
   const send = () => {
     if (!ready) return
     onSend(text.trim())
-    setText("")
     setEmoji(false)
   }
+  // Editing starts with the cursor after the last word
+  useEffect(() => {
+    const el = input.current
+    if (editing && el) { el.setSelectionRange(el.value.length, el.value.length); el.scrollTop = el.scrollHeight }
+  }, [editing, about?.id])
   // Taps on the buttons must not take focus from the text, or the keyboard drops
   const keepFocus = (e: React.MouseEvent) => e.preventDefault()
   const tool = `${ICON_BUTTON} text-violet-600 dark:text-violet-400 hover:bg-violet-600/10`
@@ -523,11 +723,22 @@ function Composer({ name, text, setText, uploading, onSend, onTyping, onPickImag
           ))}
         </div>
       )}
+      {about && (
+        <div className="chat-in flex items-center gap-2 pl-3 pb-2 pr-0.5">
+          <span aria-hidden="true" className="shrink-0 text-violet-600 dark:text-violet-400">{editing ? <Pencil className="w-[18px] h-[18px]" /> : <Reply className="w-5 h-5" />}</span>
+          <div className="min-w-0 flex-1 pl-1"><Quote message={about} title={editing ? "Edit message" : `Reply to ${aboutName}`} /></div>
+          <button type="button" data-offline-ok onMouseDown={keepFocus} onClick={onCancel} aria-label={editing ? "Stop editing" : "Don't reply"} className={`${ICON_BUTTON} ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>
+            <X className="w-[19px] h-[19px]" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="flex items-end gap-0.5 rounded-[26px] bg-[#eff3f4] dark:bg-[#202327] p-1.5">
         <input ref={file} type="file" hidden accept="image/jpeg,image/png,image/webp,image/jpg" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPickImage(f) }} />
-        <button type="button" onMouseDown={keepFocus} onClick={() => file.current?.click()} disabled={uploading} aria-label="Attach photo" className={tool}>
-          {uploading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <ImageIcon className="w-[21px] h-[21px]" aria-hidden="true" />}
-        </button>
+        {!editing && (
+          <button type="button" onMouseDown={keepFocus} onClick={() => file.current?.click()} disabled={uploading} aria-label="Attach photo" className={tool}>
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <ImageIcon className="w-[21px] h-[21px]" aria-hidden="true" />}
+          </button>
+        )}
         <button type="button" onMouseDown={keepFocus} onClick={() => setEmoji(v => !v)} aria-label="Insert emoji" aria-expanded={emoji} className={`${tool} ${emoji ? "bg-violet-600/10" : ""}`}>
           <Smile className="w-[21px] h-[21px]" aria-hidden="true" />
         </button>
@@ -542,7 +753,7 @@ function Composer({ name, text, setText, uploading, onSend, onTyping, onPickImag
             setEmoji(false)
             if (Date.now() - lastTyping.current > 1200) { lastTyping.current = Date.now(); onTyping() }
           }}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
+          onKeyDown={e => { if (e.key === "Escape" && about && !emoji) { e.stopPropagation(); onCancel() } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
           placeholder="Message"
           aria-label={`Message ${name}`}
           className={`flex-1 min-w-0 self-center px-1.5 py-2 bg-transparent text-[16px] leading-[22px] outline-none resize-none no-scrollbar caret-violet-600 placeholder:text-[#536471] dark:placeholder:text-[#8b9096] ${INK}`}
@@ -552,10 +763,10 @@ function Composer({ name, text, setText, uploading, onSend, onTyping, onPickImag
           onMouseDown={keepFocus}
           onClick={send}
           disabled={!ready}
-          aria-label="Send message"
+          aria-label={editing ? "Save edit" : "Send message"}
           className={`${ICON_BUTTON} transition-[background-color,color,transform] ${ready ? "bg-violet-600 hover:bg-violet-700 text-white" : "text-[#8b98a5] cursor-default"}`}
         >
-          <ArrowUp className="w-[21px] h-[21px]" strokeWidth={2.4} aria-hidden="true" />
+          {editing ? <Check className="w-[21px] h-[21px]" strokeWidth={2.6} aria-hidden="true" /> : <ArrowUp className="w-[21px] h-[21px]" strokeWidth={2.4} aria-hidden="true" />}
         </button>
       </div>
     </div>

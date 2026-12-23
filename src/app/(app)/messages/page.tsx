@@ -17,7 +17,7 @@ import { Search, MailPlus, Loader2, Trash2, X, User } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
 import { ChatView } from "@/components/messages/chat-view"
-import { chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage } from "@/lib/chat-message"
+import { MAX_PICKED, chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
 import { liveStreak } from "@/lib/utils/streak"
 import { usePresence } from "@/components/providers/presence-provider"
@@ -44,6 +44,9 @@ type Message = {
   is_read?: boolean
   status?: 'sending' | 'sent' | 'error'
   client_id?: string
+  /** The message this one answers */
+  reply_to?: string | null
+  edited_at?: string | null
 }
 
 // Marks the history entry of a chat opened on a phone
@@ -56,6 +59,13 @@ const LIST_PAGE = 400
 
 // In-memory instant cache for zero-lag conversation switching
 const chatMemoryCache = new Map<string, Message[]>()
+
+/** Saves a message. Before migrations/20261229_chat_reply_edit.sql has run there is no place for `reply_to`: it is sent without. */
+async function insertMessage(supabase: ReturnType<typeof createClient>, row: { sender_id: string; receiver_id: string; content: string }, replyTo?: string | null) {
+  const add = (r: object) => supabase.from('messages').insert(r).select().single()
+  const saved = await add(replyTo ? { ...row, reply_to: replyTo } : row)
+  return replyTo && saved.error && /^(PGRST204|42703)$/.test(saved.error.code) ? add(row) : saved
+}
 
 function MessagesContent() {
   const [currentUser, setCurrentUser] = useState<any>(null)
@@ -80,7 +90,7 @@ function MessagesContent() {
   const [isUploading, setIsUploading] = useState(false)
   const [selectedImageModal, setSelectedImageModal] = useState<string | null>(null)
   // The message you are asked about; it stays set while the question slides away
-  const [toDelete, setToDelete] = useState<Message | null>(null)
+  const [toDelete, setToDelete] = useState<Message[]>([])
   const [askingDelete, setAskingDelete] = useState(false)
   /** Photos that were not sent, to send them again */
   const unsentPhotos = useRef(new Map<string, File>())
@@ -96,8 +106,33 @@ function MessagesContent() {
   }, [selectedUser])
   const messagesRef = useRef<Message[]>([])
   useEffect(() => { messagesRef.current = messages }, [messages])
+
   
   const supabase = createClient()
+
+  // What replies quote: messages of this chat, or older ones that are not loaded. Deleted ones are not quoted.
+  const [gone, setGone] = useState<Set<string>>(new Set())
+  const [fetchedQuotes, setFetchedQuotes] = useState<Record<string, Message>>({})
+  const askedQuotes = useRef(new Set<string>())
+  const quotes = useMemo(() => {
+    const all: Record<string, Message> = {}
+    const byId = new Map(messages.map(m => [m.id, m]))
+    for (const { reply_to: id } of messages) {
+      const quoted = id && !gone.has(id) ? byId.get(id) || fetchedQuotes[id] : undefined
+      if (id && quoted) all[id] = quoted
+    }
+    return all
+  }, [messages, fetchedQuotes, gone])
+  useEffect(() => {
+    const here = new Set(messages.map(m => m.id))
+    const missing = [...new Set(messages.map(m => m.reply_to))].filter((id): id is string => !!id && !here.has(id) && !gone.has(id) && !askedQuotes.current.has(id)).slice(0, 100)
+    if (!missing.length) return
+    missing.forEach(id => askedQuotes.current.add(id))
+    void supabase.from('messages').select('*').in('id', missing).then(({ data, error }) => {
+      if (error) missing.forEach(id => askedQuotes.current.delete(id))
+      else if (data?.length) setFetchedQuotes(prev => ({ ...prev, ...Object.fromEntries(data.map(m => [m.id, m])) }))
+    })
+  }, [messages, gone])
   const searchParams = useSearchParams()
   const targetUserId = searchParams.get('userId')
   
@@ -667,12 +702,21 @@ function MessagesContent() {
           markAsRead(currentChatUser.id)
         }
       })
-      // Anyone who knows the channel's name can say this too, so the database is asked whether it is really gone
+      // Anyone who knows the channel's name can say these too, so the database is asked what is really gone or changed
       .on('broadcast', { event: 'chat_deleted' }, async (payload) => {
+        const list: unknown = payload.payload?.ids ?? [payload.payload?.id]
+        const ids = Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string' && messagesRef.current.some(m => m.id === id)).slice(0, MAX_PICKED) : []
+        if (!ids.length) return
+        const { data, error } = await supabase.from('messages').select('id').in('id', ids)
+        if (isCancelled || error || !data) return
+        const left = ids.filter(id => !data.some(m => m.id === id))
+        if (left.length) forgetMessages(currentUser.id, currentChatUser.id, left)
+      })
+      .on('broadcast', { event: 'chat_edited' }, async (payload) => {
         const id = payload.payload?.id
-        if (typeof id !== 'string') return
-        const { data, error } = await supabase.from('messages').select('id').eq('id', id).maybeSingle()
-        if (!isCancelled && !error && !data) forgetMessage(currentUser.id, currentChatUser.id, id)
+        if (typeof id !== 'string' || !messagesRef.current.some(m => m.id === id)) return
+        const { data } = await supabase.from('messages').select('*').eq('id', id).maybeSingle()
+        if (!isCancelled && data) putText(currentUser.id, currentChatUser.id, id, data.content, data.edited_at)
       })
       .on('broadcast', { event: 'typing' }, (payload) => {
         if (payload.payload?.senderId === currentChatUser.id) {
@@ -713,22 +757,24 @@ function MessagesContent() {
 
   // Scrolled up to the first message that is loaded: the ones before it
   const loadingOlder = useRef(false)
-  const loadOlder = async () => {
+  /** `back`: everything from that moment on, to show a quoted message */
+  const loadOlder = async (back?: string) => {
     const other = selectedUser?.id
     const first = messages[0]
     if (loadingOlder.current || !hasOlder || !currentUser || !other || !first) return
     loadingOlder.current = true
-    const { data, error } = await supabase
+    const earlier = supabase
       .from('messages')
       .select('*')
       .in('sender_id', [currentUser.id, other])
       .in('receiver_id', [currentUser.id, other])
       .lt('created_at', first.created_at)
+    const { data, error } = await (back ? earlier.gte('created_at', back) : earlier)
       .order('created_at', { ascending: false })
-      .limit(CHAT_PAGE)
+      .limit(back ? 1000 : CHAT_PAGE)
     loadingOlder.current = false
     if (error || !data || selectedUserRef.current?.id !== other) return
-    setHasOlder(data.length === CHAT_PAGE)
+    if (!back) setHasOlder(data.length === CHAT_PAGE)
     setMessages(prev => [...data.reverse().filter(m => m.sender_id !== m.receiver_id && !prev.some(p => p.id === m.id)), ...prev])
   }
 
@@ -760,57 +806,99 @@ function MessagesContent() {
     try { localStorage.setItem(`trackr_chat_cache_${key}`, JSON.stringify(next)) } catch {}
   }
 
-  const forgetMessage = (me: string, other: string, id: string) => {
-    changeChat(me, other, chat => chat.filter(m => m.id !== id))
-    setSelectedImageModal(shown => {
-      const m = shown ? messagesRef.current.find(x => x.id === id) : null
-      return m && chatImage(m.content) === shown ? null : shown
-    })
-    if (selectedUserRef.current?.id === other) noteLatest(me, other, messagesRef.current.filter(m => m.id !== id))
+  const forgetMessages = (me: string, other: string, ids: string[]) => {
+    changeChat(me, other, chat => chat.filter(m => !ids.includes(m.id)))
+    setGone(prev => new Set([...prev, ...ids]))
+    setSelectedImageModal(shown => shown && messagesRef.current.some(m => ids.includes(m.id) && chatImage(m.content) === shown) ? null : shown)
+    if (selectedUserRef.current?.id === other) noteLatest(me, other, messagesRef.current.filter(m => !ids.includes(m.id)))
   }
 
-  /** Deletes a message you sent for both people: first from the database, then its photo file */
-  const deleteMessage = async (m: Message) => {
+  /** Deletes messages you sent for both people: first from the database, then their photo files */
+  const deleteMessages = async (list: Message[]) => {
     if (!currentUser) return
     const me = currentUser.id as string
-    const other = m.receiver_id
-    if (m.id.startsWith('temp-')) { // it was never sent
-      unsentPhotos.current.delete(m.id)
-      forgetMessage(me, other, m.id)
-      return
+    const mine = list.filter(m => m.sender_id === me)
+    const other = mine[0]?.receiver_id
+    if (!other) return
+    const unsent = mine.filter(m => m.id.startsWith('temp-')).map(m => m.id)
+    if (unsent.length) {
+      unsent.forEach(id => unsentPhotos.current.delete(id))
+      forgetMessages(me, other, unsent)
     }
+    const saved = mine.filter(m => !m.id.startsWith('temp-'))
+    if (!saved.length) return
     if (!navigator.onLine) {
       showToast({ text: "You're offline. Try again when you're connected.", tone: 'error' })
       return
     }
-    const image = chatImage(m.content)
+    const ids = saved.map(m => m.id)
     const room = selectedUserRef.current?.id === other ? activeRoomChannelRef.current : null
     const before = messagesRef.current
-    forgetMessage(me, other, m.id)
-    const { data, error } = await supabase.from('messages').delete().eq('id', m.id).eq('sender_id', me).select('id')
-    let gone = !error && !!data?.length
-    if (!error && !gone) { // nothing deleted: not allowed, or already deleted on another device?
-      const check = await supabase.from('messages').select('id').eq('id', m.id).maybeSingle()
-      gone = !check.error && !check.data
+    forgetMessages(me, other, ids)
+    const { data, error } = await supabase.from('messages').delete().in('id', ids).eq('sender_id', me).select('id')
+    let kept = error ? ids : ids.filter(id => !data?.some(m => m.id === id))
+    if (!error && kept.length) { // not deleted: not allowed, or already deleted on another device?
+      const check = await supabase.from('messages').select('id').in('id', kept)
+      if (!check.error) kept = kept.filter(id => check.data.some(m => m.id === id))
     }
-    if (!gone) {
-      console.warn('Could not delete the message:', error?.message || 'the database did not allow it')
-      changeChat(me, other, chat => restoreMessage(chat, m))
-      if (selectedUserRef.current?.id === other) noteLatest(me, other, restoreMessage(messagesRef.current, m))
-      else noteLatest(me, other, before)
-      showToast({ text: image ? "Couldn't delete the photo." : "Couldn't delete the message.", tone: 'error', action: { label: 'Try again', onClick: () => void deleteMessage(m) } })
+    const deleted = saved.filter(m => !kept.includes(m.id))
+    if (deleted.length) {
+      room?.send({ type: 'broadcast', event: 'chat_deleted', payload: { id: deleted[0].id, ids: deleted.map(m => m.id) } })
+      // Only files that were uploaded for a chat: a message could also hold the link of one of your posts' photos
+      for (const m of deleted) {
+        const image = chatImage(m.content)
+        if (image?.includes(`/post_images/chat-${me}-`)) void removePicture(image)
+      }
+    }
+    const say = (ms: Message[]) => ms.length > 1 ? `${ms.length} messages` : chatImage(ms[0].content) ? 'photo' : 'message'
+    if (kept.length) {
+      console.warn('Could not delete:', error?.message || 'the database did not allow it')
+      const back = saved.filter(m => kept.includes(m.id))
+      const restore = (chat: Message[]) => back.reduce((all, m) => restoreMessage(all, m), chat)
+      setGone(prev => new Set([...prev].filter(id => !kept.includes(id))))
+      changeChat(me, other, restore)
+      noteLatest(me, other, selectedUserRef.current?.id === other ? restore(messagesRef.current) : before)
+      showToast({ text: `Couldn't delete ${back.length > 1 ? '' : 'the '}${say(back)}.`, tone: 'error', action: { label: 'Try again', onClick: () => void deleteMessages(back) } })
       return
     }
-    room?.send({ type: 'broadcast', event: 'chat_deleted', payload: { id: m.id } })
-    // Only a file that was uploaded for a chat: a message could also hold the link of one of your posts' photos
-    if (image?.includes(`/post_images/chat-${me}-`)) void removePicture(image)
-    showToast({ text: image ? 'Photo deleted' : 'Message deleted' })
+    showToast({ text: deleted.length > 1 ? `${say(deleted)} deleted` : say(deleted) === 'photo' ? 'Photo deleted' : 'Message deleted' })
   }
 
-  const askToDelete = (m: Message) => {
-    if (m.id.startsWith('temp-')) return void deleteMessage(m)
-    setToDelete(m)
+  const askToDelete = (list: Message[]) => {
+    if (list.every(m => m.id.startsWith('temp-'))) return void deleteMessages(list) // never sent
+    setToDelete(list)
     setAskingDelete(true)
+  }
+
+  const putText = (me: string, other: string, id: string, content: string, edited_at?: string | null) => {
+    const change = (chat: Message[]) => chat.map(m => (m.id === id ? { ...m, content, edited_at } : m))
+    changeChat(me, other, change)
+    if (selectedUserRef.current?.id === other) noteLatest(me, other, change(messagesRef.current))
+  }
+
+  /** Changes the text of a message you sent. False when it can't be tried now, so the text stays in the box. */
+  const editMessage = (m: Message, text: string): boolean => {
+    if (!currentUser) return false
+    if (!navigator.onLine) {
+      showToast({ text: "You're offline. Try again when you're connected.", tone: 'error' })
+      return false
+    }
+    const me = currentUser.id as string
+    const other = m.receiver_id
+    const room = selectedUserRef.current?.id === other ? activeRoomChannelRef.current : null
+    putText(me, other, m.id, text, new Date().toISOString())
+    void supabase.from('messages').update({ content: text }).eq('id', m.id).eq('sender_id', me).select('*').maybeSingle().then(({ data, error }) => {
+      if (error || data?.content !== text) {
+        console.warn('Could not edit the message:', error?.message || 'the database did not allow it')
+        putText(me, other, m.id, m.content, m.edited_at)
+        const reason = moderationMessage(error)
+        showToast({ text: reason || "Couldn't save your edit.", tone: 'error', action: reason ? undefined : { label: 'Try again', onClick: () => void editMessage(m, text) } })
+        return
+      }
+      putText(me, other, m.id, text, data.edited_at || new Date().toISOString())
+      room?.send({ type: 'broadcast', event: 'chat_edited', payload: { id: m.id } })
+    })
+    return true
   }
   const shownPhoto = selectedImageModal ? messages.find(m => m.sender_id === currentUser?.id && !m.id.startsWith('temp-') && chatImage(m.content) === selectedImageModal) : undefined
 
@@ -833,7 +921,7 @@ function MessagesContent() {
     if (text) showToast({ text, tone: 'error' })
   }
 
-  const sendMessage = async (messageText: string) => {
+  const sendMessage = async (messageText: string, replyTo?: string) => {
     if (!messageText || !currentUser || !selectedUser) return
 
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
@@ -843,6 +931,7 @@ function MessagesContent() {
       receiver_id: selectedUser.id,
       content: messageText,
       created_at: new Date().toISOString(),
+      reply_to: replyTo,
       status: 'sending'
     }
     
@@ -852,11 +941,7 @@ function MessagesContent() {
 
     // Persist to Postgres database with error handling & retry
     try {
-      const { data, error } = await supabase.from('messages').insert({
-        sender_id: currentUser.id,
-        receiver_id: selectedUser.id,
-        content: messageText
-      }).select().single()
+      const { data, error } = await insertMessage(supabase, { sender_id: currentUser.id, receiver_id: selectedUser.id, content: messageText }, replyTo)
 
       if (error) {
         console.error("Message insert failed:", error)
@@ -890,17 +975,13 @@ function MessagesContent() {
     if (photo) {
       unsentPhotos.current.delete(msg.id)
       setMessages(prev => prev.filter(m => m.id !== msg.id))
-      return handleFileUpload(photo)
+      return handleFileUpload(photo, msg.reply_to || undefined)
     }
     
     setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, status: 'sending' } : m))
     
     try {
-      const { data, error } = await supabase.from('messages').insert({
-        sender_id: currentUser.id,
-        receiver_id: selectedUser.id,
-        content: msg.content
-      }).select().single()
+      const { data, error } = await insertMessage(supabase, { sender_id: currentUser.id, receiver_id: selectedUser.id, content: msg.content }, msg.reply_to)
 
       if (error) {
         explain(error)
@@ -915,7 +996,7 @@ function MessagesContent() {
     }
   }
 
-  const handleFileUpload = async (file: File) => {
+  const handleFileUpload = async (file: File, replyTo?: string) => {
     if (!currentUser || !selectedUser) return
 
     const validation = validateFileSecurity(file, IMAGE_UPLOAD_CONSTRAINTS)
@@ -934,6 +1015,7 @@ function MessagesContent() {
       receiver_id: selectedUser.id,
       content: `[IMAGE]: ${tempUrl}`,
       created_at: new Date().toISOString(),
+      reply_to: replyTo,
       status: 'sending'
     }
     
@@ -945,11 +1027,7 @@ function MessagesContent() {
       const publicUrl = await uploadFile(supabase, 'post_images', currentUser.id, await shrinkImage(file), true)
       const finalContent = `[IMAGE]: ${publicUrl}`
 
-      const { data: dbMsg, error: insertError } = await supabase.from('messages').insert({
-        sender_id: currentUser.id,
-        receiver_id: selectedUser.id,
-        content: finalContent
-      }).select().single()
+      const { data: dbMsg, error: insertError } = await insertMessage(supabase, { sender_id: currentUser.id, receiver_id: selectedUser.id, content: finalContent }, replyTo)
 
       if (insertError) throw insertError
 
@@ -1302,7 +1380,10 @@ function MessagesContent() {
             uploading={isUploading}
             onBack={() => selectUserAndUrl(null)}
             hasOlder={hasOlder}
-            onOlder={loadOlder}
+            onOlder={() => void loadOlder()}
+            onFind={m => void loadOlder(m.created_at)}
+            quotes={quotes}
+            onEdit={editMessage}
             onSend={sendMessage}
             onTyping={sendTyping}
             onPickImage={handleFileUpload}
@@ -1442,7 +1523,7 @@ function MessagesContent() {
             {shownPhoto && (
               <button
                 type="button"
-                onClick={e => { e.stopPropagation(); askToDelete(shownPhoto) }}
+                onClick={e => { e.stopPropagation(); askToDelete([shownPhoto]) }}
                 className="w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white grid place-items-center cursor-pointer active:scale-90 transition-transform"
                 aria-label="Delete photo"
               >
@@ -1464,11 +1545,11 @@ function MessagesContent() {
       <ConfirmSheet
         open={askingDelete}
         onClose={() => setAskingDelete(false)}
-        heading={toDelete && chatImage(toDelete.content) ? 'Delete this photo?' : 'Delete this message?'}
-        body={`It will be gone for you and ${allUsers.find(u => u.id === toDelete?.receiver_id)?.full_name || 'the other person'}. This can't be undone.`}
+        heading={toDelete.length > 1 ? `Delete ${toDelete.length} messages?` : toDelete[0] && chatImage(toDelete[0].content) ? 'Delete this photo?' : 'Delete this message?'}
+        body={`${toDelete.length > 1 ? 'They' : 'It'} will be gone for you and ${allUsers.find(u => u.id === toDelete[0]?.receiver_id)?.full_name || 'the other person'}. This can't be undone.`}
         action="Delete"
         zIndex={210}
-        onConfirm={() => { setAskingDelete(false); if (toDelete) void deleteMessage(toDelete) }}
+        onConfirm={() => { setAskingDelete(false); void deleteMessages(toDelete) }}
       />
     </div>
   )

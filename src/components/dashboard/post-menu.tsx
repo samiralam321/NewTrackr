@@ -50,12 +50,14 @@ function Rows({ items }: { items: PostMenuItem[] }) {
   ))
 }
 
-export function PostMenu({ open, onClose, items, up = false, anchor, zIndex = 200, label = "Post options" }: {
+export function PostMenu({ open, onClose, items, up = false, alignLeft = false, anchor, zIndex = 200, label = "Post options" }: {
   open: boolean
   onClose: () => void
   items: PostMenuItem[]
   /** Desktop: open above the button */
   up?: boolean
+  /** Desktop: grow to the right, for a button near the left edge */
+  alignLeft?: boolean
   /** Phones: the ⋮ button the menu grows out of */
   anchor?: Element | null
   zIndex?: number
@@ -89,8 +91,11 @@ export function PostMenu({ open, onClose, items, up = false, anchor, zIndex = 20
     const below = b.bottom + 4 + h <= window.innerHeight - 12
     const top = below ? b.bottom + 4 : Math.max(12, b.top - 4 - h)
     card.style.top = `${top}px`
-    card.style.right = `${Math.max(10, window.innerWidth - b.right)}px`
-    card.style.transformOrigin = `calc(100% - ${b.width / 2}px) ${below ? "0" : "100%"}`
+    // Something near the left edge: lined up with its left side instead
+    const left = b.right - card.offsetWidth < 10
+    card.style.right = left ? "auto" : `${Math.max(10, window.innerWidth - b.right)}px`
+    card.style.left = left ? `${Math.max(10, b.left)}px` : "auto"
+    card.style.transformOrigin = `${left ? `${b.width / 2}px` : `calc(100% - ${b.width / 2}px)`} ${below ? "0" : "100%"}`
   }, [open, isPhone, anchor, items.length])
 
   if (isPhone) {
@@ -118,7 +123,7 @@ export function PostMenu({ open, onClose, items, up = false, anchor, zIndex = 20
       ref={box}
       role="menu"
       aria-label={label}
-      className={`absolute right-0 ${up ? "bottom-9 origin-bottom-right" : "top-9 origin-top-right"} w-max min-w-[200px] max-w-[280px] z-50 animate-in fade-in zoom-in-95 duration-150 ${CARD}`}
+      className={`absolute ${alignLeft ? "left-0" : "right-0"} ${up ? "bottom-9" : "top-9"} ${up ? (alignLeft ? "origin-bottom-left" : "origin-bottom-right") : alignLeft ? "origin-top-left" : "origin-top-right"} w-max min-w-[200px] max-w-[280px] z-50 animate-in fade-in zoom-in-95 duration-150 ${CARD}`}
     >
       <Rows items={items} />
     </div>

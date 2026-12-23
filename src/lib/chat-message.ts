@@ -48,3 +48,6 @@ export function confirmMessage<T extends Msg>(list: T[], tempId: string, saved: 
   if (list.some(m => m.id === tempId)) return list.filter(m => m.id !== saved.id).map(m => (m.id === tempId ? next : m))
   return list
 }
+
+/** Messages that can be selected, and deleted, in one go */
+export const MAX_PICKED = 100
