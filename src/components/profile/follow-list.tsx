@@ -25,30 +25,25 @@ type Person = {
   username: string | null
   avatar_url: string | null
   bio: string | null
-  college: string | null
   consistency_score: number | null
   last_post_date: string | null
-  followers: number
-  following: number
   /** The viewer follows them / they follow the viewer */
   youFollow: boolean
   followsYou: boolean
 }
 type List = { people: Person[]; read: number; more: boolean }
-type Row = { person: (Omit<Person, "followers" | "following" | "youFollow" | "followsYou"> & {
-  followers: { count: number }[]
-  following: { count: number }[]
+type Row = { person: (Omit<Person, "youFollow" | "followsYou"> & {
   mine?: unknown[]
   theirs?: unknown[]
 }) | null }
 
-/** One request for everything a row shows: the person, their own counts, and how they and the viewer are connected */
+/** One request for everything a row shows: the person, and how they and the viewer are connected */
 async function readPage(userId: string, side: Side, viewerId: string, from: number): Promise<List | null> {
   const [theirSide, ownSide] = side === "followers" ? ["follower_id", "following_id"] : ["following_id", "follower_id"]
   const connected = viewerId ? ", mine:follows!following_id(follower_id), theirs:follows!follower_id(following_id)" : ""
   let query = createClient()
     .from("follows")
-    .select(`person:profiles!${theirSide}(id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, followers:follows!following_id(count), following:follows!follower_id(count)${connected})`)
+    .select(`person:profiles!${theirSide}(id, full_name, username, avatar_url, bio, consistency_score, last_post_date${connected})`)
     .eq(ownSide, userId)
   if (viewerId) query = query.eq("person.mine.follower_id", viewerId).eq("person.theirs.following_id", viewerId)
   const { data, error } = await query
@@ -60,8 +55,6 @@ async function readPage(userId: string, side: Side, viewerId: string, from: numb
   return {
     people: rows.flatMap(({ person: p }) => p ? [{
       ...p,
-      followers: p.followers[0]?.count ?? 0,
-      following: p.following[0]?.count ?? 0,
       youFollow: !!p.mine?.length,
       followsYou: !!p.theirs?.length,
     }] : []),
@@ -200,11 +193,8 @@ function PeopleList({ side, userId, viewerId, name, onViewerFollow }: { side: Si
 }
 
 function PersonRow({ person: p, viewerId, onViewerFollow }: { person: Person; viewerId: string; onViewerFollow?: (change: 1 | -1) => void }) {
-  const [followed, setFollowed] = useState({ from: p, now: p.youFollow })
-  const now = followed.from === p ? followed.now : p.youFollow // a fresh copy of the list counts again
   const name = p.full_name || "Student"
-  const followers = p.followers + Number(now) - Number(p.youFollow)
-  const about = p.bio?.trim() || p.college
+  const bio = p.bio?.trim()
   return (
     <li className="relative flex gap-3 border-b border-[#eff3f4] dark:border-[#2f3336] px-4 py-3.5 last:border-b-0 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] has-[a:active]:bg-black/[0.045] dark:has-[a:active]:bg-white/[0.06]">
       {/* The whole row opens the profile; the button sits above this link */}
@@ -233,17 +223,12 @@ function PersonRow({ person: p, viewerId, onViewerFollow }: { person: Person; vi
                   viewerId={viewerId}
                   initialIsFollowing={p.youFollow}
                   known
-                  onFollowChange={next => { setFollowed({ from: p, now: next }); onViewerFollow?.(next ? 1 : -1) }}
+                  onFollowChange={next => onViewerFollow?.(next ? 1 : -1)}
                 />
               </div>
             )}
         </div>
-        {about && <p className="mt-1 text-[14.5px] leading-5 text-[#0f1419] dark:text-[#e7e9ea] line-clamp-2 [overflow-wrap:anywhere]">{about}</p>}
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[13.5px] leading-5 text-[#536471] dark:text-[#71767b]">
-          <span><b className="font-bold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{compact(followers)}</b> {followers === 1 ? "Follower" : "Followers"}</span>
-          <span><b className="font-bold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{compact(p.following)}</b> Following</span>
-          <span aria-hidden="true" className="ml-auto font-semibold text-violet-600 dark:text-violet-400">View profile</span>
-        </p>
+        {bio && <p className="mt-1 text-[14.5px] leading-5 text-[#0f1419] dark:text-[#e7e9ea] line-clamp-2 [overflow-wrap:anywhere]">{bio}</p>}
       </div>
     </li>
   )
