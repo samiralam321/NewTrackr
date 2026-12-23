@@ -17,6 +17,7 @@ import { Search, MailPlus, Loader2, Trash2, X, User, ImageIcon } from "lucide-re
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
 import { ChatView } from "@/components/messages/chat-view"
+import { SlidingRows } from "@/components/messages/chat-motion"
 import { MAX_PICKED, chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage, syncMessages } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
 import { liveStreak } from "@/lib/utils/streak"
@@ -595,6 +596,7 @@ function MessagesContent() {
       const open = selectedUserRef.current?.id === otherId
       if (open) setMessages(prev => mergeMessage(prev, m))
       if (m.sender_id === me) return
+      if (open) setIsOtherUserTyping(false) // together with the message, which takes the place of the "typing…" bubble
       // Read only when it is really in front of you
       if (open && inFront()) markAsRead(otherId)
       else setUnreadCounts(prev => ({ ...prev, [otherId]: (prev[otherId] || 0) + 1 }))
@@ -1266,6 +1268,7 @@ function MessagesContent() {
               {searchQuery.trim() && directoryMatches.length > 0 && (
                 <div className="px-4 pt-2 pb-2 text-[17px] font-extrabold">Your chats</div>
               )}
+              <SlidingRows order={filteredUsers.map(u => u.id).join()}>
               {filteredUsers.map((user) => {
                 const isSelected = selectedUser?.id === user.id
                 const isOnline = onlineUsers.has(user.id)
@@ -1279,6 +1282,7 @@ function MessagesContent() {
                 return (
                   <button
                     key={user.id}
+                    data-row={user.id}
                     data-offline-ok
                     onClick={() => selectUserAndUrl(user)}
                     aria-current={isSelected || undefined}
@@ -1305,7 +1309,7 @@ function MessagesContent() {
                           {latestMsg ? <>{mine && 'You: '}{photo && <ImageIcon aria-hidden="true" className="inline w-4 h-4 mr-1 -mt-0.5" />}{messagePreview(latestMsg.content)}</> : 'Say hi'}
                         </span>
                         {unread > 0 && (
-                          <span aria-label={`${unread} unread`} className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-violet-600 text-white grid place-items-center text-[12px] font-bold tabular-nums">
+                          <span aria-label={`${unread} unread`} className="animate-in zoom-in-50 fade-in duration-200 shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-violet-600 text-white grid place-items-center text-[12px] font-bold tabular-nums">
                             {unread > 99 ? '99+' : unread}
                           </span>
                         )}
@@ -1314,6 +1318,7 @@ function MessagesContent() {
                   </button>
                 )
               })}
+              </SlidingRows>
             </div>
           ) : null}
 

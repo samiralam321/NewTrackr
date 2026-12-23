@@ -18,6 +18,7 @@ import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
 import { MAX_PICKED, chatImage, messagePreview, parseContact } from "@/lib/chat-message"
 import { useBackToClose } from "@/lib/overlay-history"
+import { BeforeChange, PHOTO_ROOM, arrive, calm, glide, type Glide } from "@/components/messages/chat-motion"
 
 export type ChatPerson = { id: string; full_name: string; avatar_url: string; college?: string }
 export type ChatMessage = {
@@ -108,6 +109,9 @@ function Linked({ text, onViolet }: { text: string; onViolet: boolean }) {
   })
 }
 
+/** Shows which message a quote belongs to */
+const FLASH = "rgb(139 92 246 / 0.15)"
+
 /** How far a message is pulled to answer it */
 const PULL = 52
 
@@ -150,6 +154,8 @@ export function ChatView({
 }) {
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const thread = useRef<HTMLDivElement>(null) // the messages and what is around them
+  const edge = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
   const [away, setAway] = useState(false)
   const [text, setText] = useState(() => (typeof window === "undefined" ? "" : drafts()[person.id] || ""))
@@ -248,7 +254,7 @@ export function ChatView({
     if (!row || !box) return false
     const far = Math.abs(row.getBoundingClientRect().top - box.getBoundingClientRect().top) > 3000
     row.scrollIntoView({ block: "center", behavior: far ? "auto" : "smooth" })
-    row.querySelector("[data-flash]")?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 1700, easing: "ease-out" })
+    row.querySelector("[data-flash]")?.animate([{ backgroundColor: FLASH }, { backgroundColor: FLASH, offset: 0.4 }, { backgroundColor: "transparent" }], { duration: 1700, easing: "ease-out" })
     return true
   }, [])
   useEffect(() => { if (goingTo.current && goTo(goingTo.current)) goingTo.current = null }, [messages, goTo])
@@ -280,38 +286,110 @@ export function ChatView({
 
   // Open at the newest message before the first paint, and stay there as messages arrive
   const count = messages.length
-  const lastMine = count > 0 && messages[count - 1].sender_id === meId
-  const seen = useRef(0)
+  const newest = count > 0 ? messages[count - 1] : undefined
+  const newestKey = newest?.client_id || newest?.id
+  const lastMine = !!newest && newest.sender_id === meId
+  const seen = useRef<{ count: number; key?: string; openedAt: number }>({ count: 0, openedAt: 0 })
   // The first message on the page and where it ended, so that loading earlier ones above it does not move it (its
   // end: the date above it can go away when the earlier ones are from the same day)
   const oldest = useRef<{ row: Element; y: number } | null>(null)
+  const endOf = (row: Element) => row.getBoundingClientRect().bottom - (thread.current?.getBoundingClientRect().top ?? 0) - (scroller.current?.scrollTop ?? 0)
   const noteOldest = () => {
     const row = scroller.current?.querySelector("ol > li")
-    oldest.current = row ? { row, y: row.getBoundingClientRect().bottom } : null
+    oldest.current = row ? { row, y: endOf(row) } : null
+  }
+
+  // Where the last message was on the screen, seen right before anything changes
+  const before = useRef<{ row: Element; y: number; typing: boolean } | null>(null)
+  const lookBefore = () => {
+    let row = scroller.current?.querySelector("ol")?.lastElementChild ?? null
+    while (row?.hasAttribute("inert")) row = row.previousElementSibling
+    before.current = row && { row, y: row.getBoundingClientRect().top, typing: !!thread.current?.querySelector("[data-typing]") }
+  }
+  const gliding = useRef<Glide | null>(null)
+  const arrived = useRef(new WeakSet<Element>())
+  const still = () => calm() || performance.now() - seen.current.openedAt < 700 // nothing moves while a chat opens
+  /** Goes to the newest message. What was on the screen glides there from where it was. */
+  const toEnd = (mine = false) => {
+    const box = scroller.current
+    const el = thread.current
+    if (!box || !el || !edge.current) return
+    const was = before.current
+    before.current = null
+    if (was) gliding.current?.cancel()
+    box.scrollTop = box.scrollHeight
+    atEnd.current = true
+    noteOldest()
+    if (!was?.row.isConnected || still()) return
+    const most = box.clientHeight * 0.7
+    const by = Math.max(-most, Math.min(most, (was.y - was.row.getBoundingClientRect().top) / pageZoom()))
+    if (Math.abs(by) >= 1) gliding.current = glide(el, box, edge.current, by, mine)
   }
   useLayoutEffect(() => {
     const box = scroller.current
     if (!box) return
-    const first = seen.current === 0
-    seen.current = count
-    const was = oldest.current
-    const added = !first && !!was?.row.isConnected && box.querySelector("ol > li") !== was.row
-    if (added) box.scrollTop += was.row.getBoundingClientRect().bottom - was.y
-    noteOldest()
-    if (added) return
-    if (first) box.scrollTop = box.scrollHeight
-    else if (atEnd.current || lastMine) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" })
-  }, [count, lastMine, typing, loading])
+    const prev = seen.current
+    const first = prev.count === 0
+    seen.current = { count, key: newestKey, openedAt: first && count > 0 && !prev.openedAt ? performance.now() : prev.openedAt }
+    if (first) {
+      before.current = null
+      box.scrollTop = box.scrollHeight
+      noteOldest()
+      return
+    }
+    const top = oldest.current
+    if (top?.row.isConnected && box.querySelector("ol > li") !== top.row) {
+      before.current = null
+      box.scrollTop += endOf(top.row) - top.y
+      noteOldest()
+      return
+    }
+    const isNew = count > prev.count && newestKey !== prev.key
+    const was = before.current
+    if (isNew && was?.row.isConnected && !still()) {
+      const rows: Element[] = []
+      for (let row = box.querySelector("ol")?.lastElementChild; row && row !== was.row && rows.length < 6; row = row.previousElementSibling) rows.push(row)
+      rows.reverse().forEach((row, i) => {
+        arrived.current.add(row)
+        const mine = row.hasAttribute("data-mine")
+        arrive(row, mine, i === 0 && !mine && was.typing && !typing)
+      })
+    }
+    if (atEnd.current || (isNew && lastMine)) toEnd(isNew && lastMine)
+    else {
+      before.current = null
+      noteOldest()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the messages change, not on every render
+  }, [count, newestKey, lastMine, typing, loading])
   // The bar above the text box takes room from the messages, and a quote can come in after its reply: the newest stays in view
   useLayoutEffect(() => {
-    const box = scroller.current
-    if (box && atEnd.current) box.scrollTop = box.scrollHeight
+    if (atEnd.current) toEnd()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [replying?.id, editing?.id, quotes])
   // A photo takes more room once it has loaded
   useEffect(() => {
     const box = scroller.current
     if (!box) return
-    const onLoad = () => { if (atEnd.current) box.scrollTop = box.scrollHeight }
+    const onLoad = (e: Event) => {
+      const photo = e.target as HTMLElement
+      const row = photo.closest?.("ol > li")
+      const isNew = !!row && arrived.current.has(row) && photo.hasAttribute("data-photo") && !calm()
+      if (isNew) {
+        arrived.current.delete(row)
+        photo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" })
+      }
+      if (!atEnd.current) return
+      const top = row?.getBoundingClientRect().top ?? 0
+      box.scrollTop = box.scrollHeight
+      const scrolled = row ? (top - row.getBoundingClientRect().top) / pageZoom() : 0
+      let grown = photo.offsetHeight - PHOTO_ROOM
+      if (Math.abs(grown - scrolled) < 2) grown = scrolled // exact, without the rounding. A short chat does not scroll.
+      if (!isNew || grown < 1 || !thread.current || !edge.current) return
+      const from = grown + (gliding.current?.offset() ?? 0)
+      gliding.current?.cancel()
+      gliding.current = glide(thread.current, box, edge.current, from, row.hasAttribute("data-mine"))
+    }
     box.addEventListener("load", onLoad, true)
     return () => box.removeEventListener("load", onLoad, true)
   }, [])
@@ -393,7 +471,9 @@ export function ChatView({
 
       <div className="relative flex-1 min-h-0">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto overscroll-contain no-scrollbar">
-          <div className="min-h-full flex flex-col justify-end px-3 md:px-5 pb-3">
+          <BeforeChange on={`${count}|${newestKey}|${typing}|${replying?.id}|${editing?.id}|${Object.keys(quotes).length}`} read={lookBefore} />
+          <div ref={edge} className="min-h-full flex flex-col">
+          <div ref={thread} className="flex-1 flex flex-col justify-end px-3 md:px-5 pb-3">
             {hasOlder
               ? <div className="grid place-items-center h-16" aria-label="Loading earlier messages"><Loader2 className={`w-5 h-5 animate-spin ${MUTED}`} /></div>
               : <PersonCard person={person} />}
@@ -427,10 +507,11 @@ export function ChatView({
               </>
             )}
             {typing && (
-              <div className="chat-in mt-2 self-start flex items-center gap-1 h-10 px-4 rounded-[20px] rounded-bl-[6px] bg-[#eff3f4] dark:bg-[#202327]" aria-hidden="true">
+              <div data-typing className="chat-in mt-2 self-start flex items-center gap-1 h-10 px-4 rounded-[20px] rounded-bl-[6px] bg-[#eff3f4] dark:bg-[#202327]" aria-hidden="true">
                 {[0, 150, 300].map(d => <span key={d} className="msg-dot w-[7px] h-[7px] rounded-full bg-[#8b98a5]" style={{ animationDelay: `${d}ms` }} />)}
               </div>
             )}
+          </div>
           </div>
         </div>
         <button
@@ -520,6 +601,7 @@ const Thread = memo(function Thread({ messages, quotes, leaving, meId, name, act
   menu: React.ReactNode
 }) {
   const [openId, setOpenId] = useState<string | null>(null) // tapped bubble: shows its time
+  const onTap = useCallback((key: string) => setOpenId(id => (id === key ? null : key)), [])
   return (
     <ol data-offline-ok className="flex flex-col">
       {messages.map((m, i) => {
@@ -530,13 +612,13 @@ const Thread = memo(function Thread({ messages, quotes, leaving, meId, name, act
           !!a && !!b && a.sender_id === b.sender_id && Math.abs(+new Date(a.created_at) - +new Date(b.created_at)) < GROUP_GAP && sameDay(new Date(a.created_at), new Date(b.created_at))
         const key = m.client_id || m.id
         return (
-          <li key={key} data-message={m.id} inert={leaving.has(m.id)} className={`relative flex flex-col ${leaving.has(m.id) ? "chat-out" : ""}`}>
+          <li key={key} data-message={m.id} data-mine={m.sender_id === meId || undefined} inert={leaving.has(m.id)} className={`relative flex flex-col ${leaving.has(m.id) ? "chat-out" : ""}`}>
             <div className="flex flex-col">
             {(!prev || !sameDay(at, new Date(prev.created_at))) && (
               <p className={`self-center mt-4 mb-1 text-[12.5px] font-semibold ${MUTED}`}>{dayLabel(at)}</p>
             )}
             <div className={`relative flex flex-col ${joins(prev, m) ? "mt-[3px]" : "mt-3"}`}>
-              <span data-flash aria-hidden="true" className={`absolute -inset-x-3 md:-inset-x-5 -inset-y-[1.5px] bg-violet-500/15 pointer-events-none ${picked?.has(m.id) ? "" : "opacity-0"}`} />
+              <span data-flash aria-hidden="true" className={`absolute -inset-x-3 md:-inset-x-5 -inset-y-[1.5px] pointer-events-none ${picked?.has(m.id) ? "bg-violet-500/15" : ""}`} />
               <div inert={!!picked} className={`relative flex flex-col transition-[padding] duration-200 ${picked && m.sender_id !== meId ? "pl-9" : ""}`}>
                 <Bubble
                   message={m}
@@ -546,7 +628,7 @@ const Thread = memo(function Thread({ messages, quotes, leaving, meId, name, act
                   joinsPrev={joins(prev, m)}
                   joinsNext={joins(m, next)}
                   showTime={!joins(m, next) || openId === key || m.status === "error" || !!m.edited_at}
-                  onTap={() => setOpenId(id => (id === key ? null : key))}
+                  onTap={onTap}
                   act={act}
                   hold={hold}
                   held={heldId === m.id}
@@ -569,7 +651,8 @@ const Thread = memo(function Thread({ messages, quotes, leaving, meId, name, act
   )
 })
 
-function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, showTime, onTap, act, hold, held, menu }: {
+/** Remembered, so that a new message draws one bubble and not the whole chat */
+const Bubble = memo(function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, showTime, onTap: tapped, act, hold, held, menu }: {
   message: ChatMessage
   mine: boolean
   quoted?: ChatMessage
@@ -577,13 +660,14 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
   joinsPrev: boolean
   joinsNext: boolean
   showTime: boolean
-  onTap: () => void
+  onTap: (key: string) => void
   act: Actions
   hold: (m: ChatMessage, anchor: Element) => void
   held: boolean
   menu: React.ReactNode
 }) {
   const [broken, setBroken] = useState(false)
+  const onTap = () => tapped(m.client_id || m.id)
   const image = chatImage(m.content)
   const contact = image ? null : parseContact(m.content)
   const failed = m.status === "error" && !m.waiting
@@ -608,6 +692,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
   // Phones: pull a message to the right to answer it
   const pull = useRef<HTMLDivElement>(null)
   const pulled = useRef(-1) // -1: not pulling
+  const arrow = useRef<HTMLSpanElement>(null) // not drawn until this message is pulled: there is one per message
   const maySwipe = options && isSaved(m)
   const pullTo = (x: number, smooth: boolean) => {
     const el = pull.current
@@ -642,6 +727,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
       if (pulled.current < 0) {
         if (dx < 10 || Math.abs(dy) > dx * 0.7) return
         swallowTap()
+        if (arrow.current) arrow.current.style.display = "grid"
         e.currentTarget.setPointerCapture(e.pointerId)
       }
       const x = Math.max(0, dx - 10)
@@ -662,10 +748,10 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
   )
 
   return (
-    <div className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end" : "self-start items-start"} ${(m.client_id || m.id).startsWith("temp-") ? "chat-in" : ""}`}>
+    <div data-bubble className={`flex flex-col max-w-[82%] md:max-w-[68%] ${mine ? "self-end items-end origin-bottom-right" : "self-start items-start origin-bottom-left"}`}>
       <div ref={pull} className={`group relative flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"}`}>
       {maySwipe && (
-        <span aria-hidden="true" className="md:hidden absolute right-full top-1/2 -mt-[15px] mr-2.5 grid place-items-center w-[30px] h-[30px] rounded-full bg-[#eff3f4] dark:bg-[#202327] text-violet-600 dark:text-violet-400 opacity-(--pull,0) scale-(--pull,0)">
+        <span ref={arrow} aria-hidden="true" className="hidden absolute right-full top-1/2 -mt-[15px] mr-2.5 place-items-center w-[30px] h-[30px] rounded-full bg-[#eff3f4] dark:bg-[#202327] text-violet-600 dark:text-violet-400 opacity-(--pull,0) scale-(--pull,0)">
           <Reply className="w-4 h-4" />
         </span>
       )}
@@ -679,7 +765,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
           </div>
         </div>
       )}
-      <div ref={body} {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${maySwipe ? "touch-pan-y" : ""} ${options ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
+      <div ref={body} data-body {...holding} className={`flex flex-col max-w-full ${contact ? "w-full" : ""} ${mine ? "items-end" : "items-start"} ${maySwipe ? "touch-pan-y" : ""} ${options ? "max-md:select-none max-md:[-webkit-touch-callout:none] transition-opacity duration-150" : ""} ${held ? "opacity-70" : ""}`}>
       {quote && (image || contact) && <div className={`max-w-[300px] w-full mb-[3px] rounded-[16px] p-1 ${fill}`}>{quote}</div>}
       {image ? (
         broken ? (
@@ -689,7 +775,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
         ) : (
           <button type="button" onClick={() => act.openImage(image)} aria-label="Open photo" className={`block overflow-hidden rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer active:opacity-90 ${corners}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
-            <img src={smallImage(image, 1080)} alt="Shared photo" loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
+            <img src={smallImage(image, 1080)} alt="Shared photo" data-photo loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
           </button>
         )
       ) : contact ? (
@@ -714,7 +800,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
       </div>
 
       {showTime && (
-        <div className={`flex items-center gap-1 mt-1 px-1.5 text-[12px] leading-4 tabular-nums ${MUTED}`}>
+        <div data-time className={`flex items-center gap-1 mt-1 px-1.5 text-[12px] leading-4 tabular-nums ${MUTED}`}>
           {m.status === "error" ? (
             <button type="button" onClick={() => act.retry(m)} className={`inline-flex items-center gap-1 -my-1 py-1 font-semibold cursor-pointer ${m.waiting ? MUTED : "text-rose-700 dark:text-rose-400"}`}>
               <RotateCw className="w-3 h-3" aria-hidden="true" /> {m.waiting ? "Waiting for internet" : "Not sent. Try again"}
@@ -734,7 +820,7 @@ function Bubble({ message: m, mine, quoted, quotedName, joinsPrev, joinsNext, sh
       )}
     </div>
   )
-}
+})
 
 function ThreadSkeleton() {
   const bar = "skeleton-soft rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] animate-pulse"
