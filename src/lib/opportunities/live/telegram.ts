@@ -15,11 +15,14 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  *   Amazon Is Hiring For SDE Intern
  *   Batch: 2028
  *   Link: https://...
+ *   HPE Hiring College Intern:
+ *   Graduation Year: 2027 / 2028
+ *   Apply Link: https://...
  * One post can hold several jobs. Everything else in there (WhatsApp invites, referral gigs, greetings) is left out.
  * The app shows only the opportunity itself, never the channel's name; the apply link is the one from the post.
  */
 
-const TELEGRAM_CHANNELS = ["channel_1", "channel_2", "channel_3"]
+const TELEGRAM_CHANNELS = ["channel_1", "channel_2", "channel_3", "channel_4"]
 
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
 const MAX_AGE_DAYS = 45
@@ -99,11 +102,11 @@ function parsePage(html: string, handle: string): Post[] {
 const CHATTER = /^#|^only \d+ days? left|^last \d+ days?|join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|anu\b|https?:\/\//i
 
 // Not a job but a referral business: hourly "AI trainer" gigs shared for the bonus, paid courses, resume services
-const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate)\b/i
+const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate|mass hiring|groimon)\b/i
 const NOT_ENTRY_LEVEL = /\b(senior|sr|staff|principal|lead|manager|director|architect|ph\.? ?d|post-?doc)\b/i
 
 const TITLE_KEYS = ["role", "position", "job title", "program", "programme", "program name", "challenge", "challenge name", "hackathon", "hackathon name", "contest", "contest name", "competition", "competition name", "quiz", "quiz name", "event", "event name", "scholarship", "scholarship name", "fellowship", "internship"]
-const WHO_KEYS = ["eligible batches", "batch eligible", "eligible", "eligible batch", "batch", "batches", "eligibility", "who can apply"]
+const WHO_KEYS = ["graduation year", "year of graduation", "passout year", "passing year", "eligible batches", "batch eligible", "eligible", "eligible batch", "batch", "batches", "eligibility", "who can apply"]
 
 /** "Amazon Is Hiring For SDE Intern", "ML Engineer Hiring At Acme" -> who and what */
 function headline(line: string): { company: string; role: string } | null {
@@ -111,7 +114,10 @@ function headline(line: string): { company: string; role: string } | null {
   const a = line.match(/^(.{2,60}?)\s+is\s+hiring\b\s*(?:for\b)?\s*(.*)$/i)
   if (a) return { company: tidy(a[1]), role: tidy(a[2]) }
   const b = line.match(/^(.{3,80}?)\s+hiring\s+at\s+(.{2,40})$/i)
-  return b ? { company: tidy(b[2]), role: tidy(b[1]) } : null
+  if (b) return { company: tidy(b[2]), role: tidy(b[1]) }
+  // "HPE Hiring College Intern:", but not "We're Hiring" or "Companies Mass Hiring ..."
+  const c = line.match(/^([A-Z0-9][^:!?]{1,40}?)\s+hiring\s+(?:for\s+)?([^!?]{4,90})$/i)
+  return c && !/^(we|we['’]re|who|now|urgent|mass|direct|companies|top|multiple|off|campus|is)\b|\b(mass|companies|now|is|are|has|have|doing|been|your|you)\b/i.test(c[1]) && !/^(campaign|drive|process|season|event|partner|update|alert)\b/i.test(c[2]) ? { company: tidy(c[1]), role: tidy(c[2]) } : null
 }
 
 /** "EY Techathon", "TATA Crucible Campus Quiz": the event carries the name of who runs it */
@@ -281,8 +287,10 @@ async function readChannel(handle: string): Promise<Post[]> {
   // Older pages hardly change. Fixed steps of 20 keep their addresses, and so the cache, the same between posts
   const ids = [...newest.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map(m => Number(m[1]))
   const start = ids.length ? Math.ceil(Math.min(...ids) / 20) * 20 : 0
+  // A quiet channel: its newest page already goes back far enough
+  const far = first.length > 0 && Date.now() - Math.min(...first.map(p => p.posted.getTime())) > MAX_AGE_DAYS * DAY
   const older = await Promise.all(
-    Array.from({ length: OLDER_PAGES }, (_, i) => start - i * 20).filter(n => n > 0).map(n =>
+    Array.from({ length: far ? 0 : OLDER_PAGES }, (_, i) => start - i * 20).filter(n => n > 0).map(n =>
       getPage(`https://t.me/s/${handle}?before=${n}`, { next: { revalidate: 3600 } })
         .then(h => parsePage(h, handle))
         .catch(() => [] as Post[])

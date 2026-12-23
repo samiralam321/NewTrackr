@@ -39,6 +39,8 @@ export interface Opportunity {
   source_name: string
   source_url: string
   external_id?: string
+  /** Ids of the same listing from other sources, so one that was saved stays saved */
+  copies?: string[]
   is_featured?: boolean
   /** Picked by hand for students (the channel posts): shown first and never dropped by the quality rules */
   is_curated?: boolean

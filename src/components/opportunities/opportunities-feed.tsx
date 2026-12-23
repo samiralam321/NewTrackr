@@ -206,18 +206,25 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       .catch(() => {})
   }, [currentUserId])
 
+  // Saved under this id, or under the id of a copy from another source
+  const savedAs = (o: Opportunity) => [o.id, ...(o.copies ?? [])].filter(id => bookmarkedIds.has(id))
+
   const toggleBookmark = (id: string) => {
-    const had = bookmarkedIds.has(id)
+    const opp = selected?.id === id ? selected : result?.data?.opportunities.find(o => o.id === id)
+    const saved = opp ? savedAs(opp) : [id].filter(i => bookmarkedIds.has(i))
+    const had = saved.length > 0
     const next = new Set(bookmarkedIds)
-    if (had) next.delete(id)
+    if (had) saved.forEach(i => next.delete(i))
     else next.add(id)
     setBookmarkedIds(next)
     localStorage.setItem('trackr_opp_bookmarks', JSON.stringify([...next]))
-    fetch('/api/opportunities/bookmark', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ opportunityId: id, action: had ? 'remove' : 'add' }),
-    }).catch(() => {})
+    for (const opportunityId of had ? saved : [id]) {
+      fetch('/api/opportunities/bookmark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ opportunityId, action: had ? 'remove' : 'add' }),
+      }).catch(() => {})
+    }
   }
 
   const data = result?.data
@@ -394,7 +401,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               const dl = opp.deadline_estimated
                 ? { text: posted.text, urgent: false }
                 : deadlineText(opp.registration_deadline, startsAtSetTime(opp))
-              const saved = bookmarkedIds.has(opp.id)
+              const saved = savedAs(opp).length > 0
               const reward = opp.stipend || opp.prize_pool
               return (
                 <li key={opp.id} className="feed-item border-b border-(--post-line)">
@@ -467,7 +474,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         opportunity={selected}
         isOpen={!!selected}
         onClose={() => setSelected(null)}
-        isBookmarked={selected ? bookmarkedIds.has(selected.id) : false}
+        isBookmarked={selected ? savedAs(selected).length > 0 : false}
         onToggleBookmark={toggleBookmark}
       />
     </div>
