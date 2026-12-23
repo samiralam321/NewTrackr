@@ -80,7 +80,9 @@ export function SwipePager({
   const shifts = useRef<number[]>([])
   const shown = useRef(index)
   const touching = useRef(false)
-  const steady = useRef(false) // during a hand-over the panels must not move sideways
+  const held = useRef(false)
+  const goal = useRef<number | null>(null) // the tab our own slide is going to; the browser's snapping is off until it arrives
+  const byTouch = useRef(false) // a finger moved the panels last, not a trackpad
   const pageTop = useRef(0) // read before a hand-over: a shorter tab makes the browser pull the page up at once
   const setShift = useCallback((i: number, px: number) => {
     if ((shifts.current[i] ?? 0) === px) return
@@ -111,6 +113,22 @@ export function SwipePager({
     for (let i = 0; i < count; i++) setShift(i, (shifts.current[i] ?? 0) - shift)
     requestAnimationFrame(() => requestAnimationFrame(() => { page.style.overflowAnchor = "" }))
   }, [laid, flow, count, setShift])
+  /** The only tab the browser may stop at. Without one it may stop at any of them. */
+  const only = useCallback((to?: number) => {
+    Array.from(ref.current?.children ?? []).forEach((panel, i) => {
+      (panel as HTMLElement).style.scrollSnapAlign = to === undefined || to === i ? "" : "none"
+    })
+  }, [])
+  /**
+   * `flow`: whenever the layout changes the browser snaps again, and phones went back to the tab of an earlier swipe:
+   * the new tab arrived and was gone one frame later. So at rest the open tab is the only one there is to snap to.
+   * A finger or a tap on the bar lets go again. Not with a trackpad: its first movement would come before the letting go.
+   */
+  const hold = useCallback((on: boolean) => {
+    if (on && (!flow || (!byTouch.current && !window.matchMedia("(pointer: coarse)").matches))) return
+    held.current = on
+    only(on ? at.current : undefined)
+  }, [flow, only])
   /** Remember where the open tab was scrolled to, just before another one opens */
   const leave = useCallback(() => {
     const page = flow ? ref.current?.closest("main") : null
@@ -126,16 +144,15 @@ export function SwipePager({
     if (!flow || !el?.clientWidth || !page || shown.current === at.current) return
     if (!now && (touching.current || Math.abs(el.scrollLeft - at.current * el.clientWidth) > 1)) return
     pageTop.current = page.scrollTop
-    // When the layout changes the browser snaps again, sometimes to the tab of an earlier swipe, and the new tab jumped
-    // back. With snapping off for a moment it forgets that one, and starts again from the tab on screen.
-    steady.current = true
-    el.style.scrollSnapType = "none"
     flushSync(() => setLaid(at.current))
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.style.scrollSnapType = ""
-      requestAnimationFrame(() => requestAnimationFrame(() => { steady.current = false }))
-    }))
   }, [flow])
+  /** The panels have stopped moving */
+  const rest = useCallback(() => {
+    const el = ref.current
+    if (!flow || !el?.clientWidth || touching.current || goal.current !== null || Math.abs(el.scrollLeft - at.current * el.clientWidth) > 1) return
+    hold(true)
+    handOver()
+  }, [flow, hold, handOver])
 
   useIsoLayoutEffect(() => {
     const el = ref.current
@@ -157,11 +174,46 @@ export function SwipePager({
     let last = 0
     let timer = 0
     let lifted = 0
+    /**
+     * Slide on to a tab the browser didn't choose. It had already begun to slide back, and a smooth scroll of ours only
+     * got its turn after that: the old tab came back, then the new one jumped in, or the new tab arrived and was gone
+     * one frame later. Its snapping is therefore off, and the panels are moved frame by frame, which does take over at
+     * once. Once there, that tab is the only one the browser may choose.
+     */
+    let frame = 0
+    const carry = (to: number) => {
+      held.current = false
+      checking = false
+      heading = null
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+      goal.current = to
+      el.style.scrollSnapType = "none"
+      const start = el.scrollLeft
+      const began = performance.now()
+      const step = () => {
+        if (goal.current === null || touching.current) return
+        if (goal.current !== to) return carry(goal.current) // another tab was tapped on the way
+        const k = Math.max(0, Math.min(1, (performance.now() - began) / 300))
+        el.scrollTo({ left: start + (to * width - start) * (1 - (1 - k) ** 3), behavior: "instant" })
+        if (k < 1) frame = requestAnimationFrame(step)
+        else settled()
+      }
+      el.scrollTo({ left: start, behavior: "instant" })
+      frame = requestAnimationFrame(step)
+    }
+    const land = () => {
+      if (goal.current === null || (el.clientWidth && Math.abs(el.scrollLeft - goal.current * width) > 1)) return
+      cancelAnimationFrame(frame)
+      only(goal.current)
+      el.style.scrollSnapType = ""
+      goal.current = null
+    }
     const sendOn = () => {
       clearTimeout(timer)
       if (!checking || heading === null) return
       checking = false
-      if (Math.round(el.scrollLeft / width) !== heading) el.scrollTo({ left: heading * width, behavior: "smooth" })
+      if (Math.round(el.scrollLeft / width) !== heading) carry(heading)
     }
     // A finger on something inside a panel that scrolls sideways by itself (a row of chips, a code box)
     const inRow = (from: Element) => {
@@ -174,37 +226,68 @@ export function SwipePager({
     const resting = () => Math.abs(el.scrollLeft - at.current * width) < 1
     const onTouchStart = (e: TouchEvent) => {
       touching.current = true
+      byTouch.current = true
       clearTimeout(lifted)
       // The last swipe may still be sliding in while this finger wants to scroll the new list, which a page that is
       // still as short as the tab it left can't do
-      if (page && page.scrollTop + page.clientHeight >= page.scrollHeight - 1) handOver(true)
+      cancelAnimationFrame(frame)
+      land()
+      const under = goal.current ?? heading ?? (sliding.current ? at.current : Math.round(el.scrollLeft / width))
+      if (page && !resting() && shown.current !== at.current && page.scrollTop + page.clientHeight >= page.scrollHeight - 1) {
+        goal.current = under // no snapping while the layout changes in the middle of a slide
+        el.style.scrollSnapType = "none"
+        handOver(true)
+      }
+      hold(false)
       if (flow && resting()) place(page?.scrollTop ?? 0)
-      from = heading ?? (sliding.current ? at.current : Math.round(el.scrollLeft / width))
+      from = under
+      caught = goal.current !== null
       sliding.current = false
       checking = false
       heading = null
       clearTimeout(timer)
       touch = inRow(e.target as Element) ? [] : [point(e)]
     }
+    // Where would this swipe go if the finger lifted now? Null: slow or stopped, the nearest tab, as always.
+    // Busy phones report few moves, so speed is taken from the last one that is far enough back in time. A finger
+    // that stopped before lifting ends where it last was, which gives a speed of about zero.
+    const aim = (end: { t: number; x: number; y: number }) => {
+      const start = touch[0]
+      const recent = touch.findLast(p => end.t - p.t >= 100) ?? start
+      const dx = start.x - end.x
+      if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(end.y - start.y) * 1.5) return null
+      const speed = (recent.x - end.x) / Math.max(16, end.t - recent.t)
+      const to = from + Math.sign(dx)
+      return speed * Math.sign(dx) < 0.2 || to < 0 || to >= count ? null : to
+    }
     const onTouchMove = (e: TouchEvent) => { if (touch.length) touch.push(point(e)) }
+    // A finger that stops the panels in the middle of a slide is not a tap on the post that happens to be under it.
+    // The browser knows that about its own slides, not about ours.
+    let caught = false
+    let lift = 0
+    const onClick = (e: MouseEvent) => {
+      if (!caught || e.timeStamp - lift > 500) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
     const onLift = (e: TouchEvent) => {
       if (e.touches.length) return
       touching.current = false
-      lifted = window.setTimeout(() => handOver(), 250) // usually done by then, when the slide ended
+      lift = e.timeStamp
+      if (goal.current !== null) carry(goal.current) // caught in the middle of our slide
+      lifted = window.setTimeout(rest, 250) // usually done by then, when the slide ended
     }
     const onTouchEnd = (e: TouchEvent) => {
       if (!touch.length || e.touches.length) return
       const end = point(e)
-      const start = touch[0]
-      // Busy phones report few moves, so take the last one that is far enough back in time. A finger that stopped
-      // before lifting ends where it last was, which gives a speed of about zero.
-      const recent = touch.findLast(p => end.t - p.t >= 100) ?? start
+      const to = aim(end)
+      const still = Math.abs(end.x - touch[0].x) < 10
       touch = []
-      const dx = start.x - end.x
-      if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(end.y - start.y) * 1.5) return
-      const speed = (recent.x - end.x) / Math.max(16, end.t - recent.t)
-      const to = from + Math.sign(dx)
-      if (speed * Math.sign(dx) < 0.2 || to < 0 || to >= count) return
+      if (goal.current !== null) {
+        if (!still) goal.current = to ?? Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / width)))
+        return
+      }
+      if (to === null) return
       heading = to
       checking = true
       last = el.scrollLeft
@@ -219,7 +302,7 @@ export function SwipePager({
     const onScroll = () => {
       if (!el.clientWidth || el.clientWidth !== width) return // hidden, or being resized
       const x = el.scrollLeft
-      if (steady.current && !touching.current && !sliding.current && heading === null && Math.abs(x - at.current * width) > 1) {
+      if (held.current && !touching.current && Math.abs(x - at.current * width) > 1) { // nobody moved it: put it back
         el.scrollTo({ left: at.current * width, behavior: "instant" })
         return
       }
@@ -241,18 +324,20 @@ export function SwipePager({
       }
     }
     const settled = () => {
-      // The browser's own slide back can win over ours on a busy phone: once it has finished, go again
-      if (heading !== null && !touch.length && Math.round(el.scrollLeft / width) !== heading) {
-        const left = heading * width
-        checking = false
-        heading = null
-        clearTimeout(timer)
-        el.scrollTo({ left, behavior: "smooth" })
+      if (goal.current !== null) {
+        if (!touching.current) land()
+        if (goal.current !== null) return // not there yet
+      } else if (heading !== null && !touch.length && Math.round(el.scrollLeft / width) !== heading) {
+        carry(heading)
         return
       }
       sliding.current = false
       onScroll()
-      handOver()
+      rest()
+    }
+    const letGo = () => {
+      byTouch.current = false
+      if (goal.current === null) hold(false)
     }
     const ro = new ResizeObserver(() => {
       fit()
@@ -269,6 +354,9 @@ export function SwipePager({
     el.addEventListener("touchend", onTouchEnd, { passive: true })
     el.addEventListener("touchend", onLift, { passive: true })
     el.addEventListener("touchcancel", onLift, { passive: true })
+    el.addEventListener("click", onClick, true)
+    el.addEventListener("wheel", letGo, { passive: true })
+    el.addEventListener("keydown", letGo)
 
     // The underline is tied to the scroll position; browsers with scroll timelines move it without JavaScript
     const bar = barRef?.current
@@ -313,11 +401,17 @@ export function SwipePager({
       el.removeEventListener("touchend", onTouchEnd)
       el.removeEventListener("touchend", onLift)
       el.removeEventListener("touchcancel", onLift)
+      el.removeEventListener("click", onClick, true)
+      el.removeEventListener("wheel", letGo)
+      el.removeEventListener("keydown", letGo)
       clearTimeout(lifted)
       touching.current = false
       clearTimeout(timer)
+      cancelAnimationFrame(frame)
+      goal.current = null
+      el.style.scrollSnapType = ""
     }
-  }, [count, barRef, ready, flow, stickyTop, place, handOver, leave])
+  }, [count, barRef, ready, flow, stickyTop, place, handOver, leave, hold, only, rest])
 
   // Posts outside the screen are not drawn (`.feed-item` in globals.css), and to the browser that includes everything
   // in the other tabs. A tab therefore slid in empty and its posts appeared half a second later. So whenever the page
@@ -371,7 +465,7 @@ export function SwipePager({
       timer = window.setTimeout(() => {
         moving(false)
         if (!resting()) return // held by a finger: the next scroll event plans it again
-        handOver() // for browsers that don't report the end of a scroll
+        rest() // for browsers that don't report the end of a scroll
         if (page) place(page.scrollTop)
         // The open tab last: its posts are drawn already, this only keeps them drawn when it is left
         const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - at.current) - Math.abs(b - at.current))
@@ -397,7 +491,7 @@ export function SwipePager({
       lists.disconnect()
       box.removeEventListener("scroll", plan, { capture: true })
     }
-  }, [count, flow, ready, place, handOver])
+  }, [count, flow, ready, place, rest])
 
   // Keyboard users must not end up in a tab that isn't on screen. Only with a mouse or trackpad: switching a long
   // list off and on restyles all of it, which a cheap phone would feel in the middle of a swipe.
@@ -416,13 +510,19 @@ export function SwipePager({
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     if (flow) place(el.closest("main")?.scrollTop ?? 0)
     leave()
+    hold(false)
     at.current = index
+    if (goal.current !== null) { // still sliding after a flick: that slide goes there instead
+      goal.current = index
+      sliding.current = true
+      return
+    }
     sliding.current = !(instant || far || still)
     el.scrollTo({ left: index * el.clientWidth, behavior: sliding.current ? "smooth" : "instant" })
     if (far && !instant && !still) el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: "ease-out" })
     const t = setTimeout(() => window.dispatchEvent(new Event(OPENED)), 450)
     return () => clearTimeout(t)
-  }, [index, instantRef, flow, place, leave])
+  }, [index, instantRef, flow, place, leave, hold])
 
   return (
     <div
