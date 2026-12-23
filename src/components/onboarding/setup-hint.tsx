@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from "react"
+import { GuideBerry } from "@/components/onboarding/setup-parts"
 import { useSetup } from "@/lib/onboarding"
 import { pageZoom } from "@/lib/layout-width"
 
@@ -112,11 +113,12 @@ export function SetupHint({ at, text, ok, onOk }: Hint) {
   return (
     <div ref={root} className="absolute inset-0 z-[12] pointer-events-none overflow-hidden transition-opacity duration-200" style={{ opacity: 0 }}>
       <span ref={ring} aria-hidden="true" className="absolute left-0 top-0"><span className="setup-ring-violet absolute inset-0 rounded-[inherit] border-2 border-violet-600 dark:border-violet-400" /></span>
-      <div ref={bubble} role="status" className="absolute left-0 top-0 max-w-[270px]">
-        <span ref={arrow} aria-hidden="true" className="absolute w-3 h-3 rotate-45 rounded-[3px] bg-violet-600" />
-        <div key={at} className="setup-swap relative flex items-center gap-1 rounded-2xl bg-violet-600 text-white pl-3.5 pr-2 py-1.5 min-h-10 shadow-[0_10px_26px_-10px_rgba(0,0,0,0.5)]">
-          <span className={`text-[14px] leading-[19px] font-medium py-1 ${ok ? "" : "pr-1.5"}`}>{text}</span>
-          {ok && <button type="button" data-offline-ok onClick={onOk} className="pointer-events-auto shrink-0 h-9 px-3 rounded-full text-[13px] font-bold whitespace-nowrap bg-white/15 hover:bg-white/25 active:scale-95 transition-[transform,background-color] cursor-pointer">{ok}</button>}
+      <div ref={bubble} role="status" className="absolute left-0 top-0 max-w-[316px]">
+        <span ref={arrow} aria-hidden="true" className="setup-note absolute w-3 h-3 rotate-45 rounded-[3px]" />
+        <div key={at} className="setup-note setup-swap relative flex items-center gap-2.5 rounded-[20px] pl-3 pr-2 py-2 min-h-12 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.55)]">
+          <GuideBerry uid="hint" className="w-[30px] shrink-0 -my-1" />
+          <span className={`text-[14.5px] leading-[19px] font-semibold py-0.5 ${ok ? "" : "pr-2"}`}>{text}</span>
+          {ok && <button type="button" data-offline-ok onClick={onOk} className="pointer-events-auto shrink-0 h-9 px-3 rounded-full text-[13px] font-bold whitespace-nowrap bg-white/15 hover:bg-white/25 dark:bg-black/[0.07] dark:hover:bg-black/[0.12] active:scale-95 transition-[transform,background-color] cursor-pointer">{ok}</button>}
         </div>
       </div>
     </div>

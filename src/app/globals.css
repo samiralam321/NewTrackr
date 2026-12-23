@@ -61,7 +61,6 @@ html.phone-desktop-mode .max-h-\[40vh\] { max-height: calc(40vh / var(--pdm-zoom
 html.phone-desktop-mode .min-h-\[var\(--room\,60vh\)\] { min-height: var(--room, calc(60vh / var(--pdm-zoom, 1))); }
 html.phone-desktop-mode .max-w-\[min\(300px\,calc\(100vw-20px\)\)\] { max-width: min(300px, calc(var(--screen-w) - 20px)); }
 html.phone-desktop-mode .w-\[calc\(100vw-1\.5rem\)\] { width: calc(var(--screen-w) - 1.5rem); }
-html.phone-desktop-mode .w-\[min\(340px\,calc\(100vw-32px\)\)\] { width: min(340px, calc(var(--screen-w) - 32px)); }
 /* The width of the screen as the page is laid out, for sizes written in vw elsewhere */
 :root { --screen-w: 100vw; }
 html.phone-desktop-mode { --screen-w: calc(100vw / var(--pdm-zoom, 1)); }
@@ -1080,10 +1079,12 @@ html.dim .tab-page { background: #15202b; }
 .setup-cover{animation:setup-cover 5s linear both;pointer-events:none}
 @keyframes setup-cover{0%,92%{opacity:1}100%{opacity:0;visibility:hidden}}
 .setup-stage{background-color:color-mix(in oklab,var(--color-violet-600,#7c3aed) 88%,#12063a)}
+.setup-tour{--ink:color-mix(in oklab,var(--color-violet-600,#7c3aed) 17%,#06030d);--cap3:52px}
+.setup-ink-fill{fill:var(--ink)}
 .setup-screen{--cap:min(112px,calc(var(--screen-w)*0.27));--cap2:58px;transition:opacity 380ms ease}
 .setup-screen.is-welcome{animation:setup-in 220ms ease-out both}
 .setup-screen[data-open][data-leaving]{opacity:0}
-@media (min-width:768px){:where(html:not(.phone-desktop-mode)) .setup-screen{--cap:158px;--cap2:92px}}
+@media (min-width:768px){:where(html:not(.phone-desktop-mode)) .setup-screen{--cap:158px;--cap2:92px}:where(html:not(.phone-desktop-mode)) .setup-tour{--cap3:80px}}
 .setup-letter{transform-origin:20% 100%;animation:setup-letter 780ms cubic-bezier(0.2,1.5,0.35,1) both}
 @keyframes setup-letter{from{opacity:0;transform:translate3d(0,0.55em,0) rotate(14deg) scale(0.6)}45%{opacity:1}}
 .setup-toy{border:3px solid #fff;box-sizing:border-box;will-change:transform}
@@ -1112,6 +1113,32 @@ html.phone-desktop-mode .setup-passbox{zoom:0.67}
 .setup-leaf{opacity:0;animation:setup-leaf 1.9s cubic-bezier(0.15,0.75,0.35,1) both}
 @keyframes setup-leaf{0%{opacity:0;transform:none}8%{opacity:1}45%{opacity:1;transform:translate3d(var(--x),var(--y),0) rotate(var(--turn))}100%{opacity:0;transform:translate3d(calc(var(--x) * 1.12),calc(var(--y) + 120px),0) rotate(calc(var(--turn) * 1.7))}}
 .setup-tour{transition:opacity 260ms ease}
+/* The dark around the lit part. It is solid where the words stand, so the page never shows through them. */
+.setup-hole{box-shadow:0 0 0 max(100vw,100vh) color-mix(in srgb,var(--ink) 93%,transparent)}
+.dark .setup-hole{box-shadow:0 0 0 max(100vw,100vh) color-mix(in srgb,var(--ink) 80%,transparent)}
+.setup-dusk{background:linear-gradient(var(--ink) 48px,transparent 58px),linear-gradient(to top,var(--ink) 40%,transparent 58%)}
+.setup-tour h1{text-wrap:balance;word-spacing:0.07em}
+/* Layers of their own: moving one must not draw the others again */
+.setup-hole,.setup-dusk,.setup-beam,.setup-talk{will-change:transform}
+.setup-column{left:var(--col-x,0);width:var(--col-w,100%)}
+.setup-small{height:44px;padding-inline:14px;font-size:15px}
+/* The berry with the headlamp: it jumps to the new words, and turns to what it lights */
+.setup-guide{transition:transform 620ms cubic-bezier(0.45,0,0.3,1)}
+.setup-leap{transform-origin:50% 90%;animation:setup-leap 760ms linear both}
+@keyframes setup-leap{0%{transform:scale(1.14,0.8);animation-timing-function:cubic-bezier(0.2,0.7,0.4,1)}38%{transform:translate3d(0,-54px,0) scale(0.94,1.07);animation-timing-function:cubic-bezier(0.6,0,0.85,0.4)}72%{transform:none;animation-timing-function:ease-out}82%{transform:scale(1.13,0.83)}100%{transform:none}}
+.setup-tilt{transform:rotate(var(--tilt,0deg));transform-origin:50% 90%}
+.setup-guide .bn-root .bn-look{animation:none;transform:translate(var(--gx,0),var(--gy,0))}
+.setup-lamp{filter:drop-shadow(0 0 5px rgba(255,247,219,0.95))}
+.setup-beam{animation:setup-lit 620ms linear 380ms both}
+@keyframes setup-lit{0%,18%,36%{opacity:0}19%,28%{opacity:0.8}29%{opacity:0.1}55%{opacity:1}62%{opacity:0.5}100%{opacity:1}}
+.setup-burst{animation:setup-burst 820ms cubic-bezier(0.16,1,0.3,1) both}
+@keyframes setup-burst{from{opacity:1}to{opacity:0;transform:scale(1.5)}}
+.setup-fill{transform-origin:left;animation:setup-fill linear both}
+@keyframes setup-fill{from{transform:scaleX(0)}}
+/* A phone on its side: one line of words, the buttons next to each other */
+@media (max-height:480px){.setup-dusk{background:linear-gradient(var(--ink) 48px,transparent 56px),linear-gradient(to top,var(--ink) 30%,transparent 33%)}.setup-tip-text{display:none}.setup-acts{flex-direction:row;margin-top:10px}.setup-guide,.setup-beam{display:none}}
+.setup-note{background:#150d24;color:#fff}
+.dark .setup-note{background:#fff;color:#0f1419}
 html[data-editing-profile] .setup-tour{opacity:0!important}
 html[data-editing-profile] .setup-tour>*{pointer-events:none!important}
 html[data-setup] [data-profile-menu]{visibility:hidden}
@@ -1119,16 +1146,13 @@ html[data-setup] [data-profile-menu]{visibility:hidden}
 .setup-ring{color:#fff}
 .setup-ring-violet{color:var(--color-violet-600,#7c3aed)}
 @keyframes setup-ring{0%{opacity:0.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.14)}}
-.setup-float{animation:setup-float 4.5s ease-in-out infinite}
-.setup-float:hover,.setup-float:focus-within{animation-play-state:paused}
-@keyframes setup-float{0%,100%{transform:none}50%{transform:translate3d(0,4px,0)}}
 .setup-swap{animation:setup-swap 320ms cubic-bezier(0.16,1,0.3,1) both}
 @keyframes setup-swap{from{opacity:0;transform:translate3d(0,8px,0)}}
 .setup-check{animation:setup-land 460ms cubic-bezier(0.2,1.6,0.4,1) 120ms both}
 .setup-glyph{transition:fill-opacity 400ms ease}
 .setup-glyph.is-now{animation:setup-now 1.8s ease-in-out infinite}
 @keyframes setup-now{0%,100%{fill-opacity:0.28}50%{fill-opacity:0.7}}
-@media (prefers-reduced-motion:reduce){.setup-screen,.setup-rise,.setup-letter,.setup-crew,.setup-swap,.setup-check{animation-duration:1ms!important;animation-delay:0s!important}.setup-hop,.setup-cheer,.setup-leaf,.setup-float,.setup-ring::after,.setup-ring-violet::after,.setup-glyph.is-now{animation:none}}
+@media (prefers-reduced-motion:reduce){.setup-screen,.setup-rise,.setup-letter,.setup-crew,.setup-swap,.setup-check,.setup-leap,.setup-beam,.setup-burst{animation-duration:1ms!important;animation-delay:0s!important}.setup-guide{transition:none}.setup-hop,.setup-cheer,.setup-leaf,.setup-ring::after,.setup-ring-violet::after,.setup-glyph.is-now{animation:none}}
 .zoom-slider{appearance:none;-webkit-appearance:none;height:40px;background:transparent;cursor:pointer;outline:none}
 .zoom-slider::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--color-violet-600,#7c3aed) var(--at),#cfd9de var(--at))}
 .zoom-slider::-moz-range-track{height:4px;border-radius:9px;background:#cfd9de}
