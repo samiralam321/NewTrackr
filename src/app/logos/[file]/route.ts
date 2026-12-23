@@ -46,6 +46,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ file: stri
   const domain = (await params).file.replace(/\.png$/, "")
   if (!OURS.has(domain)) return new Response(null, { status: 404 })
   const found = await icon(domain)
+  // Some official sites answer only visitors from India, never our server: the student's own browser gets it there
+  if (LOGO_FROM[domain] && !isPicture(found)) return new Response(null, { status: 307, headers: { Location: LOGO_FROM[domain] } })
   const status = found?.status
   if (status === 404) return new Response(null, { status })
   if (!isPicture(found)) {
