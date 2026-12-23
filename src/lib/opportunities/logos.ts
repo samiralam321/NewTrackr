@@ -12,28 +12,42 @@ const FLAGSHIP = [
   "summerofcode.withgoogle.com", "tcs.com",
 ]
 
-const OWN = new Set([
-  ...TOP,
-  ...FLAGSHIP,
-  // Companies in the live listings
-  "accenture.com", "atlassian.com", "aws.amazon.com", "cisco.com", "cred.club", "deloitte.com", "deshaw.com", "fampay.in",
-  "gevernova.com", "groww.in", "infosys.com", "intel.com", "jpmorgan.com", "juspay.in", "linkedin.com", "meesho.com",
-  "myntra.com", "paytm.com", "qualcomm.com", "razorpay.com", "salesforce.com", "swiggy.com", "uber.com", "unstop.com",
-  "walmart.com", "wayfair.com", "wipro.com", "zeptonow.com", "zomato.com",
-])
+/** Known in the browser too. Listings from the server already carry the address of their logo (companies.ts). */
+const OWN = new Set([...TOP, ...FLAGSHIP])
 
-export const OWN_LOGOS = [...OWN]
-export const isOwnLogo = (domain: string) => OWN.has(domain)
+export const TOP_LOGOS = [...OWN]
+export const ownLogo = (domain: string) => `/logos/${domain}.png`
+
+/** Google knows these only by their full address */
+const WWW = new Set(["tcs.com", "nutanix.com", "hcltech.com", "mckinsey.com", "synopsys.com", "statestreet.com"])
 
 /** The same icon, straight from Google */
-export const iconFrom = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain === "tcs.com" ? "www.tcs.com" : domain}&sz=128`
+export const iconFrom = (domain: string) => `https://www.google.com/s2/favicons?domain=${WWW.has(domain) ? `www.${domain}` : domain}&sz=128`
 
 /** Google knows no icon for these and would send a grey globe: their initial says more, and is there at once */
 const NO_ICON = new Set(["sih.gov.in", "scholarships.gov.in", "outreachy.org"])
 
 export function logoFor(domain: string) {
   if (NO_ICON.has(domain)) return ""
-  return OWN.has(domain) ? `/logos/${domain}.png` : iconFrom(domain)
+  return OWN.has(domain) ? ownLogo(domain) : iconFrom(domain)
+}
+
+/** Job portals and link shorteners: their own logo says nothing about who is hiring */
+const NOT_THE_COMPANY = /(^|\.)(bit\.ly|lnkd\.in|tinyurl\.com|forms\.gle|rb\.gy|cutt\.ly|t\.ly|shorturl\.at|goo\.gl|is\.gd|ow\.ly|binary\.so|elip\.cc|docs\.google\.com|google\.com|linkedin\.com|naukri\.com|indeed\.com|glassdoor\.[a-z.]+|foundit\.in|wellfound\.com|internshala\.com|instahyre\.com|hirist\.[a-z.]+|cutshort\.io|myworkdayjobs\.com|myworkdaysite\.com|workday\.com|eightfold\.ai|lever\.co|greenhouse\.io|ashbyhq\.com|smartrecruiters\.com|keka\.com|darwinbox\.[a-z]+|zohorecruit\.[a-z]+|zoho\.[a-z]+|freshteam\.com|workable\.com|recruitee\.com|breezy\.hr|bamboohr\.com|icims\.com|taleo\.net|oraclecloud\.com|successfactors\.[a-z]+|jobvite\.com|phenompeople\.com|avature\.net|teamtailor\.com|notion\.(so|site)|airtable\.com|typeform\.com|tally\.so|youtube\.com|instagram\.com|unstop\.com|devpost\.com|devfolio\.co)$/i
+
+/** The company's website behind the address of a page, or nothing when the page belongs to a job portal */
+export function companyDomain(url?: string | null): string | undefined {
+  if (!url) return undefined
+  try {
+    const host = new URL(/^https?:/.test(url) ? url : `https://${url}`).hostname.toLowerCase().replace(/^www\./, "")
+    if (NOT_THE_COMPANY.test(host) || !/\.[a-z]{2,}$/.test(host)) return undefined
+    if (host === "atoz.amazon") return "amazon.com"
+    const parts = host.split(".")
+    const long = parts.length > 2 && parts.at(-1)!.length === 2 && /^(co|com|org|net|gov|ac|edu|nic)$/.test(parts.at(-2)!)
+    return parts.slice(long ? -3 : -2).join(".")
+  } catch {
+    return undefined
+  }
 }
 
 /** Listings saved earlier carry Google's address: the same logo from here */

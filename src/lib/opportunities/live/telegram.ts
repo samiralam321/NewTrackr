@@ -1,4 +1,4 @@
-import { iconFrom } from "../logos"
+import { companyLogo, siteOf, spelled } from "../companies"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -11,10 +11,15 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  *   Eligible Batches : 2027, 2028, 2029 Graduates
  *   Location : Bangalore
  *   Apply Link : https://bit.ly/...
+ * or a headline and a few lines:
+ *   Amazon Is Hiring For SDE Intern
+ *   Batch: 2028
+ *   Link: https://...
+ * One post can hold several jobs. Everything else in there (WhatsApp invites, referral gigs, greetings) is left out.
  * The app shows only the opportunity itself, never the channel's name; the apply link is the one from the post.
  */
 
-const TELEGRAM_CHANNELS = [{ handle: "channel_1" }]
+const TELEGRAM_CHANNELS = ["channel_1", "channel_2", "channel_3"]
 
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
 const MAX_AGE_DAYS = 45
@@ -22,25 +27,18 @@ const OLDER_PAGES = 4 // half of the messages are "pinned" notices, so one page 
 const DAY = 86_400_000
 
 // Links that are never the place to apply
-const NOT_APPLY = /(^https?:\/\/(t\.me|telegram\.me|linktr\.ee|chat\.whatsapp\.com|whatsapp\.com|instagram\.com|youtube\.com|youtu\.be)\b)/i
+const NOT_APPLY = /^https?:\/\/(www\.)?(t\.me|telegram\.me|linktr\.ee|(chat\.)?whatsapp\.com|instagram\.com|youtube\.com|youtu\.be|x\.com|twitter\.com|forbes\.com|linkedin\.com\/(in|company))\b/i
 
-// Logos for companies that show up often; anything else gets a monogram
-const COMPANY_SITES: Record<string, string> = {
-  google: "google.com", microsoft: "microsoft.com", amazon: "amazon.com", aws: "aws.amazon.com", apple: "apple.com",
-  meta: "meta.com", nvidia: "nvidia.com", ibm: "ibm.com", oracle: "oracle.com", samsung: "samsung.com", adobe: "adobe.com",
-  visa: "visa.com", phonepe: "phonepe.com", wayfair: "wayfair.com", "ge vernova": "gevernova.com", flipkart: "flipkart.com",
-  atlassian: "atlassian.com", salesforce: "salesforce.com", intel: "intel.com", cisco: "cisco.com", uber: "uber.com",
-  zomato: "zomato.com", swiggy: "swiggy.com", razorpay: "razorpay.com", cred: "cred.club", paytm: "paytm.com",
-  deloitte: "deloitte.com", accenture: "accenture.com", infosys: "infosys.com", tcs: "tcs.com", wipro: "wipro.com",
-  goldman: "goldmansachs.com", "goldman sachs": "goldmansachs.com", "jp morgan": "jpmorgan.com", jpmorgan: "jpmorgan.com",
-  walmart: "walmart.com", "de shaw": "deshaw.com", qualcomm: "qualcomm.com", linkedin: "linkedin.com", unstop: "unstop.com",
-  fam: "fampay.in", juspay: "juspay.in", zepto: "zeptonow.com", groww: "groww.in", meesho: "meesho.com", myntra: "myntra.com",
-}
-
-function logoFor(company: string): string | undefined {
-  const key = company.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim()
-  const site = COMPANY_SITES[key] || COMPANY_SITES[key.split(" ")[0]]
-  return site ? iconFrom(site) : undefined
+/** Tracking left in shared links: "?source=...Linkedin", utm tags */
+const TRACKING = /^(utm_\w+|source|ref|referral|refid|trk|trackingid|fbclid|gclid|gh_src|lever-source.*)$/i
+export function withoutTracking(link: string): string {
+  try {
+    const u = new URL(link)
+    for (const key of [...u.searchParams.keys()]) if (TRACKING.test(key)) u.searchParams.delete(key)
+    return u.toString()
+  } catch {
+    return link
+  }
 }
 
 function decode(s: string): string {
@@ -54,7 +52,8 @@ function decode(s: string): string {
 function htmlToLines(html: string): string[] {
   return decode(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""))
     .split("\n")
-    .map(l => l.replace(/\s+/g, " ").trim())
+    .flatMap(l => l.split(/\s+\|\s+(?=[A-Z][a-z]+\s*:)/)) // "Salary: ... | Location: Remote"
+    .map(l => l.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").replace(/\s+/g, " ").trim())
     .filter(Boolean)
 }
 
@@ -64,6 +63,8 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 
 /** "December 14", "14 Dec 2026", "Dec 14, 2026" → date (year guessed from the post date when missing) */
 function parseDay(text: string, posted: Date): Date | null {
+  const n = text.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b/) // 29/01/2027
+  if (n && Number(n[2]) <= 12) return new Date(Date.UTC(Number(n[3]), Number(n[2]) - 1, Number(n[1]), 18, 29))
   const m =
     text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s*(\d{4})?/) ||
     text.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?/)
@@ -86,7 +87,7 @@ function parsePage(html: string, handle: string): Post[] {
   for (const block of html.split("tgme_widget_message_wrap").slice(1)) {
     const id = block.match(/data-post="([^"]+)"/)?.[1]
     const when = block.match(/datetime="([^"]+)"/)?.[1]
-    const text = block.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1]
+    const text = block.match(/class="[^"]*js-message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1]
     if (!id || !when || !text || !id.toLowerCase().startsWith(handle.toLowerCase() + "/")) continue
     const links = [...text.matchAll(/href="([^"]+)"/g)].map(m => decode(m[1]))
     posts.push({ id, posted: new Date(when), lines: htmlToLines(text), links })
@@ -95,39 +96,84 @@ function parsePage(html: string, handle: string): Post[] {
 }
 
 // Lines that belong to the channel, not to the opportunity
-const CHATTER = /join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|anu\b|https?:\/\//i
+const CHATTER = /^#|^only \d+ days? left|^last \d+ days?|join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|anu\b|https?:\/\//i
+
+// Not a job but a referral business: hourly "AI trainer" gigs shared for the bonus, paid courses, resume services
+const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate)\b/i
+const NOT_ENTRY_LEVEL = /\b(senior|sr|staff|principal|lead|manager|director|architect|ph\.? ?d|post-?doc)\b/i
 
 const TITLE_KEYS = ["role", "position", "job title", "program", "programme", "program name", "challenge", "challenge name", "hackathon", "hackathon name", "contest", "contest name", "competition", "competition name", "quiz", "quiz name", "event", "event name", "scholarship", "scholarship name", "fellowship", "internship"]
-const WHO_KEYS = ["eligible batches", "eligible batch", "batch", "batches", "eligibility", "who can apply"]
+const WHO_KEYS = ["eligible batches", "batch eligible", "eligible", "eligible batch", "batch", "batches", "eligibility", "who can apply"]
 
-function toOpportunity(post: Post, channel: { handle: string }): Opportunity | null {
+/** "Amazon Is Hiring For SDE Intern", "ML Engineer Hiring At Acme" -> who and what */
+function headline(line: string): { company: string; role: string } | null {
+  const tidy = (t: string) => t.replace(/[*_]+/g, "").replace(/\s+roles?$/i, "").replace(/[\s,:–-]+$/, "").trim()
+  const a = line.match(/^(.{2,60}?)\s+is\s+hiring\b\s*(?:for\b)?\s*(.*)$/i)
+  if (a) return { company: tidy(a[1]), role: tidy(a[2]) }
+  const b = line.match(/^(.{3,80}?)\s+hiring\s+at\s+(.{2,40})$/i)
+  return b ? { company: tidy(b[2]), role: tidy(b[1]) } : null
+}
+
+/** "EY Techathon", "TATA Crucible Campus Quiz": the event carries the name of who runs it */
+const knownStart = (title: string) => {
+  const word = title.split(/\s+/)[0]
+  return siteOf(word) ? spelled(word) : ""
+}
+
+const HAS_LINK = /https?:\/\/\S+/
+/** A post with several jobs becomes one post per job, each with its own link. */
+function splitJobs(post: Post): Post[] {
+  const jobs: { title: string; url: string }[] = []
+  const rest: string[] = []
+  post.lines.forEach((raw, i) => {
+    const url = raw.match(HAS_LINK)?.[0]
+    const label = raw.slice(0, url ? raw.indexOf(url) : undefined).replace(/[\s:–-]+$/, "")
+    if (!url || NOT_APPLY.test(url)) return void rest.push(raw)
+    const own = /^\W*(apply|registration|register|job|direct)?\s*(here|now|link)?\W*(link)?$/i.test(label) || /\b(apply|link)\b/i.test(label)
+    const title = own ? (post.lines[i - 1]?.match(/^\d+[.)]\s*(.{4,90})$/)?.[1] ?? "") : label.replace(/^\d+[.)]\s*/, "")
+    if (title.length >= 4) jobs.push({ title, url })
+    else rest.push(raw)
+  })
+  if (jobs.length < 2) return [post]
+  const shared = rest.filter(l => !/^\d+[.)]\s/.test(l))
+  return jobs.map((j, i) => ({ ...post, id: `${post.id}-${i + 1}`, lines: [...shared, `Role: ${j.title}`, `Apply Link: ${j.url}`], links: [j.url] }))
+}
+
+function toOpportunity(post: Post, handle: string): Opportunity | null {
   const { lines, posted } = post
-  if (/ pinned «/.test(lines[0] || "") || / pinned /.test(lines[0] || "")) return null
+  if (/ pinned /.test(lines[0] || "") || GIG.test(lines.join("\n"))) return null
+  if (/\b(expired|applications? closed|no longer (open|accepting))\b/i.test(lines.slice(0, 2).join(" "))) return null
 
   // "Key : Value" fields
   const field: Record<string, string> = {}
   for (const line of lines) {
-    const m = clean(line).match(/^([A-Za-z][A-Za-z /&()-]{1,30}?)\s*:\s*(.+)$/)
-    if (m) field[m[1].toLowerCase().trim()] = m[2].trim()
+    const m = clean(line).replace(/^[•▪●*\s-]+/, "").match(/^([A-Za-z][A-Za-z /&()-]{1,30}?)\s*:\s*(.+)$/)
+    if (m) field[m[1].toLowerCase().trim()] = m[2].replace(/^[*\s]+/, "").trim()
   }
   const get = (...keys: string[]) => keys.map(k => field[k]).find(Boolean)
 
+  const head = lines.map(l => headline(clean(l))).find(Boolean)
+  if (head?.role && !field.role) field.role = head.role
+  if (head && !get("company", "company name")) field.company = head.company
+
   // Announcements about the channel itself have none of the fields a listing has
-  if (!get("company", "organisation", "organization", ...TITLE_KEYS, ...WHO_KEYS)) return null
+  if (!get("company", "company name", "organisation", "organization", ...TITLE_KEYS, ...WHO_KEYS)) return null
 
   // The link to apply: the "Apply Link" line, else the first link that isn't a community/social link
-  const applyLine = lines.find(l => /apply|register|registration link|link to apply/i.test(l) && /https?:\/\//.test(l))
-  const applyUrl =
+  const applyLine = lines.find(l => /apply|register|registration|link/i.test(l) && !NOT_APPLY.test(l.match(HAS_LINK)?.[0] ?? "") && /https?:\/\//.test(l))
+  const found =
     applyLine?.match(/https?:\/\/\S+/)?.[0] ||
     post.links.find(l => /^https?:\/\//.test(l) && !NOT_APPLY.test(l))
-  if (!applyUrl || NOT_APPLY.test(applyUrl)) return null
+  if (!found || NOT_APPLY.test(found)) return null
+  const applyUrl = withoutTracking(found)
 
-  const company = get("company", "organisation", "organization", "organizer")
+  const company = spelled(get("company", "company name", "organisation", "organization", "organizer") || "")
   const role = get(...TITLE_KEYS)
-  const firstLine = clean(lines.find(l => !/few (hours|days) left|last date|closing|hurry|^📌/i.test(l) && !/:\s*(\S|$)/.test(l) && !CHATTER.test(l) && !/^[^\p{L}]*rewards\b/iu.test(l)) || "")
-  const title = (role || firstLine || "").replace(/\s+/g, " ").slice(0, 120)
-  if (title.length < 4) return null
-  const organizer = company || title.match(/\bby\s+([A-Z][\w&.\- ]{1,30}?)(?:\s*\(|$)/)?.[1]?.trim() || "" // links.ts looks it up
+  const firstLine = clean(lines.find(l => !/few (hours|days) left|\d+ days? (left|to go)|last date|closing|hurry|^📌/i.test(l) && !/:\s*(\S|$)/.test(l) && !CHATTER.test(l) && !/^[^\p{L}]*rewards\b/iu.test(l)) || "")
+  let title = (role || firstLine || "").replace(/\s+/g, " ").replace(/^hiring via\s+/i, "").replace(/\s+roles?(?=\s*(\(|$))/i, "").slice(0, 120).trim()
+  if (/^interns?$/i.test(title)) title = "Internship"
+  if (title.length < 4 || NOT_ENTRY_LEVEL.test(title)) return null
+  const organizer = company || title.match(/\b(?:by|in collab(?:oration)? with)\s+([A-Z][\w&.\- ]{1,30}?)(?:\s*\(|$)/)?.[1]?.trim() || knownStart(title) // else links.ts looks it up
 
   const all = `${title} ${lines.join(" ")}`
   const roleText = `${title} ${get("role", "position") || ""}`
@@ -135,7 +181,7 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
   if (/scholarship/i.test(roleText)) category = "Scholarships"
   else if (/hackathon/i.test(roleText)) category = "Hackathons"
   else if (Object.keys(field).some(k => /^(challenge|contest|competition|quiz)/.test(k)) || /\b(challenge|contest|competition|quiz)\b/i.test(roleText)) category = "Coding Competitions"
-  else if (/\bintern(ship)?\b|student researcher/i.test(roleText)) category = "Internships"
+  else if (/\bintern(ship)?\b|\binterns\b|apprentice(ship)?|student researcher/i.test(roleText)) category = "Internships"
   else if (get("role", "position")) category = "Jobs"
   else if (/fellowship/i.test(roleText)) category = "Fellowships"
   else category = "Student Programs"
@@ -147,6 +193,8 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
   if (dl) deadline = parseDay(dl, posted)
   const timeline = get("event timeline", "timeline", "dates", "registration")
   if (!deadline && timeline) deadline = parseDay(timeline.split(/\s+(?:-|–|to)\s+/).pop() || "", posted)
+  const left = all.match(/\b(\d{1,2}) days? (left|to go)\b/i)?.[1]
+  if (!deadline && left) deadline = new Date(posted.getTime() + Number(left) * DAY)
   if (!deadline && /few hours left|last day|closes today|ends today/i.test(all)) deadline = new Date(posted.getTime() + DAY)
   if (!deadline) {
     estimated = true
@@ -167,7 +215,7 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
   const perks = rewards ? [] : lines.filter(l => /^[•▪●*-]\s*\S/.test(l) && !CHATTER.test(l)).map(l => l.replace(/^[•▪●*-]\s*/, ""))
   if (!rewards && perks.length) rewards = perks.find(l => /₹|\$|inr|cash|lakh/i.test(l)) || perks[0]
   const duration = get("duration", "internship duration")
-  const pay = get("stipend", "salary", "ctc", "package")
+  const pay = get("stipend", "expected stipend", "salary", "ctc", "expected ctc", "ctc expectd", "package", "pay", "compensation")
 
   const ageDays = (Date.now() - posted.getTime()) / DAY
   const num = post.id.split("/")[1]
@@ -183,14 +231,14 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
   ].filter(Boolean)
 
   return {
-    id: `tg-${channel.handle}-${num}`,
-    title: company && role && !role.toLowerCase().includes(company.toLowerCase()) ? `${role}` : title,
-    slug: `tg-${channel.handle}-${num}`,
+    id: `tg-${handle}-${num}`,
+    title,
+    slug: `tg-${handle}-${num}`,
     description: summary.join(". ") || "Open the official page for the details.",
     full_description: details.join("\n") || undefined,
     category,
     organizer,
-    organizer_logo: logoFor(organizer),
+    organizer_logo: companyLogo(organizer),
     official_url: applyUrl,
     application_url: applyUrl,
     location: location || (category === "Internships" || category === "Jobs" ? "India" : "Online"),
@@ -204,7 +252,7 @@ function toOpportunity(post: Post, channel: { handle: string }): Opportunity | n
     status: "Active",
     source_name: organizer,
     source_url: applyUrl,
-    external_id: `tg-${channel.handle}-${num}`,
+    external_id: `tg-${handle}-${num}`,
     is_featured: false,
     is_curated: true,
     is_paid: !!(rewards || pay),
@@ -226,35 +274,40 @@ async function getPage(url: string, init: RequestInit): Promise<string> {
   return res.text()
 }
 
-/** Recent opportunities from the configured public Telegram channels. */
+async function readChannel(handle: string): Promise<Post[]> {
+  // The newest page is always read fresh, so a new post is here within a minute or two, and a deleted one is gone
+  const newest = await getPage(`https://t.me/s/${handle}`, { cache: "no-store" })
+  const first = parsePage(newest, handle)
+  // Older pages hardly change. Fixed steps of 20 keep their addresses, and so the cache, the same between posts
+  const ids = [...newest.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map(m => Number(m[1]))
+  const start = ids.length ? Math.ceil(Math.min(...ids) / 20) * 20 : 0
+  const older = await Promise.all(
+    Array.from({ length: OLDER_PAGES }, (_, i) => start - i * 20).filter(n => n > 0).map(n =>
+      getPage(`https://t.me/s/${handle}?before=${n}`, { next: { revalidate: 3600 } })
+        .then(h => parsePage(h, handle))
+        .catch(() => [] as Post[])
+    )
+  )
+  // The fresh page wins over a saved copy of the same post
+  const byId = new Map([...older.flat(), ...first].map(p => [p.id, p]))
+  return [...byId.values()]
+}
+
+const lastRead = new Map<string, Post[]>()
+
+/** Recent opportunities from the configured public Telegram channels, newest first. */
 export async function fromTelegram(): Promise<Opportunity[]> {
-  const out: Opportunity[] = []
-  for (const channel of TELEGRAM_CHANNELS) {
-    // The newest page is always read fresh, so a new post is here within a minute or two
-    const newest = await getPage(`https://t.me/s/${channel.handle}`, { cache: "no-store" })
-    const first = parsePage(newest, channel.handle)
-    // Older pages hardly change. Fixed steps of 20 keep their addresses, and so the cache, the same between posts
-    const ids = [...newest.matchAll(/data-post="[^"/]+\/(\d+)"/g)].map(m => Number(m[1]))
-    const start = ids.length ? Math.ceil(Math.min(...ids) / 20) * 20 : 0
-    const older = (await Promise.all(
-      Array.from({ length: OLDER_PAGES }, (_, i) => start - i * 20).filter(n => n > 0).map(n =>
-        getPage(`https://t.me/s/${channel.handle}?before=${n}`, { next: { revalidate: 3600 } })
-          .then(h => parsePage(h, channel.handle))
-          .catch(() => [] as Post[])
-      )
-    )).flat()
-    const seen = new Set<string>()
-    // Newest first, so a repost keeps its latest copy
-    for (const post of [...first, ...older].sort((a, b) => b.posted.getTime() - a.posted.getTime())) {
-      if (Date.now() - post.posted.getTime() > MAX_AGE_DAYS * DAY) continue
-      const o = toOpportunity(post, channel)
-      if (!o) continue
-      const key = `${o.organizer}|${o.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "")
-      if (seen.has(key) || seen.has(o.application_url)) continue
-      seen.add(key)
-      seen.add(o.application_url)
-      out.push(o)
-    }
-  }
-  return out
+  // One channel that can't be reached must not take the others down: its last posts stay
+  const read = await Promise.allSettled(TELEGRAM_CHANNELS.map(async handle => {
+    const posts = await readChannel(handle)
+    if (posts.length) lastRead.set(handle, posts)
+  }))
+  if (!lastRead.size) throw new Error(String((read.find(r => r.status === "rejected") as PromiseRejectedResult | undefined)?.reason ?? "no posts"))
+  return [...lastRead]
+    .flatMap(([handle, posts]) => posts
+      .filter(p => Date.now() - p.posted.getTime() < MAX_AGE_DAYS * DAY)
+      .flatMap(splitJobs)
+      .map(p => toOpportunity(p, handle)))
+    .filter(o => o !== null)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 }

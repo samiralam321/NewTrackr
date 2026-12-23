@@ -24,6 +24,7 @@ const OFF_TOPIC_EVENT =
 const MIN_POPULARITY: Record<string, number> = {
   Devpost: 400, // registrations
   Unstop: 90, // registrations x 3 + views / 200
+  Devfolio: 100, // people taking part
 }
 
 // Small events are worth it when a well-known college or community runs them
@@ -31,6 +32,17 @@ const KNOWN_HOST = /\b(iit|nit|iiit|bits|indian institute of|national institute 
 // Employers worth showing even when the listing doesn't mention the pay
 const KNOWN_EMPLOYER = /\b(google|microsoft|amazon|aws|apple|meta|nvidia|ibm|oracle|samsung|adobe|visa|phonepe|flipkart|atlassian|salesforce|intel|cisco|uber|zomato|swiggy|razorpay|cred|paytm|deloitte|accenture|infosys|tcs|wipro|goldman|jp ?morgan|walmart|qualcomm|rubrik|siemens|thales|paypal|indian army|isro|drdo|tata|reliance|jio|bosch|honeywell|sap|dell|hp|servicenow|zoho|freshworks|meesho|myntra|groww|juspay|zepto)\b/i
 const MIN_STIPEND = 5000 // rupees a month
+
+const MIN_SALARY = 400000 // rupees a year
+
+/** Unstop's jobs for freshers: real tech roles with a stated, decent salary that students do apply to */
+function fresherJob(o: Opportunity): boolean {
+  if (o.source_name !== "Unstop") return true
+  if (!TECH.test(o.title) || NON_TECH_ROLE.test(o.title) || COURSE_SELLER.test(o.organizer) || /\b(senior|sr|lead|manager|head|trainer)\b/i.test(o.title)) return false
+  if (KNOWN_EMPLOYER.test(o.organizer)) return true
+  const amounts = (o.stipend?.match(/\d[\d,]*/g) ?? []).map(n => Number(n.replace(/,/g, "")) * (/month/.test(o.stipend!) ? 12 : 1))
+  return Math.min(...amounts, Infinity) >= MIN_SALARY && amounts.length > 0 && (o.popularity ?? 0) >= 600
+}
 
 /** Paid properly, or by an employer everyone knows. Unpaid "internships" are mostly certificate sellers. */
 function paidInternship(o: Opportunity): boolean {
@@ -43,6 +55,7 @@ function paidInternship(o: Opportunity): boolean {
 function worthwhile(o: Opportunity): boolean {
   const title = o.title
   // Channel posts are already picked for students; only clearly non-tech jobs are left out
+  if (o.is_curated && /\b(speaking|voice|typing|essay)\b/i.test(`${title} ${o.official_url.replace(/[-_/]/g, " ")}`)) return false
   if (o.is_curated) return !["Jobs", "Internships"].includes(o.category) || !NON_TECH_ROLE.test(title) || TECH.test(title)
   const minPop = MIN_POPULARITY[o.source_name]
   if (minPop !== undefined && (o.popularity ?? 0) < minPop) return false
@@ -50,6 +63,8 @@ function worthwhile(o: Opportunity): boolean {
   switch (o.category) {
     case "Internships":
       return TECH.test(title) && !NON_TECH_ROLE.test(title) && !COURSE_SELLER.test(o.organizer) && paidInternship(o)
+    case "Jobs":
+      return fresherJob(o)
     case "Scholarships":
       // Most listed "scholarships" are course promotions; keep only ones with real traction
       return /scholarship|fellowship|grant/i.test(title) && !COURSE_SELLER.test(`${o.organizer} ${title}`) && (o.popularity ?? 0) >= 300
@@ -76,6 +91,7 @@ export function capPerOrganizer(list: Opportunity[]): Opportunity[] {
   const keep = new Set<string>()
   for (const o of sorted) {
     if (o.is_curated) { keep.add(o.id); continue }
+    if (o.source_name === "Devfolio") { keep.add(o.id); continue } // every one is run by another college
     const key = o.organizer.trim().toLowerCase()
     const cap = o.category === "Coding Competitions" ? 6 : 2
     const n = counts.get(key) ?? 0

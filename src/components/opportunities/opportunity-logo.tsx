@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from "react"
-import { iconFrom, logoFor, nearLogo } from "@/lib/opportunities/logos"
+import { companyDomain, iconFrom, logoFor, nearLogo } from "@/lib/opportunities/logos"
 
 interface OpportunityLogoProps {
   /** The organiser's own logo from the source listing */
@@ -15,15 +15,9 @@ interface OpportunityLogoProps {
 }
 
 function siteIcon(url?: string | null): string | null {
-  if (!url) return null
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "")
-    // A link shortener's icon says nothing about who is hiring: show the monogram instead
-    if (/^(bit\.ly|lnkd\.in|tinyurl\.com|forms\.gle|rb\.gy|cutt\.ly|t\.ly|shorturl\.at|goo\.gl|is\.gd|ow\.ly)$/i.test(host)) return null
-    return logoFor(host)
-  } catch {
-    return null
-  }
+  // The icon of a job portal or a link shortener says nothing about who is hiring: show the monogram instead
+  const site = companyDomain(url)
+  return site ? logoFor(site) : null
 }
 
 const TINTS = [

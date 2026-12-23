@@ -1,6 +1,9 @@
 import { keepWorthwhile, capPerOrganizer } from "./quality"
 import { fromTelegram } from "./telegram"
 import { withLinkDetails } from "./links"
+import { fromBoards } from "./boards"
+import { companyLogo } from "../companies"
+import { withoutRepeats } from "../deduplication"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -8,7 +11,9 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  *
  *   Devpost    global hackathons            devpost.com/api/hackathons
  *   Unstop     Indian hackathons, contests,  unstop.com/api/public/opportunity/search-result
- *              internships, scholarships
+ *              internships, fresher jobs, scholarships
+ *   Devfolio   student hackathons            api.devfolio.co/api/search/hackathons
+ *   Boards     jobs from the companies       Greenhouse, Lever, Ashby, amazon.jobs (see boards.ts)
  *   Codeforces upcoming rated rounds         codeforces.com/api/contest.list
  *   CodeChef   upcoming contests             codechef.com/api/list/contests/all
  *   LeetCode   weekly / biweekly contests    leetcode.com/graphql
@@ -24,6 +29,7 @@ export type SourceReport = { name: string; count: number; ok: boolean }
 const REVALIDATE_SECONDS = 1800
 const MEMORY_TTL_MS = 10 * 60 * 1000
 const TELEGRAM_TTL_MS = 15 * 1000 // new posts should show up as soon as they are out
+const BOARDS_TTL_MS = 30 * 60 * 1000
 const TIMEOUT_MS = 15000 // a slow source keeps loading in the background
 const WAIT_MS = 4500 // ...but a request never waits longer than this
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
@@ -154,7 +160,7 @@ async function fromDevpost(): Promise<Opportunity[]> {
       description: `${online ? "Online" : place} hackathon${themes.length ? ` on ${themes.slice(0, 3).join(", ")}` : ""}, hosted by ${org}. Runs ${h.submission_period_dates}.`,
       category: "Hackathons",
       organizer: org,
-      organizer_logo: h.thumbnail_url ? (h.thumbnail_url.startsWith("//") ? `https:${h.thumbnail_url}` : h.thumbnail_url) : faviconFor(h.url),
+      organizer_logo: companyLogo(org) || (h.thumbnail_url ? h.thumbnail_url.replace(/^\/\//, "https://") : faviconFor(h.url)),
       official_url: h.url,
       application_url: h.url,
       location: online ? "Online · Worldwide" : place,
@@ -201,7 +207,7 @@ type UnstopItem = {
   viewsCount?: number
   updated_at?: string
   approved_date?: string
-  jobDetail?: { min_salary?: number | null; max_salary?: number | null; pay_in?: string | null; type?: string | null } | null
+  jobDetail?: { locations?: string[] | null; min_salary?: number | null; max_salary?: number | null; pay_in?: string | null; type?: string | null } | null
   isPaid?: boolean
 }
 
@@ -214,6 +220,9 @@ const UNSTOP_TYPES: { type: string; search?: string; category: (i: UnstopItem) =
   { type: "internships", search: "data", category: () => "Internships" },
   { type: "internships", search: "machine learning", category: () => "Internships" },
   { type: "internships", search: "web", category: () => "Internships" },
+  { type: "jobs", search: "software", category: () => "Jobs" },
+  { type: "jobs", search: "developer", category: () => "Jobs" },
+  { type: "jobs", search: "data", category: () => "Jobs" },
   { type: "scholarships", category: () => "Scholarships" },
 ]
 
@@ -244,6 +253,8 @@ async function fromUnstop(): Promise<Opportunity[]> {
       if (!deadline || new Date(deadline).getTime() < now) continue
       if (i.isPaid) continue // paid-entry events are not what students look for here
       if (/post-?doc|faculty|professor|ph\.?d\b/i.test(i.title)) continue // not student opportunities
+      // Jobs: only the ones a fresh graduate can apply to
+      if (t.type === "jobs" && !(i.filters || []).some(f => /^fresher$/i.test(f.name))) continue
       const org = i.organisation?.name?.trim() || "Unstop"
       const text = stripHtml(i.details || "")
       const cash = (i.prizes || []).reduce((s, p) => s + (Number(p.cash) || 0), 0)
@@ -256,8 +267,11 @@ async function fromUnstop(): Promise<Opportunity[]> {
           : `${inr((jd.max_salary || jd.min_salary)!)}${per}`
       }
       const addr = i.address_with_country_logo
-      const mode = unstopMode(i.region)
-      const place = mode === "Online" ? "Online · India" : [addr?.city?.trim(), addr?.country?.name || "India"].filter(Boolean).join(", ")
+      // Jobs say "online" for the application; where the work happens is in the job's own details
+      const desk = jd?.type === "in_office" || jd?.type === "hybrid"
+      const mode = desk ? (jd!.type === "hybrid" ? "Hybrid" : "Offline") : unstopMode(i.region)
+      const cities = desk ? (jd!.locations ?? []).slice(0, 3).join(", ") : ""
+      const place = cities ? `${cities}, India` : desk ? "India" : mode === "Online" ? "Online · India" : [addr?.city?.trim(), addr?.country?.name || "India"].filter(Boolean).join(", ")
       const eligible = (i.filters || []).filter(f => f.type === "eligible").map(f => f.name)
       const url = i.seo_url || `https://unstop.com/${t.type}`
       out.push({
@@ -268,7 +282,7 @@ async function fromUnstop(): Promise<Opportunity[]> {
         full_description: text.slice(0, 2500),
         category: t.category(i),
         organizer: org,
-        organizer_logo: i.logoUrl2 || i.organisation?.logoUrl || faviconFor(url),
+        organizer_logo: companyLogo(org) || i.logoUrl2 || i.organisation?.logoUrl || faviconFor(url),
         official_url: url,
         application_url: url,
         location: place,
@@ -292,6 +306,73 @@ async function fromUnstop(): Promise<Opportunity[]> {
     }
   }
   return out
+}
+
+// ---------------------------------------------------------------- Devfolio
+
+type DevfolioHackathon = {
+  uuid: string
+  name: string
+  slug: string
+  tagline?: string | null
+  private?: boolean
+  is_online?: boolean
+  city?: string | null
+  country?: string | null
+  starts_at?: string
+  ends_at?: string
+  participants_count?: number
+  themes?: { name: string }[]
+  hackathon_setting?: { reg_starts_at?: string; reg_ends_at?: string; logo?: string | null; subdomain?: string }
+}
+
+async function fromDevfolio(): Promise<Opportunity[]> {
+  const data = await getJson<{ hits: { hits: { _source: DevfolioHackathon }[] } }>("https://api.devfolio.co/api/search/hackathons", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "application_open", from: 0, size: 40 }),
+  })
+  const day = (v?: string) => v && new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+  return (data.hits?.hits || []).map(h => h._source).filter(h => {
+    const closes = Date.parse(h.hackathon_setting?.reg_ends_at || "")
+    // Abroad and on site is out of reach for most
+    return !h.private && closes > Date.now() && (h.is_online || !h.country || h.country === "India")
+  }).map(h => {
+    const set = h.hackathon_setting!
+    const url = `https://${set.subdomain || h.slug}.devfolio.co/`
+    const place = h.is_online ? "Online" : [h.city?.trim(), "India"].filter(Boolean).join(", ")
+    const id = `devfolio-${h.uuid.slice(0, 12)}`
+    return {
+      id,
+      title: h.name.trim(),
+      slug: id,
+      description: [h.tagline?.trim(), `${h.is_online ? "Online hackathon" : `Hackathon in ${place}`}, ${day(h.starts_at)} to ${day(h.ends_at)}`].filter(Boolean).join(". ").replace(/([.!?])\. /g, "$1 "),
+      category: "Hackathons",
+      organizer: "Devfolio",
+      organizer_logo: set.logo || undefined,
+      official_url: url,
+      application_url: url,
+      location: place,
+      mode: h.is_online ? "Online" : "Offline",
+      eligibility: "Open to students (check the hackathon page for team size and rules).",
+      skills: (h.themes || []).map(t => t.name).slice(0, 6),
+      prize_pool: null,
+      stipend: null,
+      registration_deadline: new Date(set.reg_ends_at!).toISOString(),
+      start_date: h.starts_at,
+      end_date: h.ends_at,
+      status: "Active",
+      source_name: "Devfolio",
+      source_url: url,
+      external_id: id,
+      is_featured: (h.participants_count ?? 0) >= 1500,
+      is_paid: false,
+      popularity: h.participants_count ?? 0,
+      last_verified_at: nowIso(),
+      created_at: safeIso(set.reg_starts_at),
+      updated_at: nowIso(),
+    }
+  })
 }
 
 // ---------------------------------------------------------------- Contests
@@ -406,10 +487,12 @@ async function fromLeetCode(): Promise<Opportunity[]> {
 const SOURCES: { name: string; run: () => Promise<Opportunity[]>; ttl?: number }[] = [
   { name: "Devpost", run: fromDevpost },
   { name: "Unstop", run: fromUnstop },
+  { name: "Devfolio", run: fromDevfolio },
+  { name: "Boards", run: fromBoards, ttl: BOARDS_TTL_MS },
   { name: "Codeforces", run: fromCodeforces },
   { name: "CodeChef", run: fromCodeChef },
   { name: "LeetCode", run: fromLeetCode },
-  { name: "Picks", run: () => fromTelegram().then(withLinkDetails), ttl: TELEGRAM_TTL_MS },
+  { name: "Picks", run: () => fromTelegram().then(withLinkDetails).then(withoutRepeats), ttl: TELEGRAM_TTL_MS },
 ]
 
 function refresh(name: string, run: () => Promise<Opportunity[]>): Promise<Opportunity[]> {
@@ -452,7 +535,8 @@ export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sou
   const picked = new Set(results.flatMap(r => r.data).filter(o => o.is_curated).map(o => o.official_url.match(/unstop\.com\/.*-(\d{5,})/)?.[1]).filter(Boolean))
   const kept = results.map(r => ({ ...r, data: keepWorthwhile(r.data).filter(o => o.is_curated || !picked.has(o.id.replace("unstop-", ""))) }))
   return {
-    data: capPerOrganizer(kept.flatMap(r => r.data)),
+    // A channel's copy first, then the company's own, so what stays is the one with the most to say
+    data: capPerOrganizer(withoutRepeats(kept.flatMap(r => r.data).sort((a, b) => Number(!!b.is_curated) - Number(!!a.is_curated)))),
     sources: kept.map(r => ({ name: r.name, count: r.data.length, ok: r.ok })),
     fetchedAt: Math.min(...results.map(r => r.at)),
   }

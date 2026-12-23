@@ -5,7 +5,7 @@ import { uploadFile } from "@/lib/upload"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
 import { layoutWidth } from "@/lib/layout-width"
-import { useEffect, useMemo, useState, useRef, Suspense } from "react"
+import { useCallback, useEffect, useMemo, useState, useRef, Suspense } from "react"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto } from "@/lib/photo-check"
 import { blockedUsers, hideUser, onHiddenUsers, removePicture } from "@/lib/post-actions"
@@ -17,6 +17,7 @@ import { Search, MailPlus, Loader2, Trash2, X, User, ImageIcon } from "lucide-re
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
 import { liveChannel } from "@/lib/live"
+import { NewChatCard } from "@/components/messages/new-chat-card"
 import { ChatView } from "@/components/messages/chat-view"
 import { SlidingRows } from "@/components/messages/chat-motion"
 import { MAX_PICKED, chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage, syncMessages } from "@/lib/chat-message"
@@ -30,6 +31,7 @@ import { validateFileSecurity, IMAGE_UPLOAD_CONSTRAINTS } from "@/lib/security/a
 type Profile = {
   id: string
   full_name: string
+  username?: string | null
   avatar_url: string
   college?: string
   consistency_score?: number
@@ -108,8 +110,8 @@ function MessagesContent() {
   const [messages, setMessages] = useState<Message[]>([])
   const [hasOlder, setHasOlder] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
-  const [directorySearchQuery, setDirectorySearchQuery] = useState("")
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
+  const closeNewChat = useCallback(() => setIsNewChatOpen(false), [])
   const [latestMessages, setLatestMessages] = useState<Record<string, Message>>({})
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
   const [isLoadingConvos, setIsLoadingConvos] = useState(true)
@@ -292,7 +294,6 @@ function MessagesContent() {
   }, [selectedUser])
 
   useBackToClose(!!selectedImageModal, () => setSelectedImageModal(null))
-  useBackToClose(isNewChatOpen, () => setIsNewChatOpen(false))
 
   const selectUserAndUrl = (user: Profile | null) => {
     if (selectedUser?.id === user?.id) return
@@ -324,7 +325,7 @@ function MessagesContent() {
     try {
       let query = supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
+        .select('id, full_name, username, avatar_url, college, consistency_score, last_post_date')
         .order('consistency_score', { ascending: false })
         .limit(60)
       
@@ -1186,6 +1187,12 @@ function MessagesContent() {
       return timeB - timeA
     })
 
+  // For the "New message" card: everyone with a chat, latest first
+  const recentPeople = useMemo(() => {
+    const at = (id: string) => Date.parse(latestMessages[id]?.created_at ?? "") || 0
+    return [...users].sort((a, b) => at(b.id) - at(a.id))
+  }, [users, latestMessages])
+
   // Directory users matching search query (not already in active conversations)
   const directoryMatches = searchQuery.trim() ? allProfiles.filter(p => 
     p.id !== currentUser?.id &&
@@ -1193,19 +1200,10 @@ function MessagesContent() {
     (p.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) || p.college?.toLowerCase().includes(searchQuery.toLowerCase()))
   ) : []
 
-  // Modal directory users
-  const modalFilteredProfiles = allProfiles.filter(p =>
-    p.id !== currentUser?.id &&
-    (!directorySearchQuery.trim() || 
-     p.full_name?.toLowerCase().includes(directorySearchQuery.toLowerCase()) || 
-     p.college?.toLowerCase().includes(directorySearchQuery.toLowerCase()))
-  )
-
   // The rows you can see without scrolling
   const onlineUsers = usePresence([
     selectedUser?.id,
     ...filteredUsers.slice(0, 10).map(u => u.id),
-    ...(isNewChatOpen ? modalFilteredProfiles.slice(0, 8).map(u => u.id) : []),
   ])
 
   return (
@@ -1479,103 +1477,14 @@ function MessagesContent() {
         )}
       </main>
 
-      {/* ──────────────────────────────────────────────────────────────────
-          MODAL: "NEW CHAT" STUDENT DIRECTORY PICKER
-          Allows starting a conversation with ANY student on Trackr
-          ────────────────────────────────────────────────────────────────── */}
-      {isNewChatOpen && (
-        <div 
-          onClick={() => setIsNewChatOpen(false)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-        >
-          <div 
-            onClick={e => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#12111A] border border-gray-100 dark:border-[#22212E] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-150"
-          >
-            {/* Modal Header */}
-            <div className="p-4 border-b border-gray-100 dark:border-[#22212E] flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">New Conversation</h3>
-                <p className="text-[11px] text-gray-400">Choose any student to start messaging</p>
-              </div>
-              <button 
-                onClick={() => setIsNewChatOpen(false)}
-                className="w-7 h-7 rounded-full hover:bg-gray-100 dark:hover:bg-[#1E1D2A] text-gray-400 flex items-center justify-center transition-colors"
-                aria-label="Close dialog"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal Search Input */}
-            <div className="p-3 border-b border-gray-100 dark:border-[#22212E] bg-gray-50/50 dark:bg-[#0B0A10]">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Search students by name or college..."
-                  value={directorySearchQuery}
-                  onChange={e => setDirectorySearchQuery(e.target.value)}
-                  autoFocus
-                  className="w-full pl-8.5 pr-3 py-2 bg-white dark:bg-[#161520] border border-gray-200 dark:border-[#2D2B3B] rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-violet-500 text-gray-900 dark:text-white placeholder:text-gray-400"
-                />
-              </div>
-            </div>
-
-            {/* Student Directory List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-[#181724] p-2">
-              {modalFilteredProfiles.length === 0 ? (
-                <div className="p-8 text-center text-gray-400">
-                  <User className="w-7 h-7 mx-auto mb-2 opacity-40 text-violet-600" />
-                  <p className="text-xs font-semibold">No students found</p>
-                  <p className="text-[11px] mt-0.5">Try searching with a different name or college.</p>
-                </div>
-              ) : (
-                modalFilteredProfiles.map((student) => {
-                  const isOnline = onlineUsers.has(student.id)
-                  return (
-                    <button
-                      key={student.id}
-                      onClick={() => startConversationWith(student)}
-                      className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-violet-50/70 dark:hover:bg-violet-950/20 text-left transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          <img 
-                            src={stillAvatar(student.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(student.full_name || 'User')}&background=7C3AED&color=fff`} 
-                            alt="" 
-                            className="w-10 h-10 rounded-full object-cover border border-gray-100 dark:border-gray-800"
-                          />
-                          {isOnline && (
-                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-[#12111A] rounded-full" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-gray-900 dark:text-white truncate">
-                            {student.full_name}
-                          </div>
-                          <div className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
-                            {student.college || "Trackr Student"}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {liveStreak(student) ? (
-                          <StreakBadge days={liveStreak(student)} className="text-[12px]" />
-                        ) : null}
-                        <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60 px-2.5 py-1 rounded-xl">
-                          Message
-                        </span>
-                      </div>
-                    </button>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <NewChatCard
+        open={isNewChatOpen}
+        onClose={closeNewChat}
+        viewerId={currentUser?.id}
+        recent={recentPeople}
+        students={allProfiles}
+        onPick={startConversationWith}
+      />
 
       {/* Lightbox Modal for Shared Images */}
       {selectedImageModal && (
