@@ -16,8 +16,8 @@ export function streakTier(days: number): Tier {
   return TIERS.find(t => days >= t.min)?.tier || COLD
 }
 
-const OUTER = "M12 1.8C12.7 4.7 14.8 6.3 16.5 8.2C18.5 10.4 19.7 12.7 19.7 15.3C19.7 19.4 16.3 22.2 12 22.2C7.7 22.2 4.3 19.4 4.3 15.3C4.3 12.8 5.4 10.9 7 9.3C7.3 10.9 8.1 12.1 9.4 12.7C9 8.9 10.2 5.1 12 1.8Z"
-const CORE = "M12.1 11.4C13 13.2 15.3 14.4 15.3 17C15.3 19 13.8 20.4 12 20.4C10.2 20.4 8.7 19 8.7 17.2C8.7 15.4 10 14.3 10.8 13.2C11.2 14.1 11.8 14.7 12.5 14.8C12.1 13.7 11.9 12.6 12.1 11.4Z"
+export const FLAME_OUTER = "M12 1.8C12.7 4.7 14.8 6.3 16.5 8.2C18.5 10.4 19.7 12.7 19.7 15.3C19.7 19.4 16.3 22.2 12 22.2C7.7 22.2 4.3 19.4 4.3 15.3C4.3 12.8 5.4 10.9 7 9.3C7.3 10.9 8.1 12.1 9.4 12.7C9 8.9 10.2 5.1 12 1.8Z"
+export const FLAME_CORE = "M12.1 11.4C13 13.2 15.3 14.4 15.3 17C15.3 19 13.8 20.4 12 20.4C10.2 20.4 8.7 19 8.7 17.2C8.7 15.4 10 14.3 10.8 13.2C11.2 14.1 11.8 14.7 12.5 14.8C12.1 13.7 11.9 12.6 12.1 11.4Z"
 
 export function StreakFlame({ days = 1, className = "h-4 w-4" }: { days?: number; className?: string }) {
   const id = useId().replace(/:/g, "")
@@ -30,8 +30,8 @@ export function StreakFlame({ days = 1, className = "h-4 w-4" }: { days?: number
           <stop offset="1" stopColor={t.from} />
         </linearGradient>
       </defs>
-      <path d={OUTER} fill={`url(#sf${id})`} />
-      <path d={CORE} fill={t.core} />
+      <path d={FLAME_OUTER} fill={`url(#sf${id})`} />
+      <path d={FLAME_CORE} fill={t.core} />
     </svg>
   )
 }

@@ -1007,5 +1007,13 @@ html.dim .tab-page { background: #15202b; }
   .nav-pill { transition: none; }
 }
 
+/* The large flame of the streak card catches fire once when the card opens (components/streak/live-flame.tsx) */
+.flame-lit { transform-origin: 50% 92%; animation: flame-lit 720ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes flame-lit {
+  0% { transform: scale(0.55, 0.3); }
+  55% { transform: scale(0.95, 1.16); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .flame-lit { animation: none; } }
 /* Set by SwipePager on the posts a tab will show when it slides in */
 .feed-item[data-near] { content-visibility: visible; }

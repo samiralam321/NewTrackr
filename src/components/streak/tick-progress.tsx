@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { X } from "lucide-react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
+import { LiveFlame } from "@/components/streak/live-flame"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { nudgeWords, quietNudge, takeNudge } from "@/lib/streak-nudge"
@@ -69,21 +70,28 @@ export function StreakStat({ profile, own }: { profile: StreakFields; own: boole
 
 function StreakSheet({ open, onClose, profile }: { open: boolean; onClose: () => void; profile: StreakFields }) {
   const ends = useDayEnd()
+  // A closed sheet stays in the page. The fire goes out once it has slid away, and is lit again the next time.
+  const [glowing, setGlowing] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setGlowing(open), open ? 0 : 500)
+    return () => clearTimeout(t)
+  }, [open])
   const { streak, held, postedToday, ended } = getStreakStatus(profile)
   const gifted = TICKS.find(t => t.level === held && streak < t.days) // the creator's own Blue Tick
   const line = postedToday
     ? `Posted today. Come back tomorrow for day ${streak + 1}.`
     : streak
-      ? `Post ${ends ? `before ${ends}` : "today"} to keep it.`
+      ? `Post ${ends ? `before ${ends.replace(/\s/g, "\u00a0")}` : "today"} to keep it.`
       : ended ? `Your ${ended}-day streak ended. Post today to begin again.` : "Post today for day 1."
   return (
     <BottomSheet open={open} onClose={onClose} label="Your streak" zIndex={300} className="md:max-w-[480px] md:mx-auto">
       <div className="px-5 pt-3 pb-6">
         <div className="flex items-center gap-3.5">
-          <StreakFlame days={streak} className="w-10 h-10 shrink-0" />
+          {/* As wide as the ticks below, so all the names start on one line */}
+          <span className="flex w-10 shrink-0 justify-center -my-1">{open || glowing ? <LiveFlame days={streak} className="w-14 h-14" /> : <StreakFlame days={streak} className="w-14 h-14" />}</span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[20px] leading-6 font-extrabold text-[#0f1419] dark:text-[#e7e9ea] tabular-nums">{streak ? `${streak}-day streak` : "Start your streak"}</h2>
-            <p className="mt-0.5 text-[14px] leading-[19px] text-[#536471] dark:text-[#8b98a5]">{line}</p>
+            <h2 className="text-[21px] leading-[26px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">{streak ? `${streak}-day streak` : "Start your streak"}</h2>
+            <p className="mt-0.5 text-[14px] leading-[19px] text-balance text-[#536471] dark:text-[#8b98a5]">{line}</p>
           </div>
           {!postedToday && <button type="button" onClick={() => { onClose(); writePost() }} className={POST_BUTTON}>Post</button>}
         </div>
@@ -92,7 +100,7 @@ function StreakSheet({ open, onClose, profile }: { open: boolean; onClose: () =>
             const earned = streak >= t.days || held >= t.level
             return (
               <li key={t.level} className="flex items-center gap-3.5 py-2.5">
-                <VerifiedBadge level={t.level} muted={!earned} className="[&_svg]:w-8 [&_svg]:h-8" />
+                <span className="flex w-10 shrink-0 justify-center"><VerifiedBadge level={t.level} muted={!earned} className="[&_svg]:w-8 [&_svg]:h-8" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15.5px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{t.name}</span>
                   <span className="block text-[14px] text-[#536471] dark:text-[#8b98a5]">{t.days} days in a row</span>
