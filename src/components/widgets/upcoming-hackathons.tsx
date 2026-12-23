@@ -76,10 +76,10 @@ export function UpcomingHackathons() {
   }, [])
 
   return (
-    <div className="bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] rounded-2xl overflow-hidden transition-colors">
+    <div className="bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] rounded-[18px] overflow-hidden transition-colors">
       {/* Header */}
-      <div className="px-4 pt-3.5 pb-1 flex items-center justify-between">
-        <h3 className="text-[18px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">
+      <div className="px-[21px] pt-4 pb-1.5 flex items-center justify-between">
+        <h3 className="text-[19px] leading-6 font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">
           Upcoming Hackathons
         </h3>
       </div>
@@ -87,7 +87,7 @@ export function UpcomingHackathons() {
       {/* List */}
       <div>
         {items === null && [0, 1, 2].map(i => (
-          <div key={i} className="px-4 py-3 flex items-center gap-3">
+          <div key={i} className="px-[21px] py-2.5 flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg skeleton-shimmer" />
             <div className="flex-1 space-y-1.5">
               <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />
@@ -96,7 +96,7 @@ export function UpcomingHackathons() {
           </div>
         ))}
         {items !== null && items.length === 0 && (
-          <p className="px-4 py-3 text-[14px] text-[#536471] dark:text-[#71767b]">
+          <p className="px-[21px] py-2.5 text-[14px] text-[#536471] dark:text-[#71767b]">
             No open hackathons right now. Check the Opportunities tab for internships and more.
           </p>
         )}
@@ -106,7 +106,7 @@ export function UpcomingHackathons() {
             href={h.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group cursor-pointer"
+            className="px-[21px] py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0 pr-2">
               <OpportunityLogo src={h.logo} url={h.url} alt={h.organizer} size="sm" />
@@ -136,7 +136,7 @@ export function UpcomingHackathons() {
             window.dispatchEvent(new CustomEvent('switch-feed-tab', { detail: 'opportunities' }))
           }
         }}
-        className="w-full text-left px-4 py-3.5 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors cursor-pointer border-t border-[#eff3f4] dark:border-[#2f3336]/60"
+        className="w-full text-left px-[21px] py-4 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors cursor-pointer border-t border-[#eff3f4] dark:border-[#2f3336]/60"
       >
         Show all opportunities
       </button>

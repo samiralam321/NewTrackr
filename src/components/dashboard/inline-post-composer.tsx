@@ -166,7 +166,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
       const hasAttachment = Boolean(imagePreview || attachedSnippet)
-      const minH = hasAttachment ? 36 : (isFocused ? 64 : 48)
+      const minH = hasAttachment ? 36 : (isFocused ? 72 : 44)
       const calculatedHeight = Math.max(textareaRef.current.scrollHeight, minH)
       textareaRef.current.style.height = `${calculatedHeight}px`
     }
@@ -534,12 +534,12 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      className={`px-3 sm:px-4 py-2.5 sm:py-3.5 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] relative transition-colors ${
+      className={`px-3 sm:px-4 md:px-[18px] py-2.5 sm:py-3.5 md:pb-3 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] relative transition-colors ${
         isDragging ? 'ring-2 ring-violet-500 bg-violet-50/20 dark:bg-violet-950/20' : ''
       }`}
     >
       {/* Main Composer Row: Avatar + Text Input */}
-      <div className="flex items-start gap-2.5 sm:gap-3">
+      <div className="flex items-start gap-2.5 sm:gap-3 md:gap-2.5">
         <img
           src={smallImage(profile?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'Student')}&background=7C3AED&color=fff&size=80`}
           alt="You"
@@ -547,20 +547,20 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
           height={40}
           loading="lazy"
           decoding="async"
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shrink-0 mt-0.5"
+          className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full object-cover shrink-0 mt-0.5 md:mt-0"
         />
 
         <div className="flex-1 min-w-0 relative">
           <textarea
             ref={textareaRef}
-            rows={(imagePreview || attachedSnippet) ? 1 : (isFocused || content.length > 50 ? 3 : 2)}
+            rows={(imagePreview || attachedSnippet) ? 1 : 1}
             value={content}
             onChange={handleTextChange}
             onPaste={handlePaste}
             onFocus={() => setIsFocused(true)}
             placeholder="What did you work on today?"
-            className={`w-full text-[16px] sm:text-[18px] font-normal text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder:text-[#536471] dark:placeholder:text-[#71767b] bg-transparent outline-none border-none resize-none leading-snug overflow-hidden transition-[height] duration-75 ${
-              (imagePreview || attachedSnippet) ? 'min-h-[36px]' : 'min-h-[44px] sm:min-h-[48px]'
+            className={`w-full text-[16px] sm:text-[18px] md:text-[20px] md:leading-7 md:py-2 font-normal text-[#0f1419] dark:text-[#e7e9ea] placeholder:font-normal placeholder:text-[#536471] dark:placeholder:text-[#71767b] bg-transparent outline-none border-none resize-none leading-snug overflow-hidden transition-[height] duration-75 ${
+              (imagePreview || attachedSnippet) ? 'min-h-[36px]' : 'min-h-[44px]'
             }`}
           />
 
@@ -652,7 +652,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
           />
 
           {/* Bottom Action Bar: Image, Tag People, Emoji, Code Snippet */}
-          <div className="flex items-center justify-between pt-2.5 border-t border-[#eff3f4] dark:border-[#2f3336] mt-2 relative">
+          <div className="flex items-center justify-between pt-2.5 border-t border-[#eff3f4] dark:border-[#2f3336] mt-2 md:mt-1.5 md:pt-0 md:border-t-0 md:-ml-2 relative">
             {/* Quick Action Icons: Image Upload, Tag People (@Mention), Emoji Picker, Code Snippet */}
             <div className="flex items-center gap-0.5">
               {/* 1. Image Upload Button */}
@@ -662,7 +662,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 title="Upload image (JPG, PNG, WEBP)"
                 className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${imageFile ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
               >
-                <ImageIcon className="w-[19px] h-[19px]" />
+                <ImageIcon className="w-[19px] h-[19px] md:w-[21px] md:h-[21px]" />
               </button>
 
               {/* 2. Tag People (@Mention) Button */}
@@ -672,7 +672,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 title="Tag people (@mention)"
                 className="p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer"
               >
-                <AtSign className="w-[19px] h-[19px]" />
+                <AtSign className="w-[19px] h-[19px] md:w-[21px] md:h-[21px]" />
               </button>
 
               {/* 3. Emoji Picker Button */}
@@ -684,7 +684,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                   title="Add emoji"
                   className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${showEmojiPicker ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
                 >
-                  <Smile className="w-[19px] h-[19px]" />
+                  <Smile className="w-[19px] h-[19px] md:w-[21px] md:h-[21px]" />
                 </button>
 
                 {/* Emoji Picker Popover */}
@@ -727,7 +727,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                   attachedSnippet ? 'bg-violet-100 dark:bg-violet-950/60 ring-1 ring-violet-300 dark:ring-violet-700' : ''
                 }`}
               >
-                <Code2 className="w-[19px] h-[19px]" />
+                <Code2 className="w-[19px] h-[19px] md:w-[21px] md:h-[21px]" />
               </button>
             </div>
 
@@ -759,7 +759,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                 type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting || (!content.trim() && !imageFile && !attachedSnippet)}
-                className={`px-5 py-2 rounded-full text-[14px] font-bold transition-all duration-150 flex items-center gap-1.5 select-none ${
+                className={`px-5 py-2 md:py-0 md:h-[38px] rounded-full text-[14px] md:text-[16px] font-bold transition-all duration-150 flex items-center gap-1.5 select-none ${
                   content.trim() || imageFile || attachedSnippet
                     ? 'bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-none cursor-pointer'
                     : 'bg-violet-600/40 dark:bg-violet-600/30 text-white/60 dark:text-white/40 cursor-not-allowed shadow-none'

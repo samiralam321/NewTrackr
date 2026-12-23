@@ -305,14 +305,14 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                 if (window.getSelection()?.toString()) return
                 router.push(`/post/${post.id}`)
               }}
-              className="px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+              className="px-4 md:px-[18px] py-3 md:py-3.5 border-b border-[#eff3f4] dark:border-[#2f3336] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
             >
-              <div className="flex gap-3">
+              <div className="flex gap-3 md:gap-2.5">
                 <Link href={author ? `/profile/${author.id}` : '#'} className="shrink-0">
-                  <ProfileImage profile={author} className="w-10 h-10 rounded-full object-cover" />
+                  <ProfileImage profile={author} className="w-10 h-10 md:w-11 md:h-11 rounded-full object-cover" />
                 </Link>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 text-[15px] min-w-0">
+                  <div className="flex items-center gap-1 text-[15px] md:text-[16px] min-w-0">
                     <Link href={author ? `/profile/${author.id}` : '#'} className="font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate hover:underline">
                       {author?.full_name || 'Student'}
                     </Link>
@@ -322,7 +322,7 @@ export function ExploreClient({ initialTag, initialQuery, currentUserId }: { ini
                   </div>
                   <div className="mt-0.5">
                     {s.text && (
-                      <div className="text-[15px] leading-[21px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                      <div className="text-[15px] md:text-[16px] leading-[21px] md:leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                         <RichTextRenderer content={s.text} />
                       </div>
                     )}

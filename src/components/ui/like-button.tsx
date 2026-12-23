@@ -47,7 +47,7 @@ export function LikeButton({
       disabled={disabled}
       aria-pressed={isLiked}
       aria-label={isLiked ? "Unlike" : "Like"}
-      className={`flex items-center gap-1.5 text-[14px] font-medium transition-colors duration-150 cursor-pointer group/btn select-none ${
+      className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium transition-colors duration-150 cursor-pointer group/btn select-none ${
         isLiked
           ? 'text-[#F91880]'
           : 'hover:text-[#F91880] text-[#536471] dark:text-[#71767b]'
@@ -75,7 +75,7 @@ export function LikeButton({
       </ActionTooltip>
 
       {/* Vertical Rolling Counter (Zero-Layout-Shift Grid Stack) */}
-      <div className="relative overflow-hidden h-[20px] min-w-[14px] inline-grid items-center justify-items-center leading-none">
+      <div className={`${likesCount ? "" : "md:invisible"} relative overflow-hidden h-[20px] min-w-[14px] inline-grid items-center justify-items-center leading-none`}>
         {roll.from !== null && (
           <span key={`out-${roll.from}-${likesCount}`} aria-hidden="true" data-way={way} className={`like-roll-out col-start-1 row-start-1 tabular-nums text-[14px] font-medium leading-none block select-none ${isLiked ? 'text-[#F91880]' : 'text-inherit'}`}>{roll.from}</span>
         )}

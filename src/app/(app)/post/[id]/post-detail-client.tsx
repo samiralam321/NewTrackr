@@ -239,7 +239,7 @@ export function PostDetailClient({
               onClick={() => (layoutWidth() < 768 ? openComments(post, { write: true }) : composerRef.current?.focus())}
             >
               <MessageCircle className="w-5 h-5" />
-              <span className="text-[13px]">{commentsCount}</span>
+              <span className={`text-[13px] md:text-[14px] ${commentsCount ? "" : "md:invisible"}`}>{commentsCount}</span>
             </button>
           </ActionTooltip>
 

@@ -966,20 +966,24 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 }
 @media (prefers-reduced-motion:reduce){.message-btn,.follow-btn,.follow-face,.follow-check path{transition:none!important}}
 
+/* The app scrolls inside its columns, never the page itself, so no empty scrollbar strip is kept at the right edge. */
+@media (min-width: 768px) {
+  html:has(> body > [data-app-shell]) { scrollbar-gutter: auto; }
+}
+
 /* Desktop sidebar: the menu spreads out to fill the height between the logo and the Post button, up to a
    comfortable maximum, and tightens on short screens so the profile card at the bottom always fits. */
 .side-nav {
   flex: 1 1 0;
-  max-height: 640px;
-  gap: 2px;
+  max-height: 530px;
   justify-content: space-between;
 }
 .side-item {
   flex: 1 0 38px;
-  max-height: 50px;
+  max-height: 53px;
   padding-block: 0;
 }
-.side-post { margin-block: 12px 14px; }
+.side-post { margin-block: 14px; }
 @media (max-height: 710px) {
   .side-post { margin-block: 8px; }
   .side-post button { height: 44px; }

@@ -172,7 +172,7 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
         onReselect={scrollToFeedTop}
         label="Feeds"
         barRef={barRef}
-        className="mobile-chrome absolute! md:relative! top-[52px] md:top-0 inset-x-0 z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336]"
+        className="mobile-chrome absolute! md:relative! top-[52px] md:top-0 inset-x-0 md:pr-12 md:[&>button]:h-[60px] md:[&>button]:px-3 lg:[&>button]:px-1.5 xl:[&>button]:px-3 md:[&>button]:text-[16px] lg:[&>button]:text-[15px] xl:[&>button]:text-[16px] z-20 bg-white/85 dark:bg-black/80 backdrop-blur-xl border-b border-[#eff3f4] dark:border-[#2f3336]"
       />
       <div ref={boxRef} className="flex-1 min-h-0">
         <SwipePager index={index} onIndexChange={i => openTab(TABS[i].id)} barRef={barRef} instantRef={instantRef} panelClassName="pt-[106px] md:pt-0">

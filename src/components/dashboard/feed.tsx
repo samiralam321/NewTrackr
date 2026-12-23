@@ -779,11 +779,11 @@ export function Feed({
                 )}
 
                 <article 
-                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 pt-3 pb-1 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 md:px-[18px] pt-3 md:pt-3.5 pb-1 md:pb-2 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
               {post.is_repost && !!post.reposters?.length && (
-                <div className="flex items-center gap-2 text-[13px] font-bold leading-4 text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6">
+                <div className="flex items-center gap-2 text-[13px] font-bold leading-4 text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6 md:ml-7 md:gap-2.5 md:text-[14px]">
                   <Repeat2 className="w-4 h-4 stroke-[2.4] shrink-0" />
                   <Link 
                     href={`/profile/${post.reposters[0].id}`}
@@ -795,12 +795,12 @@ export function Feed({
                 </div>
               )}
 
-              <div className="flex gap-2.5 sm:gap-3 text-left w-full">
+              <div className="flex gap-2.5 sm:gap-3 md:gap-2.5 text-left w-full">
                 {/* Left Column: Author Avatar */}
                 <Link href={`/profile/${post.user_id}`} className="shrink-0 group">
                   <img 
                     src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : smallImage(post.profiles?.avatar_url, 128)) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
-                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
+                    className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
                     alt={post.profiles?.full_name || "Author"} 
                     width={40} 
                     height={40} 
@@ -812,24 +812,24 @@ export function Feed({
                 {/* Right Column: Post Body, Header, Media, Actions */}
                 <div className="flex-1 min-w-0">
                 {/* Twitter-style Header Line: Name · @Handle · Time · Category */}
-                <div className="flex items-center justify-between gap-1 w-full min-w-0 h-5 mb-0.5">
+                <div className="flex items-center justify-between gap-1 w-full min-w-0 h-5 md:h-[22px] mb-0.5">
                   <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden flex-nowrap">
                     <Link 
                       href={`/profile/${post.user_id}`} 
-                      className="text-[15px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
+                      className="text-[15px] md:text-[16px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
                     >
                       {post.profiles?.full_name || 'Anonymous User'}
                     </Link>
                     <span className="shrink-0 flex items-center">
                       <VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles)} nameOrHandle={post.profiles} size="sm" />
                     </span>
-                    <span className="text-[13px] sm:text-[14px] text-[#536471] dark:text-[#71767b] font-normal truncate shrink min-w-[20px] max-w-full">
+                    <span className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal truncate shrink min-w-[20px] max-w-full">
                       {getUserHandle(post.profiles)}
                     </span>
-                    <span className="text-[#536471] dark:text-[#71767b] text-[13px] sm:text-[14px] font-normal shrink-0 select-none">·</span>
+                    <span className="text-[#536471] dark:text-[#71767b] text-[13px] sm:text-[14px] md:text-[16px] font-normal shrink-0 select-none">·</span>
                     <Link 
                       href={`/post/${post.id}`}
-                      className="text-[13px] sm:text-[14px] text-[#536471] dark:text-[#71767b] font-normal hover:underline shrink-0 whitespace-nowrap"
+                      className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal hover:underline shrink-0 whitespace-nowrap"
                       title={formatFullDateTime(post.created_at)}
                       suppressHydrationWarning
                       onClick={(e) => e.stopPropagation()}
@@ -912,7 +912,7 @@ export function Feed({
                 
                 {/* Compact, Optimized Post Image Attachment (Twitter standard) */}
                 {post.image_url && (
-                  <div className="mt-2 mb-0.5 w-fit max-w-full sm:max-w-[504px]">
+                  <div className="mt-2 md:mt-3 mb-0.5 w-fit max-w-full sm:max-w-[504px] md:max-w-full">
                     <div 
                       className="rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] bg-black/[0.02] dark:bg-white/[0.02] cursor-pointer hover:opacity-95 transition-all shadow-2xs group/img inline-block w-fit max-w-full" 
                       onClick={() => setPreviewImageUrl(post.image_url!)}
@@ -920,7 +920,7 @@ export function Feed({
                       <img 
                         src={smallImage(post.image_url, 1080)}
                         alt="Post attachment" 
-                        className="block w-auto max-w-full h-auto max-h-[260px] sm:max-h-[320px] object-contain rounded-2xl transition-transform duration-150 group-hover/img:scale-[1.005]" 
+                        className="block w-auto max-w-full h-auto max-h-[260px] sm:max-h-[320px] md:max-h-[440px] object-contain rounded-2xl transition-transform duration-150 group-hover/img:scale-[1.005]" 
                         loading="lazy" 
                         decoding="async" 
                       />
@@ -939,19 +939,19 @@ export function Feed({
                 )}
                   
                 {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
-                <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2">
+                <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2 md:mt-2 md:mb-0 md:max-w-none md:-mr-2 md:grid md:grid-cols-[1fr_1fr_1fr_auto_auto] md:justify-items-start md:gap-x-1">
                   {/* Comment */}
                   <button 
                     onClick={() => openComments(post)} 
                     aria-label={`Comments, ${(post as any).comments_count || 0}`}
-                    className="flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
                   >
                     <ActionTooltip label="Comment">
                       <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
                         <MessageCircle className="w-[19px] h-[19px]" />
                       </div>
                     </ActionTooltip>
-                    <span className="text-[14px] font-medium leading-none">{(post as any).comments_count || 0}</span>
+                    <span className={`text-[14px] font-medium leading-none ${(post as any).comments_count ? "" : "md:invisible"}`}>{(post as any).comments_count || 0}</span>
                   </button>
 
                   {/* Twitter/X Style Repost & Quote Button */}
@@ -969,7 +969,7 @@ export function Feed({
                     onClick={() => toggleBookmark(post.id, post.user_has_bookmarked || false)} 
                     aria-label={post.user_has_bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     aria-pressed={!!post.user_has_bookmarked}
-                    className={`flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${
+                    className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${
                       post.user_has_bookmarked ? 'text-violet-600 dark:text-violet-400' : ''
                     }`}
                   >
@@ -984,7 +984,7 @@ export function Feed({
                   <button 
                     onClick={() => handleSharePost(post)}
                     aria-label="Share post" 
-                    className="flex items-center gap-1.5 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
                   >
                     <ActionTooltip label="Share">
                       <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">

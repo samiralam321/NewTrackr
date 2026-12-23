@@ -14,9 +14,9 @@ export interface FeedPostSkeletonProps {
  */
 export function FeedPostSkeleton({ withImage = false }: FeedPostSkeletonProps) {
   return (
-    <div className="px-3 sm:px-4 py-3 border-b border-(--post-line) flex gap-2.5 sm:gap-3 text-left w-full bg-white dark:bg-[#000000]">
+    <div className="px-3 sm:px-4 md:px-[18px] py-3 md:py-3.5 border-b border-(--post-line) flex gap-2.5 sm:gap-3 md:gap-2.5 text-left w-full bg-white dark:bg-[#000000]">
       {/* 1. Simple circular gray avatar placeholder */}
-      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#E8EAED] dark:bg-[#1f2328] skeleton-shimmer shrink-0" />
+      <div className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-[#E8EAED] dark:bg-[#1f2328] skeleton-shimmer shrink-0" />
 
       {/* 2. Text lines */}
       <div className="flex-1 min-w-0 space-y-2 py-0.5">
@@ -64,13 +64,13 @@ export function DashboardSkeleton() {
       {/* Central Timeline Column — starts exactly where actual feed starts */}
       <main 
         id="main-feed-container" 
-        className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] flex flex-col bg-white dark:bg-[#000000] shrink-0"
+        className="flex-1 min-w-0 max-w-[640px] md:max-w-[660px] h-full overflow-y-auto no-scrollbar border-r border-[#eff3f4] dark:border-[#2f3336] flex flex-col bg-white dark:bg-[#000000] shrink-0"
       >
         <FeedListSkeleton count={5} />
       </main>
 
       {/* Right Sidebar — kept in original position and width */}
-      <div className="w-[360px] xl:w-[390px] 2xl:w-[410px] h-full overflow-y-auto no-scrollbar hidden lg:flex flex-col bg-white dark:bg-[#000000] shrink-0">
+      <div className="w-[320px] xl:w-[clamp(370px,29vw,440px)] h-full overflow-y-auto no-scrollbar hidden lg:flex flex-col bg-white dark:bg-[#000000] shrink-0">
         <RightSidebar />
       </div>
     </div>

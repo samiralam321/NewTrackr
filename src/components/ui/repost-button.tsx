@@ -47,7 +47,7 @@ export function RepostButton({ post, currentUserId }: { post: Post; currentUserI
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${reposted ? 'Reposted' : 'Repost or quote'}, ${count} ${count === 1 ? 'share' : 'shares'}`}
-        className={`flex items-center gap-1.5 text-[14px] font-medium transition-colors cursor-pointer group/btn select-none ${
+        className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium transition-colors cursor-pointer group/btn select-none ${
           reposted ? 'text-[#00ba7c]' : 'text-[#536471] dark:text-[#71767b] hover:text-[#00ba7c] dark:hover:text-[#00ba7c]'
         }`}
       >
@@ -60,7 +60,7 @@ export function RepostButton({ post, currentUserId }: { post: Post; currentUserI
             />
           </span>
         </ActionTooltip>
-        <span className="relative overflow-hidden h-[18px] min-w-[12px] leading-[18px] tabular-nums text-left">
+        <span className={`${count ? "" : "md:invisible"} relative overflow-hidden h-[18px] min-w-[12px] leading-[18px] tabular-nums text-left`}>
           <span key={count} className={pop ? 'repost-count block' : 'block'}>{compact(count)}</span>
         </span>
       </button>

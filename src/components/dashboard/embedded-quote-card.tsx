@@ -87,11 +87,11 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
       onKeyDown={e => { if (interactive && e.key === 'Enter' && e.target === e.currentTarget) open() }}
       className={`${shell} ${interactive ? 'cursor-pointer transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.03] active:bg-black/[0.04] dark:active:bg-white/[0.05]' : ''}`}
     >
-      <div className="px-3 pt-2.5 pb-3">
-        <div className="flex items-center gap-1 min-w-0 text-[14px] leading-5">
+      <div className="px-3 md:px-3.5 pt-2.5 pb-3">
+        <div className="flex items-center gap-1 min-w-0 text-[14px] md:text-[16px] leading-5">
           <AuthorLink href={interactive ? `/profile/${post.user_id}` : null} className="flex items-center gap-1.5 min-w-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
-            <img src={avatar} alt="" width={20} height={20} className="w-5 h-5 rounded-full object-cover shrink-0" loading="lazy" decoding="async" />
+            <img src={avatar} alt="" width={20} height={20} className="w-5 h-5 md:w-6 md:h-6 rounded-full object-cover shrink-0" loading="lazy" decoding="async" />
             <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{name}</span>
           </AuthorLink>
           <span className="shrink-0 flex"><VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles)} nameOrHandle={post.profiles} size="xs" /></span>
@@ -104,7 +104,7 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
         </div>
 
         {text && (
-          <p className={`mt-1 text-[15px] leading-[1.4] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere] ${long && !expanded ? 'line-clamp-5' : ''}`}>{text}</p>
+          <p className={`mt-1 text-[15px] md:text-[16px] leading-[1.4] md:leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere] ${long && !expanded ? 'line-clamp-5' : ''}`}>{text}</p>
         )}
         {long && interactive && (
           <button

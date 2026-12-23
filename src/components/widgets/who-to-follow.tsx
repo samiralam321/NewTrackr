@@ -209,7 +209,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
 
   if (loading && users.length === 0) {
     return (
-      <div className="bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] rounded-2xl p-4 animate-pulse">
+      <div className="bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] rounded-[18px] p-4 animate-pulse">
         <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/3 mb-4"></div>
         <div className="space-y-3">
           {[1, 2, 3].map(i => (
@@ -229,10 +229,10 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
   if (users.length === 0) return null
 
   return (
-    <div className="bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] rounded-2xl overflow-hidden transition-colors">
+    <div className="bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] rounded-[18px] overflow-hidden transition-colors">
       {/* Header */}
-      <div className="px-4 pt-3.5 pb-1 flex items-center justify-between">
-        <h3 className="text-[18px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">
+      <div className="px-[21px] pt-4 pb-1.5 flex items-center justify-between">
+        <h3 className="text-[19px] leading-6 font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">
           Who to follow
         </h3>
       </div>
@@ -249,7 +249,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
           return (
             <div
               key={user.id}
-              className="px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group"
+              className="px-[21px] py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group"
             >
               <Link
                 href={`/profile/${user.id}`}
@@ -307,7 +307,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
       {/* Footer / Show more */}
       <Link
         href="/explore"
-        className="px-4 py-3.5 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors border-t border-[#eff3f4] dark:border-[#2f3336]/60"
+        className="px-[21px] py-4 text-[14px] font-semibold text-violet-600 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] block transition-colors border-t border-[#eff3f4] dark:border-[#2f3336]/60"
       >
         Show more
       </Link>

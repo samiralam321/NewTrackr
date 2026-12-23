@@ -171,14 +171,14 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
   return (
-    <aside className="w-[260px] xl:w-[285px] 2xl:w-[305px] h-screen sticky top-0 z-30 border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] flex flex-col pt-2 pb-2 px-2.5 xl:px-3 shrink-0 overflow-hidden transition-colors select-none">
+    <aside className="w-[240px] xl:w-[275px] h-screen sticky top-0 z-30 border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-[#000000] flex flex-col pt-2 pb-2 pl-1.5 pr-3.5 shrink-0 overflow-hidden transition-colors select-none">
       {/* Logo */}
       <Link 
         href="/dashboard" 
         prefetch={true} 
         onClick={(e) => handleNavClick(e, '/dashboard')}
         onMouseEnter={() => { try { router.prefetch('/dashboard') } catch {} }}
-        className="flex items-center gap-3 px-3 py-2 mb-2 pt-1 shrink-0 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors w-fit group"
+        className="flex items-center gap-[17px] pl-1.5 pr-4 py-1 mb-3 shrink-0 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors w-fit group"
       >
         <img src="/logo-160.webp" alt="Trackr Logo" className="w-10 h-10 object-contain drop-shadow-xs group-hover:scale-105 transition-transform" />
         <span className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">Trackr</span>
@@ -210,14 +210,14 @@ export function Sidebar({ profile }: { profile?: any }) {
                   }
                 } catch {} 
               }}
-              className={`side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 relative select-none w-fit min-w-[200px] group ${
+              className={`side-item flex items-center gap-[23px] pl-[13px] pr-7 rounded-full transition-colors duration-150 relative select-none w-fit group ${
                 isActive 
-                  ? 'text-violet-600 dark:text-violet-400 font-semibold bg-violet-50/70 dark:bg-violet-950/30' 
-                  : 'text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
+                  ? 'text-violet-600 dark:text-violet-400 font-bold hover:bg-violet-600/[0.07] dark:hover:bg-violet-400/[0.12]' 
+                  : 'text-[#0f1419] dark:text-[#e7e9ea] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
               }`}
             >
               <div className="relative flex items-center justify-center shrink-0">
-                <item.icon className={`w-[23px] h-[23px] transition-transform group-hover:scale-105 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                <item.icon className={`w-[26px] h-[26px] transition-transform group-hover:scale-105 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
                 {item.name === 'Notifications' && unreadCount > 0 && (
                   <span className="absolute -top-1.5 -right-1.5 bg-violet-600 text-white text-[9.5px] font-bold px-1 rounded-full min-w-[17px] h-[17px] flex items-center justify-center shadow-xs leading-none border-2 border-white dark:border-black z-10">
                     {unreadCount > 9 ? '9+' : unreadCount}
@@ -229,7 +229,7 @@ export function Sidebar({ profile }: { profile?: any }) {
                   </span>
                 )}
               </div>
-              <span className="text-[18px] xl:text-[19px] leading-tight">{item.name}</span>
+              <span className="text-[19px] leading-6">{item.name}</span>
             </Link>
           )
         })}
@@ -237,28 +237,28 @@ export function Sidebar({ profile }: { profile?: any }) {
         {/* Contact Button */}
         <button 
           onClick={() => setIsContactOpen(true)}
-          className="side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item flex items-center gap-[23px] pl-[13px] pr-7 rounded-full transition-colors duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit group"
         >
           <div className="relative flex items-center justify-center shrink-0">
-            <MessageSquare className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
+            <MessageSquare className="w-[26px] h-[26px] stroke-[1.8] group-hover:scale-105 transition-transform" />
           </div>
-          <span className="text-[18px] xl:text-[19px] leading-tight">Contact</span>
+          <span className="text-[19px] leading-6">Contact</span>
         </button>
 
         {/* Display: colour, background, snow */}
         <button
           onClick={() => setIsDisplayOpen(true)}
-          className="side-item flex items-center gap-4 px-4.5 xl:px-5 rounded-full transition-all duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-normal hover:bg-black/[0.04] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit min-w-[200px] group"
+          className="side-item flex items-center gap-[23px] pl-[13px] pr-7 rounded-full transition-colors duration-150 text-[#0f1419] dark:text-[#e7e9ea] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.07] text-left cursor-pointer w-fit group"
         >
           <div className="relative flex items-center justify-center shrink-0">
-            <Palette className="w-[23px] h-[23px] stroke-[1.8] group-hover:scale-105 transition-transform" />
+            <Palette className="w-[26px] h-[26px] stroke-[1.8] group-hover:scale-105 transition-transform" />
           </div>
-          <span className="text-[18px] xl:text-[19px] leading-tight">Display</span>
+          <span className="text-[19px] leading-6">Display</span>
         </button>
       </nav>
 
       {/* Twitter-style Large "Post" Button */}
-      <div className="side-post w-full pr-1 shrink-0">
+      <div className="side-post w-full shrink-0">
         <button
           type="button"
           onClick={handlePostClick}
@@ -269,7 +269,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       </div>
 
       {/* Fixed Bottom Profile & Logout Controls */}
-      <div data-side-profile="" className="mt-auto pt-2 pb-2 border-t border-[#eff3f4] dark:border-[#2f3336] shrink-0">
+      <div data-side-profile="" className="mt-auto pt-2 pb-1 shrink-0">
         <div className="flex items-center justify-between gap-1 w-full select-none">
           {/* Profile Click -> Navigates to /profile */}
           <Link

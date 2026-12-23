@@ -14,12 +14,11 @@ export function Bone({ className = "" }: { className?: string }) {
 /** Right sidebar placeholder: search pill, trending card, hackathons card. */
 export function SidebarSkeleton() {
   return (
-    <div className="w-[360px] xl:w-[390px] 2xl:w-[410px] h-full overflow-hidden hidden lg:flex flex-col gap-4 px-4 pt-3 bg-white dark:bg-black shrink-0">
+    <div className="w-[320px] xl:w-[clamp(370px,29vw,440px)] h-full overflow-hidden hidden lg:flex flex-col gap-4 pl-5 pr-3 xl:pl-[27px] xl:pr-0 pt-3 bg-white dark:bg-black shrink-0">
       <div className="h-[54px] pt-0.5 pb-2 flex items-center gap-3">
         <Bone className="h-11 flex-1" />
-        {Array.from({ length: 3 }).map((_, i) => <Bone key={i} className="w-9 h-9 shrink-0" />)}
       </div>
-      <div className="rounded-2xl bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] p-4 space-y-[30px]">
+      <div className="rounded-[18px] border border-[#eff3f4] dark:border-[#2f3336] px-[21px] py-4 space-y-[30px]">
         <Bone className="h-5 w-40" />
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="space-y-1.5">
@@ -29,7 +28,7 @@ export function SidebarSkeleton() {
           </div>
         ))}
       </div>
-      <div className="rounded-2xl bg-[#f7f9f9] dark:bg-[#16181c] border border-[#eff3f4] dark:border-[#2f3336] p-4 space-y-5">
+      <div className="rounded-[18px] border border-[#eff3f4] dark:border-[#2f3336] px-[21px] py-4 space-y-5">
         <Bone className="h-5 w-48" />
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3">
@@ -49,7 +48,7 @@ export function SidebarSkeleton() {
 export function TimelineSkeletonFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-full w-full overflow-hidden bg-white dark:bg-black" aria-busy="true" aria-label="Loading">
-      <div className="flex-1 min-w-0 max-w-[640px] xl:max-w-[690px] 2xl:max-w-[730px] h-full overflow-hidden border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0">
+      <div className="flex-1 min-w-0 max-w-[640px] md:max-w-[660px] h-full overflow-hidden border-r border-[#eff3f4] dark:border-[#2f3336] bg-white dark:bg-black shrink-0">
         {children}
       </div>
       <SidebarSkeleton />
@@ -58,11 +57,11 @@ export function TimelineSkeletonFrame({ children }: { children: React.ReactNode 
 }
 
 /** Underline tab bar, 53px like the real one. The first tab shows as active. */
-export function TabsSkeleton({ tabs }: { tabs: string[] }) {
+export function TabsSkeleton({ tabs, tall = false }: { tabs: string[]; tall?: boolean }) {
   return (
-    <div className="flex overflow-hidden border-b border-[#eff3f4] dark:border-[#2f3336]">
+    <div className={`flex overflow-hidden border-b border-[#eff3f4] dark:border-[#2f3336] ${tall ? "md:pr-12" : ""}`}>
       {tabs.map((t, i) => (
-        <div key={t} className="relative flex-1 min-w-fit h-[53px] px-4 grid place-items-center text-[15px] whitespace-nowrap">
+        <div key={t} className={`relative flex-1 min-w-fit h-[53px] px-4 grid place-items-center text-[15px] whitespace-nowrap ${tall ? "md:h-[60px] md:px-3 lg:px-1.5 xl:px-3 md:text-[16px] lg:text-[15px] xl:text-[16px]" : ""}`}>
           <span className={i === 0 ? "font-bold text-[#0f1419] dark:text-[#e7e9ea]" : "font-medium text-[#536471] dark:text-[#71767b]"}>{t}</span>
           {i === 0 && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-[56px] rounded-full bg-violet-600" />}
         </div>
@@ -117,18 +116,14 @@ export function HomeSkeleton() {
         <Image src="/logo-160.webp" alt="" width={30} height={30} className="justify-self-center" priority />
         <span />
       </div>
-      <div className="hidden md:flex items-center gap-3 px-4 h-[53px]">
-        <p className="text-[20px] font-extrabold tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea]">Home</p>
-        <Bone className="h-3.5 w-32" />
-      </div>
-      <TabsSkeleton tabs={["For You", "Following", "College", "Opportunities", "Events"]} />
-      <div className="hidden md:flex px-4 py-3.5 h-[141px] border-b border-[#eff3f4] dark:border-[#2f3336] gap-3">
-        <Bone className="w-10 h-10 shrink-0" />
+      <TabsSkeleton tall tabs={["For You", "Following", "College", "Opportunities", "Events"]} />
+      <div className="hidden md:flex px-[18px] pt-3.5 pb-3 border-b border-[#eff3f4] dark:border-[#2f3336] gap-2.5">
+        <Bone className="w-11 h-11 shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="pt-2 text-[17px] text-[#536471]/70 dark:text-[#71767b]/70">What&apos;s on your mind?</p>
-          <div className="mt-4 sm:mt-6 pt-3 border-t border-[#eff3f4] dark:border-[#2f3336] flex items-center gap-4">
+          <p className="py-2 text-[20px] leading-7 text-[#536471] dark:text-[#71767b]">What did you work on today?</p>
+          <div className="mt-2 h-[38px] flex items-center gap-[15px]">
             {Array.from({ length: 4 }).map((_, i) => <Bone key={i} className="w-5 h-5 rounded-md" />)}
-            <div className="ml-auto h-9 w-[68px] rounded-full bg-violet-600/40" />
+            <div className="ml-auto h-[38px] w-[72px] rounded-full bg-violet-600/40" />
           </div>
         </div>
       </div>
