@@ -112,8 +112,8 @@ export function validateFullName(name: string): { valid: boolean; error?: string
     return { valid: false, error: 'Full name cannot exceed 50 characters.' }
   }
 
-  // Allow alphabets, spaces, dots, hyphens, and apostrophes
-  const nameRegex = /^[a-zA-ZÀ-ÿ\s.'-]+$/
+  // Letters of any script (Hindi and others too), spaces, dots, hyphens, and apostrophes
+  const nameRegex = /^[\p{L}\p{M}\s.'’\u200c\u200d-]+$/u
   if (!nameRegex.test(trimmed)) {
     return { valid: false, error: 'Full name should only contain letters and standard punctuation.' }
   }

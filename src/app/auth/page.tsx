@@ -1,11 +1,12 @@
 import { AuthForm } from "@/components/auth/auth-form"
 import Link from "next/link"
+import { ChartNoAxesColumn, Sprout, UsersRound } from "lucide-react"
 
 export default function AuthPage() {
   return (
-    <div className="flex min-h-screen bg-gray-50/50 p-4 sm:p-6 lg:p-8 items-center justify-center">
+    <div className="flex min-h-dvh bg-gray-50/50 p-3 sm:p-6 lg:p-8 items-center justify-center">
       {/* Stable fixed-height card container on desktop to completely eliminate layout shifts */}
-      <div className="mx-auto flex w-full max-w-6xl overflow-hidden rounded-[2.5rem] bg-white shadow-xl ring-1 ring-gray-100 lg:h-[680px]">
+      <div className="mx-auto flex w-full max-w-6xl overflow-hidden rounded-[2.5rem] bg-white shadow-xl ring-1 ring-gray-100 lg:h-[724px]">
         
         {/* Left Side - Brand & Features Overview (Fixed dimensions, never shifts) */}
         <div className="relative hidden w-[45%] h-full flex-col bg-[#FCFBFF] p-12 pb-0 lg:flex overflow-hidden shrink-0">
@@ -27,8 +28,8 @@ export default function AuthPage() {
           <div className="flex flex-col gap-6 relative z-20">
             {/* Feature 1 */}
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EEECFF] text-[22px]">
-                <span className="translate-y-[1px]">🪴</span>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EEECFF] text-violet-600">
+                <Sprout className="h-6 w-6" strokeWidth={1.9} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="text-[15px] font-semibold text-[#2D2459] mb-1">Track Progress</h3>
@@ -38,8 +39,8 @@ export default function AuthPage() {
 
             {/* Feature 2 */}
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E6F8F1] text-[22px]">
-                <span className="translate-y-[1px]">📊</span>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E6F8F1] text-emerald-600">
+                <ChartNoAxesColumn className="h-6 w-6" strokeWidth={2.1} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="text-[15px] font-semibold text-[#2D2459] mb-1">Stay Consistent</h3>
@@ -49,8 +50,8 @@ export default function AuthPage() {
 
             {/* Feature 3 */}
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFEAF0] text-[22px]">
-                <span className="translate-y-[1px]">💖</span>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFEAF0] text-rose-500">
+                <UsersRound className="h-6 w-6" strokeWidth={1.9} aria-hidden="true" />
               </div>
               <div>
                 <h3 className="text-[15px] font-semibold text-[#2D2459] mb-1">Grow Together</h3>
@@ -85,28 +86,10 @@ export default function AuthPage() {
         </div>
 
         {/* Right Side - Interactive Authentication Center (Pinned top alignment to eliminate all layout shift) */}
-        <div className="flex w-full h-full flex-col items-center justify-start pt-7 sm:pt-9 pb-6 px-6 sm:px-10 lg:w-[55%] overflow-y-auto">
+        <div className="flex w-full h-full flex-col items-center justify-start pt-7 sm:pt-9 pb-4 px-5 sm:px-10 lg:w-[55%] overflow-y-auto">
           <div className="w-full max-w-[420px] text-center">
             
-            {/* Logo Icon inside circle */}
-            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-violet-50 relative">
-               <div className="absolute -top-2 -left-3 text-yellow-300"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5L12 0z"/></svg></div>
-               <div className="absolute -top-4 right-0 text-violet-200"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5L12 0z"/></svg></div>
-               <div className="absolute top-8 -right-4 text-yellow-300"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5L12 0z"/></svg></div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100/50">
-                <img src="/logo.webp" alt="Trackr Logo" width={36} height={36} loading="eager" decoding="async" className="w-9 h-9 object-contain drop-shadow-sm scale-[1.3]" />
-              </div>
-            </div>
-
-            {/* Welcome Text */}
-            <h1 className="mb-1 text-2xl sm:text-[26px] font-bold tracking-tight text-gray-900">
-              Welcome to <span className="text-violet-600">Trackr</span>
-            </h1>
-            <p className="mb-4 text-xs text-gray-500 max-w-[320px] mx-auto leading-relaxed">
-              Track daily learning progress, build streaks, and grow with fellow student developers.
-            </p>
-
-            {/* Auth Form Component */}
+            {/* Mascot, headline and form */}
             <AuthForm />
 
           </div>
