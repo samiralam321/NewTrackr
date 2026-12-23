@@ -3,11 +3,12 @@
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
-import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check, ShieldCheck, UserX } from "lucide-react"
+import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check, ShieldCheck, UserRoundPen, UserX } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
 import { openHiddenPeople } from "@/lib/post-actions"
 import { useRouter } from "next/navigation"
+import { openSetup, useSetup } from "@/lib/onboarding"
 import { LogoutModal } from "@/components/auth/logout-modal"
 import { SupportSheet } from "@/components/profile/support-sheet"
 
@@ -19,6 +20,7 @@ export function ProfileMenu() {
   
   
   const router = useRouter()
+  const { setup } = useSetup()
   const { theme, setTheme } = useTheme()
   const isDark = theme === 'dark'
   const [copied, setCopied] = useState(false)
@@ -79,6 +81,7 @@ export function ProfileMenu() {
         onClick={() => setIsSheetOpen(!isSheetOpen)}
         aria-label="Profile options"
         aria-expanded={isSheetOpen}
+        data-profile-menu
         className="absolute top-3 right-3 z-20 flex items-center justify-center w-9 h-9 bg-black/40 hover:bg-black/55 rounded-full transition-colors active:scale-95 cursor-pointer"
       >
         <MoreVertical className="w-[18px] h-[18px] text-white" strokeWidth={2.2} />
@@ -102,6 +105,10 @@ export function ProfileMenu() {
               <span className={`relative w-10 h-6 rounded-full transition-colors ${isDark ? 'bg-violet-600' : 'bg-[#cfd9de]'}`}>
                 <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${isDark ? 'left-[18px]' : 'left-0.5'}`} />
               </span>
+            </button>
+            <button onClick={() => { setIsSheetOpen(false); openSetup() }} className={row}>
+              <UserRoundPen className={icon} strokeWidth={1.9} />
+              <span className={label}>{setup?.status === "skipped" ? "Finish profile setup" : "Guided profile setup"}</span>
             </button>
             <button onClick={() => { setIsSheetOpen(false); setIsHelpOpen(true) }} className={row}>
               <HelpCircle className={icon} strokeWidth={1.9} />

@@ -922,6 +922,7 @@ html[data-editing-profile] main .bn-root *{animation-play-state:paused!important
 .ep-form{transition:transform 280ms cubic-bezier(0.22,0.9,0.3,1)}
 .ep-form[data-behind]{transform:translate3d(-22%,0,0)}
 .ep-screen{animation:ep-in 280ms cubic-bezier(0.22,0.9,0.3,1) both}
+.ep-screen[data-first]:not([data-out]){animation:none}
 .ep-screen[data-out]{animation:ep-out 230ms cubic-bezier(0.4,0,0.7,0.6) both;pointer-events:none}
 .ep-ask{animation:ep-up 240ms cubic-bezier(0.22,0.9,0.3,1) both}
 @keyframes ep-in{from{transform:translate3d(100%,0,0)}to{transform:none}}
@@ -1037,3 +1038,56 @@ html.dim .tab-page { background: #15202b; }
 @media (prefers-reduced-motion: reduce) { .flame-lit { animation: none; } }
 /* Set by SwipePager on the posts a tab will show when it slides in */
 .feed-item[data-near] { content-visibility: visible; }
+
+/* First-time setup (components/onboarding) */
+.setup-cover{animation:setup-cover 5s linear both;pointer-events:none}
+@keyframes setup-cover{0%,92%{opacity:1}100%{opacity:0;visibility:hidden}}
+.setup-screen{animation:setup-in 260ms ease-out both;transition:opacity 380ms ease}
+.setup-screen[data-leaving]{opacity:0}
+@keyframes setup-in{from{opacity:0}}
+.setup-rise{animation:setup-rise 620ms cubic-bezier(0.16,1,0.3,1) both}
+@keyframes setup-rise{from{opacity:0;transform:translate3d(0,18px,0)}}
+.setup-edge{stroke-dasharray:1;animation:setup-draw 1.1s cubic-bezier(0.6,0,0.2,1) 80ms both}
+@keyframes setup-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.setup-part{animation:setup-part 520ms cubic-bezier(0.16,1,0.3,1) both;animation-delay:calc(360ms + var(--i) * 130ms)}
+@keyframes setup-part{from{opacity:0;transform:scale(0.94)}}
+.setup-name{animation:setup-write 760ms cubic-bezier(0.3,0,0.2,1) 420ms both}
+@keyframes setup-write{from{clip-path:inset(-10% 100% -10% 0)}to{clip-path:inset(-10% -2% -10% 0)}}
+/* At the end the banner is washed in from the left and the photo lands on it */
+.is-inked .setup-part[data-setup-banner]{animation:setup-wash 900ms cubic-bezier(0.65,0,0.2,1) 260ms both}
+@keyframes setup-wash{from{clip-path:inset(0 100% 0 0 round 20px)}to{clip-path:inset(0 0 0 0 round 20px)}}
+.is-inked .setup-part[data-setup-sketch]{animation:setup-land 620ms cubic-bezier(0.2,1.5,0.4,1) 760ms both}
+@keyframes setup-land{from{opacity:0;transform:scale(0.4)}}
+.setup-peek{animation:setup-peek 720ms cubic-bezier(0.2,1.35,0.4,1) 820ms both}
+@keyframes setup-peek{from{transform:translate3d(0,64px,0);opacity:0}30%{opacity:1}}
+.setup-hop{animation:setup-hop 900ms cubic-bezier(0.3,0,0.3,1) 200ms 2}
+@keyframes setup-hop{0%,100%{transform:none}12%{transform:scale(1.08,0.9)}42%{transform:translate3d(0,-16px,0) scale(0.96,1.05) rotate(-5deg)}72%{transform:scale(1.06,0.93)}}
+.setup-leaf{opacity:0;animation:setup-leaf 1.9s cubic-bezier(0.15,0.75,0.35,1) both}
+@keyframes setup-leaf{0%{opacity:0;transform:none}8%{opacity:1}45%{opacity:1;transform:translate3d(var(--x),var(--y),0) rotate(var(--turn))}100%{opacity:0;transform:translate3d(calc(var(--x) * 1.12),calc(var(--y) + 120px),0) rotate(calc(var(--turn) * 1.7))}}
+.setup-tour{transition:opacity 260ms ease}
+html[data-editing-profile] .setup-tour{opacity:0!important}
+html[data-editing-profile] .setup-tour>*{pointer-events:none!important}
+html[data-setup] [data-profile-menu]{visibility:hidden}
+.setup-ring::after,.setup-ring-violet::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid currentColor;animation:setup-ring 2s cubic-bezier(0.2,0.6,0.3,1) infinite}
+.setup-ring{color:#fff}
+.setup-ring-violet{color:var(--color-violet-600,#7c3aed)}
+@keyframes setup-ring{0%{opacity:0.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.14)}}
+.setup-float{animation:setup-float 4.5s ease-in-out infinite}
+.setup-float:hover,.setup-float:focus-within{animation-play-state:paused}
+@keyframes setup-float{0%,100%{transform:none}50%{transform:translate3d(0,4px,0)}}
+.setup-swap{animation:setup-swap 320ms cubic-bezier(0.16,1,0.3,1) both}
+@keyframes setup-swap{from{opacity:0;transform:translate3d(0,8px,0)}}
+.setup-check{animation:setup-land 460ms cubic-bezier(0.2,1.6,0.4,1) 120ms both}
+.setup-glyph{transition:fill-opacity 400ms ease}
+.setup-glyph.is-now{animation:setup-now 1.8s ease-in-out infinite}
+@keyframes setup-now{0%,100%{fill-opacity:0.28}50%{fill-opacity:0.7}}
+@media (max-height:740px) and (max-width:767px){.setup-picture{padding-top:44px;padding-bottom:16px}.setup-picture>div{zoom:0.78}.setup-screen h1{font-size:30px;line-height:33px}}
+@media (max-height:610px) and (max-width:767px){.setup-picture>div{zoom:0.62}}
+@media (prefers-reduced-motion:reduce){.setup-screen,.setup-rise,.setup-edge,.setup-part,.setup-name,.setup-peek,.setup-swap,.setup-check,.is-inked .setup-part,.is-inked .setup-part[data-setup-sketch]{animation-duration:1ms!important;animation-delay:0s!important}.setup-hop,.setup-leaf,.setup-float,.setup-ring::after,.setup-ring-violet::after,.setup-glyph.is-now{animation:none}}
+.zoom-slider{appearance:none;-webkit-appearance:none;height:40px;background:transparent;cursor:pointer;outline:none}
+.zoom-slider::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--color-violet-600,#7c3aed) var(--at),#cfd9de var(--at))}
+.zoom-slider::-moz-range-track{height:4px;border-radius:9px;background:#cfd9de}
+.zoom-slider::-moz-range-progress{height:4px;border-radius:9px;background:var(--color-violet-600,#7c3aed)}
+.zoom-slider::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:#fff;border:2px solid var(--color-violet-600,#7c3aed);box-shadow:0 2px 6px rgba(15,20,25,0.25)}
+.zoom-slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--color-violet-600,#7c3aed)}
+.zoom-slider:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px color-mix(in srgb,var(--color-violet-600,#7c3aed) 30%,transparent)}

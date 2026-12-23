@@ -89,9 +89,20 @@ export function installOverlayHistory(nav: (href: string) => void) {
   if (installed) return () => {}
   installed = true
   window.addEventListener("popstate", onPopState)
+  // Refreshing the page's data rewrites the current entry. With something open, it must still be known as the guard,
+  // or it would be left behind as an empty step.
+  const { history } = window
+  const replace = history.replaceState
+  const keepMark: History["replaceState"] = function (data, title, url) {
+    const same = !url || new URL(url, window.location.href).href === window.location.href
+    const marked = guard && stack.length > 0 && same && onOverlayEntry()
+    return replace.call(history, marked ? { ...data, [MARK]: true } : data, title, url)
+  }
+  history.replaceState = keepMark
   document.addEventListener("click", onClickCapture, true)
   return () => {
     installed = false
+    if (history.replaceState === keepMark) history.replaceState = replace
     window.removeEventListener("popstate", onPopState)
     document.removeEventListener("click", onClickCapture, true)
   }

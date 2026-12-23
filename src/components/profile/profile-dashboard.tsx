@@ -4,13 +4,13 @@ import { smallImage } from "@/lib/small-image"
 import { ProfileBanner } from "@/components/profile/profile-banners"
 import { StreakStat } from "@/components/streak/tick-progress"
 import { startTransition, useEffect, useMemo, useRef, useState } from "react"
-import { Calendar, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
+import { Calendar, Camera, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
 import { TimelineLayout } from "@/components/layout/timeline-layout"
-import { EditProfileDialog } from "@/components/profile/edit-profile-dialog"
+import { EditProfileDialog, type EditAt } from "@/components/profile/edit-profile-dialog"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { FollowButton } from "@/components/profile/follow-button"
@@ -59,6 +59,7 @@ export function ProfileDashboard({
   const [followersCountState, setFollowersCountState] = useState<number>(cached?.data?.followersCount ?? followersCount ?? 0)
   const [followingCountState, setFollowingCountState] = useState<number>(cached?.data?.followingCount ?? followingCount ?? 0)
   const [tab, setTab] = useState(0)
+  const [editAt, setEditAt] = useState<EditAt | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
   // Tabs stay once opened. The others load right behind the first one, the neighbours first, so that a swipe
   // lands on real posts instead of loading rows.
@@ -239,24 +240,30 @@ export function ProfileDashboard({
       {/* Banner */}
       <div className="relative h-[130px] sm:h-[200px] bg-[#f7f9f9] dark:bg-[#16181c]">
         <ProfileBanner banner={profileState?.banner} userId={profileState?.id} className="absolute inset-0" />
+        {isCurrentUser && <button type="button" data-setup-spot="banner" aria-label="Change your banner" onClick={() => setEditAt("banner")} className="absolute inset-0 z-[1] cursor-pointer transition-colors [@media(hover:hover)]:hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-600" />}
         {isCurrentUser && <ProfileMenu />}
       </div>
 
       <div className="px-4">
         <div className="flex items-start justify-between">
-          <div className="relative -mt-[15%] sm:-mt-[68px] w-[25%] min-w-[84px] max-w-[134px] aspect-square">
+          <div className="relative z-[2] -mt-[15%] sm:-mt-[68px] w-[25%] min-w-[84px] max-w-[134px] aspect-square">
             {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
             <img
               src={smallImage(profileState?.avatar_url, 384) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileState?.full_name || 'User')}&background=7C3AED&color=fff`}
               alt=""
               className="w-full h-full rounded-full object-cover border-4 border-white dark:border-black bg-white"
             />
+            {isCurrentUser && (
+              <button type="button" data-setup-spot="photo" aria-label="Change your photo" onClick={() => setEditAt("avatar")} className="group absolute inset-0 rounded-full cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-violet-600">
+                <span className="absolute inset-1 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100"><Camera className="w-6 h-6" aria-hidden="true" /></span>
+              </button>
+            )}
             {isOnline && !isCurrentUser && <span className="absolute bottom-[8%] right-[8%] w-[14%] h-[14%] min-w-3 min-h-3 bg-emerald-500 border-2 border-white dark:border-black rounded-full" title="Online" />}
           </div>
 
           <div className="mt-3 flex gap-2 items-center">
             {isCurrentUser ? (
-              <EditProfileDialog profile={profileState} />
+              <EditProfileDialog profile={profileState} at={editAt} onAt={setEditAt} />
             ) : (
               <>
                 <Link href={`/messages?userId=${profileState?.id}`} className="message-btn">

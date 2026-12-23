@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 
 /*
  * Profile banners: quiet, minimal scenes, each with one Trackr berry character in it.
@@ -12,7 +12,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react"
 const INK = "#1B1433"
 type Palette = [light: string, mid: string, dark: string]
 
-function Berry({
+export function Berry({
   uid, x, y, s = 1, body, sleepy = false, look = false, delay = 0, children, front,
 }: {
   uid: string; x: number; y: number; s?: number; body: Palette
@@ -393,7 +393,11 @@ export const PROFILE_BANNERS = [
 
 export type BannerId = (typeof PROFILE_BANNERS)[number]["id"]
 
-/** The banner a user chose, or a steady per-user default so profiles don't all look the same. */
+/** A photo someone uploaded as their banner (or just picked, before it is uploaded) */
+export const isBannerPhoto = (banner?: string | null): banner is string =>
+  !!banner && /^(blob:|https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\/)/.test(banner)
+
+/** The scene a user chose, or a steady per-user default so profiles don't all look the same. */
 export function resolveBannerId(banner?: string | null, userId?: string | null): BannerId {
   const chosen = PROFILE_BANNERS.find(b => b.id === banner)
   if (chosen) return chosen.id
@@ -407,6 +411,8 @@ export function ProfileBanner({ banner, userId, className = "" }: { banner?: str
   const id = resolveBannerId(banner, userId)
   const { Scene: S } = PROFILE_BANNERS.find(b => b.id === id)!
   const root = useRef<HTMLDivElement>(null)
+  const [broken, setBroken] = useState<string | null>(null) // a photo that can't be loaded: the scene is shown instead
+  const photo = isBannerPhoto(banner) && broken !== banner ? banner : null
   // A moving banner makes a phone redraw on every frame, also when it is scrolled away: then it stands still
   useEffect(() => {
     const el = root.current
@@ -417,7 +423,10 @@ export function ProfileBanner({ banner, userId, className = "" }: { banner?: str
   }, [])
   return (
     <div ref={root} className={`bn-root overflow-hidden ${className}`}>
-      <S uid={uid} />
+      {photo
+        // eslint-disable-next-line @next/next/no-img-element -- already the right size
+        ? <img src={photo} alt="" draggable={false} onError={() => setBroken(photo)} className="block h-full w-full object-cover" />
+        : <S uid={uid} />}
     </div>
   )
 }

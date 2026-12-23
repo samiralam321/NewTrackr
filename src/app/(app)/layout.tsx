@@ -17,6 +17,7 @@ import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 import { ViewerProvider } from "@/components/layout/viewer-context"
 import { OfflineStatus } from "@/components/pwa/offline-status"
 import { Snowfall } from "@/components/settings/snowfall"
+import { SetupRoot } from "@/components/onboarding/setup-root"
 import { TabKeeper } from "@/components/layout/tab-keeper"
 import { Suspense } from "react"
 
@@ -59,6 +60,7 @@ export default async function AppLayout({
         <Suspense fallback={null}><AppShellEffects /></Suspense>
         <OfflineStatus />
         <Snowfall />
+        <SetupRoot />
       </ViewerProvider>
       </PresenceProvider>
     </div>

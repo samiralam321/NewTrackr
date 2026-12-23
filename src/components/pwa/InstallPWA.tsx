@@ -66,13 +66,17 @@ export function InstallPWA() {
       }
 
       // Show after a short delay, counting only prompts that were really shown
-      const timer = window.setTimeout(() => {
+      let timer = 0
+      const ask = () => {
+        // Someone setting up their profile is not interrupted
+        if (document.documentElement.hasAttribute("data-setup")) { timer = window.setTimeout(ask, SHOW_DELAY_MS); return }
         try {
           localStorage.setItem(PWA_PROMPT_COUNT_KEY, String(promptCount + 1))
         } catch {}
         shown.current = true
         setIsVisible(true)
-      }, SHOW_DELAY_MS)
+      }
+      timer = window.setTimeout(ask, SHOW_DELAY_MS)
       return () => window.clearTimeout(timer)
     } catch {
       setIsVisible(false)

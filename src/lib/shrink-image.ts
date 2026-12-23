@@ -24,3 +24,12 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
   if (!blob) throw new Error("photo_invalid")
   return blob
 }
+
+/** What was drawn, as a photo to upload. iPhones can't write WebP, so there it becomes a JPEG. */
+export async function canvasPhoto(canvas: HTMLCanvasElement): Promise<Blob> {
+  const save = (as: string) => new Promise<Blob | null>(done => canvas.toBlob(done, as, 0.88))
+  let blob = await save("image/webp")
+  if (blob?.type !== "image/webp") blob = await save("image/jpeg")
+  if (!blob) throw new Error("photo_invalid")
+  return blob
+}
