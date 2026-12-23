@@ -1,6 +1,7 @@
 'use client'
 
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 /**
  * X-style swipeable tab content, built on the browser's own scrolling: the panels sit side by side in a
@@ -72,15 +73,21 @@ export function SwipePager({
 
   // `flow`: the panels share one scroll position. The others are shifted up or down so that they come into view
   // at their own place; when one opens, the page takes over that shift, so nothing moves on screen.
+  // That hand-over changes the height and the scroll position of the whole page, so it waits until the swipe is over.
+  // Halfway, under the finger, it flickered, most of all next to a short tab, and again each time the finger went back.
+  const [laid, setLaid] = useState(index) // the tab that gives the page its height
   const saved = useRef<number[]>([])
   const shifts = useRef<number[]>([])
   const shown = useRef(index)
-  const pageTop = useRef(0) // read before a change: a shorter tab makes the browser pull the page up at once
+  const touching = useRef(false)
+  const steady = useRef(false) // during a hand-over the panels must not move sideways
+  const pageTop = useRef(0) // read before a hand-over: a shorter tab makes the browser pull the page up at once
   const setShift = useCallback((i: number, px: number) => {
     if ((shifts.current[i] ?? 0) === px) return
     shifts.current[i] = px
-    const panel = ref.current?.children[i] as HTMLElement | undefined
-    if (panel) panel.style.translate = px ? `0 ${px}px` : ""
+    // The list inside, never the panel: the browser won't stop a swipe on a panel that has moved out of view, and slides back
+    const list = ref.current?.children[i]?.firstElementChild as HTMLElement | null | undefined
+    if (list) list.style.translate = px ? `0 ${px}px` : ""
   }, [])
   const place = useCallback((top: number) => {
     const el = ref.current
@@ -88,25 +95,47 @@ export function SwipePager({
     if (!el || !page) return
     const pinned = Math.floor(page.scrollTop + el.getBoundingClientRect().top - page.getBoundingClientRect().top - stickyTop)
     for (let i = 0; i < count; i++) {
-      if (i !== shown.current) setShift(i, top <= pinned ? 0 : top - Math.max(pinned, saved.current[i] ?? 0))
+      if (i !== shown.current && i !== at.current) setShift(i, top < pinned - 1 ? 0 : top - Math.max(top > pinned ? pinned : top, saved.current[i] ?? 0))
     }
   }, [count, stickyTop, setShift])
   useIsoLayoutEffect(() => {
-    if (!flow || shown.current === index) return
+    if (!flow || shown.current === laid) return
     const page = ref.current?.closest("main")
-    const from = shown.current
     const top = pageTop.current
-    if (at.current !== index) place(top) // tapped, not swiped
-    shown.current = index
+    shown.current = laid
     if (!page) return
-    saved.current[from] = top
-    const shift = shifts.current[index] ?? 0
+    const shift = shifts.current[laid] ?? 0
     if (!shift && page.scrollTop === top) return
     page.style.overflowAnchor = "none" // the browser must not correct this jump
     page.scrollTop = top - shift
     for (let i = 0; i < count; i++) setShift(i, (shifts.current[i] ?? 0) - shift)
     requestAnimationFrame(() => requestAnimationFrame(() => { page.style.overflowAnchor = "" }))
-  }, [index, flow, count, setShift, place])
+  }, [laid, flow, count, setShift])
+  /** Remember where the open tab was scrolled to, just before another one opens */
+  const leave = useCallback(() => {
+    const page = flow ? ref.current?.closest("main") : null
+    if (page) saved.current[at.current] = page.scrollTop - (shifts.current[at.current] ?? 0)
+  }, [flow])
+  /**
+   * The page becomes as tall as the open tab and takes over its place: once that tab is at rest and no finger is on
+   * the screen (it would disturb the next swipe), or when told `now`
+   */
+  const handOver = useCallback((now = false) => {
+    const el = ref.current
+    const page = el?.closest("main")
+    if (!flow || !el?.clientWidth || !page || shown.current === at.current) return
+    if (!now && (touching.current || Math.abs(el.scrollLeft - at.current * el.clientWidth) > 1)) return
+    pageTop.current = page.scrollTop
+    // When the layout changes the browser snaps again, sometimes to the tab of an earlier swipe, and the new tab jumped
+    // back. With snapping off for a moment it forgets that one, and starts again from the tab on screen.
+    steady.current = true
+    el.style.scrollSnapType = "none"
+    flushSync(() => setLaid(at.current))
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.scrollSnapType = ""
+      requestAnimationFrame(() => requestAnimationFrame(() => { steady.current = false }))
+    }))
+  }, [flow])
 
   useIsoLayoutEffect(() => {
     const el = ref.current
@@ -117,8 +146,6 @@ export function SwipePager({
     const page = flow ? el.closest("main") : null
     const fit = () => { if (page) el.style.setProperty("--room", `${page.clientHeight - stickyTop}px`) }
     fit()
-    const onPage = () => { pageTop.current = page!.scrollTop }
-    if (page) { onPage(); page.addEventListener("scroll", onPage, { passive: true }) }
 
     // Flicks. The browser normally carries a quick, short flick to the next tab itself. If it starts sliding back
     // instead, send it on; when it is already going the right way, leave it alone. Speed comes from the touch
@@ -129,6 +156,7 @@ export function SwipePager({
     let checking = false
     let last = 0
     let timer = 0
+    let lifted = 0
     const sendOn = () => {
       clearTimeout(timer)
       if (!checking || heading === null) return
@@ -145,6 +173,11 @@ export function SwipePager({
     const point = (e: TouchEvent) => ({ t: e.timeStamp, x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY })
     const resting = () => Math.abs(el.scrollLeft - at.current * width) < 1
     const onTouchStart = (e: TouchEvent) => {
+      touching.current = true
+      clearTimeout(lifted)
+      // The last swipe may still be sliding in while this finger wants to scroll the new list, which a page that is
+      // still as short as the tab it left can't do
+      if (page && page.scrollTop + page.clientHeight >= page.scrollHeight - 1) handOver(true)
       if (flow && resting()) place(page?.scrollTop ?? 0)
       from = heading ?? (sliding.current ? at.current : Math.round(el.scrollLeft / width))
       sliding.current = false
@@ -154,6 +187,11 @@ export function SwipePager({
       touch = inRow(e.target as Element) ? [] : [point(e)]
     }
     const onTouchMove = (e: TouchEvent) => { if (touch.length) touch.push(point(e)) }
+    const onLift = (e: TouchEvent) => {
+      if (e.touches.length) return
+      touching.current = false
+      lifted = window.setTimeout(() => handOver(), 250) // usually done by then, when the slide ended
+    }
     const onTouchEnd = (e: TouchEvent) => {
       if (!touch.length || e.touches.length) return
       const end = point(e)
@@ -181,6 +219,10 @@ export function SwipePager({
     const onScroll = () => {
       if (!el.clientWidth || el.clientWidth !== width) return // hidden, or being resized
       const x = el.scrollLeft
+      if (steady.current && !touching.current && !sliding.current && heading === null && Math.abs(x - at.current * width) > 1) {
+        el.scrollTo({ left: at.current * width, behavior: "instant" })
+        return
+      }
       if (heading !== null) {
         if (checking && (x - last) * (heading - from) < 0) sendOn()
         last = x
@@ -192,7 +234,7 @@ export function SwipePager({
         return
       }
       if (i !== at.current) {
-        if (page) onPage()
+        leave()
         at.current = i
         changeRef.current(i)
         opened()
@@ -210,6 +252,7 @@ export function SwipePager({
       }
       sliding.current = false
       onScroll()
+      handOver()
     }
     const ro = new ResizeObserver(() => {
       fit()
@@ -224,6 +267,8 @@ export function SwipePager({
     el.addEventListener("touchstart", onTouchStart, { passive: true })
     el.addEventListener("touchmove", onTouchMove, { passive: true })
     el.addEventListener("touchend", onTouchEnd, { passive: true })
+    el.addEventListener("touchend", onLift, { passive: true })
+    el.addEventListener("touchcancel", onLift, { passive: true })
 
     // The underline is tied to the scroll position; browsers with scroll timelines move it without JavaScript
     const bar = barRef?.current
@@ -258,7 +303,6 @@ export function SwipePager({
     return () => {
       ro.disconnect()
       barSize.disconnect()
-      page?.removeEventListener("scroll", onPage)
       clearTimeout(openedTimer)
       anim?.cancel()
       el.removeEventListener("scroll", onScroll)
@@ -267,9 +311,13 @@ export function SwipePager({
       el.removeEventListener("touchstart", onTouchStart)
       el.removeEventListener("touchmove", onTouchMove)
       el.removeEventListener("touchend", onTouchEnd)
+      el.removeEventListener("touchend", onLift)
+      el.removeEventListener("touchcancel", onLift)
+      clearTimeout(lifted)
+      touching.current = false
       clearTimeout(timer)
     }
-  }, [count, barRef, ready, flow, stickyTop, place])
+  }, [count, barRef, ready, flow, stickyTop, place, handOver, leave])
 
   // Posts outside the screen are not drawn (`.feed-item` in globals.css), and to the browser that includes everything
   // in the other tabs. A tab therefore slid in empty and its posts appeared half a second later. So whenever the page
@@ -297,7 +345,11 @@ export function SwipePager({
       })
       drop.forEach(post => post.removeAttribute("data-near"))
       const some = () => {
-        add.splice(0, 3).forEach(post => post.setAttribute("data-near", ""))
+        add.splice(0, 3).forEach(post => {
+          // Its pictures too: loaded now and drawn together with the text, not popping in while the tab slides by
+          post.querySelectorAll("img").forEach(img => { img.loading = "eager"; img.decoding = "sync" })
+          post.setAttribute("data-near", "")
+        })
         if (add.length) job = idle(some, { timeout: 600 })
         else if (order.length) job = idle(() => draw(order), { timeout: 600 })
       }
@@ -319,6 +371,7 @@ export function SwipePager({
       timer = window.setTimeout(() => {
         moving(false)
         if (!resting()) return // held by a finger: the next scroll event plans it again
+        handOver() // for browsers that don't report the end of a scroll
         if (page) place(page.scrollTop)
         // The open tab last: its posts are drawn already, this only keeps them drawn when it is left
         const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => Math.abs(a - at.current) - Math.abs(b - at.current))
@@ -344,7 +397,7 @@ export function SwipePager({
       lists.disconnect()
       box.removeEventListener("scroll", plan, { capture: true })
     }
-  }, [count, flow, ready, place])
+  }, [count, flow, ready, place, handOver])
 
   // Keyboard users must not end up in a tab that isn't on screen. Only with a mouse or trackpad: switching a long
   // list off and on restyles all of it, which a cheap phone would feel in the middle of a swipe.
@@ -361,13 +414,15 @@ export function SwipePager({
     if (!el || index === at.current) return
     const far = Math.abs(index - at.current) > 2
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (flow) place(el.closest("main")?.scrollTop ?? 0)
+    leave()
     at.current = index
     sliding.current = !(instant || far || still)
     el.scrollTo({ left: index * el.clientWidth, behavior: sliding.current ? "smooth" : "instant" })
     if (far && !instant && !still) el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 140, easing: "ease-out" })
     const t = setTimeout(() => window.dispatchEvent(new Event(OPENED)), 450)
     return () => clearTimeout(t)
-  }, [index, instantRef])
+  }, [index, instantRef, flow, place, leave])
 
   return (
     <div
@@ -377,6 +432,7 @@ export function SwipePager({
     >
       {panels.map((panel, i) => {
         const open = i === index
+        const tall = i === laid
         return (
           <div
             key={i}
@@ -386,10 +442,10 @@ export function SwipePager({
             data-sheet-scroll={sheet ? "" : undefined}
             aria-hidden={!open}
             className={`w-full shrink-0 snap-start snap-always ${!ready && !open ? "hidden" : ""} ${flow
-              ? `overflow-x-clip ${open ? "min-h-[var(--room,60vh)]" : "h-0"}`
+              ? `overflow-x-clip ${tall ? "min-h-[var(--room,60vh)]" : "h-0"}`
               : "h-full overflow-x-hidden overflow-y-auto overscroll-y-contain no-scrollbar"} ${panelClassName}`}
           >
-            {panel}
+            {flow ? <div>{panel}</div> : panel}
           </div>
         )
       })}
