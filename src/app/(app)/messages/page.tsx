@@ -13,6 +13,7 @@ import { showToast } from "@/lib/toast"
 import { createClient } from "@/lib/supabase/client"
 import { Search, MailPlus, Loader2, X, User } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
+import { chatRead } from "@/lib/unread-messages"
 import { ChatView } from "@/components/messages/chat-view"
 import { confirmMessage, mergeMessage, messagePreview } from "@/lib/chat-message"
 import { stillAvatar } from "@/lib/still-avatar"
@@ -459,12 +460,7 @@ function MessagesContent() {
   }, [])
 
   const markAsRead = (otherUserId: string) => {
-    const stored = typeof window !== 'undefined' ? localStorage.getItem('trackr_read_timestamps') : null
-    const readTimestamps = stored ? JSON.parse(stored) : {}
-    readTimestamps[otherUserId] = new Date().toISOString()
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('trackr_read_timestamps', JSON.stringify(readTimestamps))
-    }
+    chatRead(otherUserId)
     setUnreadCounts(prev => ({ ...prev, [otherUserId]: 0 }))
 
     if (currentUser) {
@@ -473,7 +469,8 @@ function MessagesContent() {
         .update({ is_read: true })
         .eq('receiver_id', currentUser.id)
         .eq('sender_id', otherUserId)
-        .then(() => {})
+        .eq('is_read', false)
+        .then(() => chatRead(otherUserId, true))
     }
   }
 
@@ -665,7 +662,8 @@ function MessagesContent() {
     if (selectedUser) {
       markAsRead(selectedUser.id)
     }
-  }, [selectedUser])
+    // Again once we know who is signed in: a chat can be open before that, and only then can the database be told
+  }, [selectedUser, currentUser?.id])
 
   useEffect(() => {
     if (!currentUser?.id) return

@@ -9,6 +9,7 @@ import { tapTab, useShownPath } from "@/lib/nav/tabs"
 import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
 import { useUnreadNotifications } from "@/lib/notifications/unread"
+import { useUnreadMessages } from "@/lib/unread-messages"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 
 export function MobileBottomNav({ profile }: { profile?: any }) {
@@ -17,6 +18,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   const router = useRouter()
   const [hideNav, setHideNav] = useState(false)
   const unreadCount = useUnreadNotifications(profile?.id)
+  const unreadMessages = useUnreadMessages(profile?.id)
 
   // Eagerly prefetch routes for instant mobile navigation
   // ...but only once the page you opened has finished loading, so it never competes with it
@@ -82,7 +84,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
     { name: 'Home', href: '/dashboard', icon: Home },
     { name: 'Arena', href: '/challenges', icon: Trophy },
     { name: 'Notifications', href: '/notifications', icon: Bell, badge: unreadCount },
-    { name: 'Messages', href: '/messages', icon: Mail },
+    { name: 'Messages', href: '/messages', icon: Mail, badge: unreadMessages },
   ]
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -121,17 +123,18 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
               } catch {} 
             }}
             className="flex flex-col items-center justify-center min-w-[50px] h-11 relative active:scale-90 transition-transform"
-            aria-label={item.name}
+            aria-label={item.badge ? `${item.name}, ${item.badge} unread` : item.name}
           >
-            <div className={`flex items-center justify-center px-3.5 py-1 rounded-full transition-colors duration-75 ${
+            <div className={`relative flex items-center justify-center px-3.5 py-1 rounded-full transition-colors duration-200 ${
               isActive 
-                ? 'bg-violet-100/80 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300' 
+                ? 'text-violet-700 dark:text-violet-300' 
                 : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
             }`}>
+              <span aria-hidden="true" data-on={isActive || undefined} className="nav-pill absolute inset-0 rounded-full bg-violet-100/80 dark:bg-violet-950/60" />
               <div className="relative">
                 <item.icon className={`w-5 h-5 transition-transform ${isActive ? 'stroke-violet-700 dark:stroke-violet-300 stroke-[2.2]' : 'stroke-[1.8]'}`} />
                 {item.badge && item.badge > 0 ? (
-                  <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#0B0A10]" />
+                  <span data-nav-dot={item.name} className="nav-dot absolute -top-1 -right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white dark:ring-[#0B0A10]" />
                 ) : null}
               </div>
             </div>
@@ -146,7 +149,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
         className="flex flex-col items-center justify-center min-w-[50px] h-11 active:scale-90 transition-transform"
         aria-label="Profile"
       >
-        <div className={`p-0.5 rounded-full transition-all ${
+        <div className={`p-0.5 rounded-full transition-opacity ${
           shownPath === '/profile' 
             ? 'ring-2 ring-violet-600 ring-offset-2 dark:ring-offset-[#0B0A10]' 
             : 'opacity-90 hover:opacity-100'

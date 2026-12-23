@@ -17,6 +17,7 @@ import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
 import { useUnreadNotifications } from "@/lib/notifications/unread"
+import { useUnreadMessages } from "@/lib/unread-messages"
 import { prefetchNotifications } from "@/lib/notifications/notifications-service"
 import { LogoutModal } from "@/components/auth/logout-modal"
 
@@ -26,7 +27,7 @@ export function Sidebar({ profile }: { profile?: any }) {
   const router = useRouter()
   const [profileState, setProfileState] = useState(profile)
   const unreadCount = useUnreadNotifications(profile?.id)
-  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0)
+  const unreadMessagesCount = useUnreadMessages(profile?.id)
   const [activeDays, setActiveDays] = useState([false, false, false, false, false, false, false])
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
   const supabase = createClient()
@@ -113,24 +114,8 @@ export function Sidebar({ profile }: { profile?: any }) {
   }
 
 
-  // Instantly clear the badge when user navigates to messages
-  useEffect(() => {
-    if (pathname === '/messages') {
-      setUnreadMessagesCount(0)
-    }
-  }, [pathname])
-
   useEffect(() => {
     if (!profileState?.id) return
-
-    const fetchUnreadMessages = async () => {
-      const { count } = await supabase
-        .from('messages')
-        .select('*', { count: 'exact', head: true })
-        .eq('receiver_id', profileState.id)
-        .eq('is_read', false)
-      setUnreadMessagesCount(count || 0)
-    }
 
     const fetchActiveDays = async () => {
       const now = new Date()
@@ -160,7 +145,6 @@ export function Sidebar({ profile }: { profile?: any }) {
       setActiveDays(newActiveDays)
     }
 
-    fetchUnreadMessages()
     fetchActiveDays()
 
     // Warm up notifications in idle time so clicking 'Notifications' opens instantly
@@ -170,12 +154,6 @@ export function Sidebar({ profile }: { profile?: any }) {
 
     const channel = supabase
       .channel(`sidebar-updates:${profileState.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
-        fetchUnreadMessages()
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, () => {
-        fetchUnreadMessages()
-      })
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
@@ -283,7 +261,7 @@ export function Sidebar({ profile }: { profile?: any }) {
                 )}
                 {item.name === 'Messages' && unreadMessagesCount > 0 && (
                   <span className="absolute -top-1.5 -right-1.5 bg-violet-600 text-white text-[9.5px] font-bold px-1 rounded-full min-w-[17px] h-[17px] flex items-center justify-center shadow-xs leading-none border-2 border-white dark:border-black z-10">
-                    {unreadMessagesCount}
+                    {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
                   </span>
                 )}
               </div>
