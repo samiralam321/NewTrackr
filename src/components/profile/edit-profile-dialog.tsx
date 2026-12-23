@@ -21,6 +21,7 @@ import { CollegeSearch } from "@/components/profile/college-picker"
 import { PROFILE_BANNERS, ProfileBanner, isBannerPhoto, resolveBannerId } from "@/components/profile/profile-banners"
 import { PhotoPositioner } from "@/components/profile/photo-positioner"
 import { SetupHint, useSetupHint } from "@/components/onboarding/setup-hint"
+import { nextStep, useSetup } from "@/lib/onboarding"
 import { useViewer } from "@/components/layout/viewer-context"
 import { TRACKR_AVATARS } from "@/lib/trackr-avatars"
 import { useBackToClose } from "@/lib/overlay-history"
@@ -438,12 +439,16 @@ function EditProfileForm({ at, open, profile, formRef, asking, onKeep, onRequest
   const avatar = previewUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || "User")}&background=7C3AED&color=fff`
   const resumeName = resumeFile?.name ?? (resumeRemoved ? null : profile.resume_name)
   const canSave = changed && !saving && !handle.checking && handle.available !== false
+  // The last step of the first-time setup: nothing has to be filled in to get to its last screen
+  const { stage, setup } = useSetup()
+  const canFinish = open && stage === "tour" && setup?.step === "details" && !changed && !saving
+  const finishSetup = () => { onClose(); nextStep() }
   const picking = screen ?? last
   const hint = useSetupHint(open && !asking && !saving && !placing, {
     screen: onTop ? picking : null,
     photoPicked: !!avatarFile || (!!chosenAvatar && chosenAvatar !== profile.avatar_url),
     bannerPicked: banner !== start.banner, bannerUpload: canUploadBanner,
-    changed: canSave,
+    changed: canSave, canFinish,
     bio, college, website,
   })
 
@@ -466,11 +471,12 @@ function EditProfileForm({ at, open, profile, formRef, asking, onKeep, onRequest
           <button
             type="button"
             data-hint="save"
-            onClick={save}
-            disabled={!canSave}
+            data-offline-ok={canFinish || undefined}
+            onClick={canFinish ? finishSetup : save}
+            disabled={!canSave && !canFinish}
             className="relative mr-1.5 h-9 min-w-[72px] px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold cursor-pointer active:scale-[0.96] transition-[transform,opacity] disabled:opacity-40 disabled:cursor-default"
           >
-            <span className={saving ? "invisible" : ""}>Save</span>
+            <span className={saving ? "invisible" : ""}>{canFinish ? "Done" : "Save"}</span>
             {saving && <Loader2 className="absolute inset-0 m-auto w-4 h-4 animate-spin" aria-label="Saving" />}
           </button>
         </header>

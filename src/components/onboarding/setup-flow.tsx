@@ -292,7 +292,7 @@ function copyFor(step: SetupStep, person: Person) {
   if (step === "banner") return person.banner
     ? { title: "Happy with your banner?", text: "Tap it to pick another one, or keep it.", keep: "Keep it" }
     : { title: "Now the big picture", text: "We picked this banner for you. Tap it and choose your own.", keep: "Keep this one" }
-  return { title: "Say who you are", text: "Open Edit profile. Check your name, then add your college and what you're working on.", keep: "Not now" }
+  return { title: "Say who you are", text: "Open Edit profile. Check your name, then add your college and what you're working on. All of it is optional.", keep: "Skip this step" }
 }
 const CHEERS: Record<SetupStep, string> = { photo: "There you are", banner: "That's more like you", details: "Nice to meet you" }
 
@@ -431,7 +431,8 @@ function Tour({ from }: { from: Box | null }) {
                   ? <button type="button" onClick={nextStep} className={`${TIP_BUTTON} bg-white/15`}>{step === "details" ? "Finish" : "Next"}</button>
                   : <>
                       <button type="button" onClick={nextStep} className={`${TIP_BUTTON} bg-white/15`}>{copy.keep}</button>
-                      <button type="button" data-offline-ok onClick={skipSetup} className={`${TIP_BUTTON} text-white/85`}>Skip setup</button>
+                      {/* Skipping the last step leads to the last screen, so there is nothing else to skip */}
+                      {step !== "details" && <button type="button" data-offline-ok onClick={skipSetup} className={`${TIP_BUTTON} text-white/85`}>Skip setup</button>}
                     </>}
               </div>
             </div>

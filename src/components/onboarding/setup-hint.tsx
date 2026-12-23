@@ -16,6 +16,8 @@ type Form = {
   bannerPicked: boolean
   bannerUpload: boolean
   changed: boolean
+  /** Nothing was filled in, which is fine: the button says Done instead of Save */
+  canFinish: boolean
   bio: string
   college: string
   website: string
@@ -48,11 +50,12 @@ export function useSetupHint(on: boolean, form: Form): Hint | null {
     { at: "name", empty: true, text: "Your name and @username. Right like this?", ok: "Yes" },
     { at: "bio", empty: !form.bio.trim(), text: "One line is plenty: what you study, what you're building.", ok: "Skip" },
     { at: "college", empty: !form.college.trim(), text: "Add your college, so classmates can find you.", ok: "Skip" },
-    { at: "website", empty: !form.website.trim(), text: "Got a GitHub, portfolio or LinkedIn? Put it here.", ok: "Skip" },
+    { at: "website", empty: !form.website.trim(), text: "Got a GitHub, portfolio or LinkedIn? It's optional.", ok: "Skip" },
   ]
   const next = todo.find(h => h.empty && !passed.includes(h.at))
   if (next) return { ...next, onOk: () => pass(next.at) }
-  return form.changed ? { at: "save", text: "All good? Save it." } : null
+  if (form.changed) return { at: "save", text: "All good? Save it." }
+  return form.canFinish ? { at: "save", text: "That's fine too. Tap Done." } : null
 }
 
 export function SetupHint({ at, text, ok, onOk }: Hint) {
