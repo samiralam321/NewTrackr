@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion"
 import { Check, ChevronDown, Clock3, Share2, Trophy, X, Zap, Minus, Sparkles, PenLine, Volume2, VolumeX } from "lucide-react"
 import { playArenaSound, useArenaMute } from "@/lib/arena-sound"
+import { takeArenaDone } from "@/lib/arena-finish"
 import { Celebration } from "@/components/challenges/celebration"
 import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
 import { StageBackdrop } from "./quiz-screen"
@@ -50,8 +51,7 @@ function useCountdownToUtcMidnight() {
   return left
 }
 
-function CountUp({ to }: { to: number }) {
-  const reduce = useReducedMotion()
+function CountUp({ to, reduce }: { to: number; reduce: boolean }) {
   const mv = useMotionValue(reduce ? to : 0)
   const rounded = useTransform(mv, v => Math.round(v).toString())
   useEffect(() => {
@@ -62,8 +62,7 @@ function CountUp({ to }: { to: number }) {
   return <motion.span>{rounded}</motion.span>
 }
 
-function Medal({ tier }: { tier: Tier }) {
-  const reduce = useReducedMotion()
+function Medal({ tier, reduce }: { tier: Tier; reduce: boolean }) {
   const id = tier.name.replace(/\s+/g, "-") // "No medal": a space would break url(#...)
   return (
     <motion.div
@@ -92,7 +91,7 @@ function Medal({ tier }: { tier: Tier }) {
             transform="rotate(25 40 40)"
             initial={{ x: -40 }}
             animate={reduce ? { x: -40 } : { x: [-40, 120] }}
-            transition={{ duration: 1.1, delay: 1.3, repeat: Infinity, repeatDelay: 3.5, ease: "easeInOut" }}
+            transition={{ duration: 1.1, delay: 1.3, ease: "easeInOut" }}
           />
         </g>
       </svg>
@@ -105,13 +104,27 @@ export function ResultScreen({
   attempt,
   questions = [],
   isFirstAttempt = false,
+  justFinished = false,
 }: {
   attempt: Attempt
   profile?: unknown
   questions?: ReviewQuestion[]
   isFirstAttempt?: boolean
+  /** This is the page load right after finishing. Every later visit shows the result as it is, without the show. */
+  justFinished?: boolean
 }) {
-  const reduce = useReducedMotion()
+  const [fresh] = useState(justFinished)
+  const lessMotion = !!useReducedMotion()
+  const [party, setParty] = useState(false)
+  const [settled, setSettled] = useState(!justFinished)
+  // Left and came back: everything stands still. The pages stay alive in the background, and what has once come in
+  // with an animation does so each time its page is shown again, so it is made anew without one.
+  const [left, setLeft] = useState(false)
+  useEffect(() => {
+    const at = performance.now()
+    return () => { if (performance.now() - at > 800) { setLeft(true); setParty(false); setSettled(true) } }
+  }, [])
+  const reduce = lessMotion || !fresh || left
   const countdown = useCountdownToUtcMidnight()
   const [openId, setOpenId] = useState<string | null>(null)
   const [shared, setShared] = useState<"idle" | "copied">("idle")
@@ -147,14 +160,19 @@ export function ResultScreen({
 
   // Right after finishing: a bright arpeggio for a strong run, a gentle chime otherwise
   const [isMuted, toggleMute] = useArenaMute()
+  const played = useRef(false)
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem("trackr_arena_just_submitted") !== "1") return
-      sessionStorage.removeItem("trackr_arena_just_submitted")
-    } catch { return }
-    const t = setTimeout(() => playArenaSound(attempt.accuracy >= 60 ? "win" : "done"), 350)
-    return () => clearTimeout(t)
-  }, [attempt.accuracy])
+    // This runs again whenever you come back to the Arena
+    if (played.current || !takeArenaDone() || !fresh) return
+    played.current = true
+    // First the page itself, then the show
+    const show = () => {
+      playArenaSound(attempt.accuracy >= 60 ? "win" : "done")
+      setParty(attempt.accuracy >= 60)
+    }
+    setTimeout(() => ("requestIdleCallback" in window ? requestIdleCallback(show, { timeout: 1200 }) : show()), 450)
+    setTimeout(() => setSettled(true), 6000)
+  }, [attempt.accuracy, fresh])
 
   // Post the result straight to the feed (opens the composer, pre-filled)
   const isWin = attempt.accuracy >= 60
@@ -176,8 +194,8 @@ export function ResultScreen({
           : "Nice. Same time tomorrow?"
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 sm:space-y-6">
-      {attempt.accuracy >= 60 && <Celebration accuracy={attempt.accuracy} />}
+    <div key={left ? "still" : "first"} className="mx-auto w-full max-w-5xl space-y-3 sm:space-y-6">
+      {party && <Celebration accuracy={attempt.accuracy} />}
 
       {/* ---------------- Hero ---------------- */}
       <section aria-labelledby="result-title" className="arena-stage relative overflow-hidden rounded-[24px] p-4 sm:rounded-[28px] sm:px-10 sm:py-10">
@@ -221,11 +239,11 @@ export function ResultScreen({
             </p>
 
             <div className="max-lg:col-start-1 max-lg:row-start-4 max-lg:self-end mt-3 sm:mt-7 flex items-center gap-3 sm:gap-5">
-              <Medal tier={tier} />
+              <Medal tier={tier} reduce={reduce} />
               <div>
                 <p className="text-[12px] leading-4 sm:text-[13px] font-medium text-[#B9AEDB]">Score</p>
                 <p className="text-[44px] sm:text-[76px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-white">
-                  <CountUp to={attempt.score} />
+                  <CountUp to={attempt.score} reduce={reduce} />
                 </p>
               </div>
             </div>
@@ -260,7 +278,7 @@ export function ResultScreen({
                       onClick={() => {
                         const id = q?.id || null
                         setOpenId(id)
-                        if (id) document.getElementById(`review-${id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
+                        if (id) document.getElementById(`review-${id}`)?.scrollIntoView({ behavior: lessMotion ? "auto" : "smooth", block: "center" })
                       }}
                       aria-label={`Question ${i + 1}: ${state === "right" ? "correct" : state === "wrong" ? "wrong" : "skipped"}`}
                       className={`flex h-10 w-full items-center justify-center gap-1 sm:h-11 sm:w-auto sm:gap-2 rounded-xl border px-1 sm:px-3 text-[13px] font-semibold transition-colors cursor-pointer ${
@@ -284,7 +302,7 @@ export function ResultScreen({
             <div className="mb-2.5 sm:mb-3">
               <MascotBubble>{bubble}</MascotBubble>
             </div>
-            <ArenaMascot mood={tier.mood} size={170} className="max-lg:!h-auto max-lg:!w-[118px] max-sm:!w-[76px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
+            <ArenaMascot mood={tier.mood} calm={settled} size={170} className="max-lg:!h-auto max-lg:!w-[118px] max-sm:!w-[76px] drop-shadow-[0_24px_40px_rgba(124,58,237,0.45)]" />
           </div>
         </div>
 

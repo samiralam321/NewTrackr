@@ -335,7 +335,3 @@ export function windowStatus(p: FlagshipProgram, now = new Date()): WindowStatus
   const next = ((month - 1 + away) % 12)
   return { label: `Usually opens in ${MONTHS[next]}`, open: false, rolling: false, monthsAway: away }
 }
-
-export function logoFor(domain: string) {
-  return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`
-}

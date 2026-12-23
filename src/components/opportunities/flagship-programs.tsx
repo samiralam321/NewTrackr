@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react"
 import { ArrowUpRight, ChevronDown } from "lucide-react"
 import type { OpportunityCategory } from "@/lib/opportunities/types"
-import { FLAGSHIP_PROGRAMS, windowStatus, logoFor, type FlagshipProgram } from "@/lib/opportunities/flagship"
+import { FLAGSHIP_PROGRAMS, windowStatus, type FlagshipProgram } from "@/lib/opportunities/flagship"
+import { logoFor } from "@/lib/opportunities/logos"
 import { OpportunityLogo } from "./opportunity-logo"
 
 const COLLAPSED = 4

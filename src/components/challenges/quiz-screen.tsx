@@ -17,6 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react"
+import { markArenaDone } from "@/lib/arena-finish"
 import { playArenaSound, useArenaMute } from "@/lib/arena-sound"
 import { ArenaMascot, MascotBubble, type MascotMood } from "./arena-mascot"
 
@@ -178,8 +179,8 @@ export function QuizScreen({
         const data = await res.json().catch(() => ({}))
         throw new Error(data.error || "We couldn't submit your answers.")
       }
-      // Reload to show the server-graded result (results play their sound once)
-      try { sessionStorage.setItem("trackr_arena_just_submitted", "1") } catch {}
+      // Reload to show the server-graded result (results celebrate once)
+      markArenaDone()
       window.location.reload()
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "We couldn't submit your answers.")

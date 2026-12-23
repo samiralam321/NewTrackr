@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { QuizScreen } from "@/components/challenges/quiz-screen"
+import { cookies } from "next/headers"
+import { ARENA_DONE } from "@/lib/arena-finish"
 import { ResultScreen } from "@/components/challenges/result-screen"
 import { ArenaMascot } from "@/components/challenges/arena-mascot"
 import { ArenaTopBar } from "@/components/challenges/arena-top-bar"
@@ -161,7 +163,7 @@ export default async function ChallengesPage() {
         ) : attempt ? (
            <div className="space-y-3 md:space-y-6">
              {topBarNode}
-             <ResultScreen attempt={attempt} profile={profile} questions={questions} isFirstAttempt={isFirstAttempt} />
+             <ResultScreen attempt={attempt} profile={profile} questions={questions} isFirstAttempt={isFirstAttempt} justFinished={(await cookies()).has(ARENA_DONE)} />
            </div>
         ) : (
            /* Show Pre-Quiz Daily Arena screen or active Quiz Screen */

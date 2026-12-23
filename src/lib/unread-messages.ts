@@ -8,13 +8,14 @@
 
 import { useCallback, useSyncExternalStore } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { liveChannel } from "@/lib/live"
 import { blockedUsers, onHiddenUsers } from "@/lib/post-actions"
 
 const READ_AT = "trackr_read_timestamps"
 const CHANGED = "trackr:messages-read"
-const ASK_AGAIN = 45_000
+const ASK_AGAIN = 5_000
 /** While the live connection works, asking again is only a safety net */
-const ASK_AGAIN_LIVE = 5 * 60_000
+const ASK_AGAIN_LIVE = 15_000
 
 type Waiting = { id: string; sender_id: string; created_at: string }
 
@@ -39,11 +40,15 @@ function recount() {
   listeners.forEach(l => l())
 }
 
-/** A chat was opened: its messages are read. Called again (`saved`) once the database knows too. */
-export function chatRead(otherId: string, saved = false) {
+/**
+ * A chat was opened: its messages are read. Called again (`saved`) once the database knows too. `until`: the newest
+ * message in it, in the database's own time. This device's clock can be fast, and what came in during the next
+ * minutes would then count as read.
+ */
+export function chatRead(otherId: string, saved = false, until?: string) {
   if (!saved) {
     const read = readAt()
-    read[otherId] = new Date().toISOString()
+    read[otherId] = [until, ...rows.filter(m => m.sender_id === otherId).map(m => m.created_at)].filter(t => !!t).map(t => new Date(t!).toISOString()).sort().at(-1) ?? new Date().toISOString()
     try { localStorage.setItem(READ_AT, JSON.stringify(read)) } catch {}
     rows = rows.filter(m => m.sender_id !== otherId)
     recount()
@@ -56,7 +61,6 @@ function start(uid: string) {
   const supabase = createClient()
   let gone = false
   let turn = 0
-  let live = false
   let askedAt = 0
   let soon: ReturnType<typeof setTimeout> | undefined
 
@@ -80,8 +84,7 @@ function start(uid: string) {
   const onRead = (e: Event) => { turn++; if ((e as CustomEvent<boolean>).detail) loadSoon() }
 
   void load()
-  const channel = supabase
-    .channel(`unread-messages:${uid}`)
+  const channel = liveChannel(`unread-messages:${uid}`, c => c
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${uid}` }, ({ new: row }) => {
       const m = row as Waiting
       // The open chat gets the message too and marks it as read first
@@ -98,12 +101,12 @@ function start(uid: string) {
       if (!rows.some(r => r.id === (old as Partial<Waiting>).id)) return
       rows = rows.filter(r => r.id !== (old as Partial<Waiting>).id)
       recount()
-    })
-    .subscribe(status => { live = status === "SUBSCRIBED"; if (live) loadSoon() })
+    }), on => { if (on) loadSoon() })
 
-  const every = setInterval(() => { if (!live || Date.now() - askedAt >= ASK_AGAIN_LIVE) void load() }, ASK_AGAIN)
+  const every = setInterval(() => { if (!channel.on() || Date.now() - askedAt >= ASK_AGAIN_LIVE) void load() }, ASK_AGAIN)
   document.addEventListener("visibilitychange", load)
   window.addEventListener("online", loadSoon)
+  window.addEventListener("focus", loadSoon)
   window.addEventListener(CHANGED, onRead)
   const offBlocked = onHiddenUsers(recount)
 
@@ -113,9 +116,10 @@ function start(uid: string) {
     clearInterval(every)
     document.removeEventListener("visibilitychange", load)
     window.removeEventListener("online", loadSoon)
+    window.removeEventListener("focus", loadSoon)
     window.removeEventListener(CHANGED, onRead)
     offBlocked()
-    void supabase.removeChannel(channel)
+    channel.stop()
     rows = []
     count = 0
     owner = null

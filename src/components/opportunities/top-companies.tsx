@@ -7,7 +7,7 @@
  */
 
 import { ArrowUpRight } from "lucide-react"
-import { logoFor } from "@/lib/opportunities/flagship"
+import { logoFor } from "@/lib/opportunities/logos"
 import { OpportunityLogo } from "./opportunity-logo"
 
 type Company = {

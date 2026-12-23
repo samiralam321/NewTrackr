@@ -1,6 +1,6 @@
 'use client'
 
-import { createClient } from "@/lib/supabase/client"
+import { liveChannel } from "@/lib/live"
 import { whileActive } from "@/lib/while-active"
 
 /**
@@ -22,14 +22,8 @@ let stop: (() => void) | null = null
 export function onFeedLive(l: FeedListener) {
   listeners.add(l)
   if (!stop) {
-    stop = whileActive(() => {
-      const supabase = createClient()
-      const channel = supabase
-        .channel(`trackr-feed-${Math.random().toString(36).substring(7)}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, p => listeners.forEach(x => x.post(p as unknown as Parameters<FeedListener['post']>[0])))
-        .subscribe()
-      return () => { void supabase.removeChannel(channel) }
-    })
+    stop = whileActive(() => liveChannel(`trackr-feed-${Math.random().toString(36).substring(7)}`, c => c
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, p => listeners.forEach(x => x.post(p as unknown as Parameters<FeedListener['post']>[0])))).stop)
   }
   return () => {
     listeners.delete(l)

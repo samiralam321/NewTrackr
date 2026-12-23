@@ -9,12 +9,13 @@
 
 import { useCallback, useSyncExternalStore } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { liveChannel } from "@/lib/live"
 
 const seenKey = (uid: string) => `trackr_notifs_seen_${uid}`
 const unsentKey = (uid: string) => `trackr_notifs_unsent_${uid}`
-const ASK_AGAIN = 60_000
+const ASK_AGAIN = 20_000
 /** While the live connection works, asking again is only a safety net */
-const ASK_AGAIN_LIVE = 5 * 60_000
+const ASK_AGAIN_LIVE = 2 * 60_000
 
 let owner: string | null = null
 let count = 0
@@ -78,7 +79,6 @@ function start(uid: string) {
   owner = uid
   const supabase = createClient()
   let gone = false
-  let live = false
   let askedAt = 0
   let soon: ReturnType<typeof setTimeout> | undefined
 
@@ -107,13 +107,12 @@ function start(uid: string) {
   load()
   resend()
   const mine = { schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }
-  const channel = supabase
-    .channel(`unread-notifications:${uid}`)
+  const channel = liveChannel(`unread-notifications:${uid}`, c => c
     .on("postgres_changes", { event: "INSERT", ...mine }, loadSoon)
-    .on("postgres_changes", { event: "UPDATE", ...mine }, loadSoon) // read on another device
-    .subscribe(status => { live = status === "SUBSCRIBED"; if (live) loadSoon() })
+    .on("postgres_changes", { event: "UPDATE", ...mine }, loadSoon), // read on another device
+    on => { if (on) loadSoon() })
   const online = () => { resend(); loadSoon() }
-  const every = setInterval(() => { if (!live || Date.now() - askedAt >= ASK_AGAIN_LIVE) load() }, ASK_AGAIN)
+  const every = setInterval(() => { if (!channel.on() || Date.now() - askedAt >= ASK_AGAIN_LIVE) load() }, ASK_AGAIN)
   document.addEventListener("visibilitychange", load)
   window.addEventListener("online", online)
 
@@ -123,7 +122,7 @@ function start(uid: string) {
     clearInterval(every)
     document.removeEventListener("visibilitychange", load)
     window.removeEventListener("online", online)
-    void supabase.removeChannel(channel)
+    channel.stop()
     count = 0
     owner = null
     stop = null

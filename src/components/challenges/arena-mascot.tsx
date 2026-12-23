@@ -14,10 +14,13 @@ export function ArenaMascot({
   size = 120,
   className = "",
   pulseKey = 0,
+  calm = false,
 }: {
   mood?: MascotMood
   /** Change this number to replay the "happy" hop */
   pulseKey?: number
+  /** Still happy, but no more jumping */
+  calm?: boolean
   size?: number
   className?: string
 }) {
@@ -42,7 +45,7 @@ export function ArenaMascot({
 
   const bodyMotion = reduce
     ? {}
-    : mood === "cheer"
+    : mood === "cheer" && !calm
       ? { y: [0, -14, 0, -8, 0], rotate: [0, -4, 4, -2, 0], transition: { duration: 1.1, repeat: Infinity, repeatDelay: 0.6, ease: "easeOut" as const } }
       : mood === "happy"
         ? { y: [0, -7, 0], scaleY: [1, 1.04, 1], transition: { duration: 0.45, ease: "easeOut" as const } }

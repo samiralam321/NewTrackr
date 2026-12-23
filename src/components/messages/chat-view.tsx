@@ -307,6 +307,8 @@ export function ChatView({
     before.current = row && { row, y: row.getBoundingClientRect().top, typing: !!thread.current?.querySelector("[data-typing]") }
   }
   const gliding = useRef<Glide | null>(null)
+  /** Came in while the window was hidden: they come in once you look */
+  const unseen = useRef<Element[]>([])
   const arrived = useRef(new WeakSet<Element>())
   const still = () => calm() || performance.now() - seen.current.openedAt < 700 // nothing moves while a chat opens
   /** Goes to the newest message. What was on the screen glides there from where it was. */
@@ -317,7 +319,11 @@ export function ChatView({
     const was = before.current
     before.current = null
     if (was) gliding.current?.cancel()
+    // A message on its way in starts below its place: that part is not more page to scroll
+    const clip = edge.current.style.overflow
+    edge.current.style.overflow = "clip"
     box.scrollTop = box.scrollHeight
+    edge.current.style.overflow = clip
     atEnd.current = true
     noteOldest()
     if (!was?.row.isConnected || still()) return
@@ -351,6 +357,7 @@ export function ChatView({
       for (let row = box.querySelector("ol")?.lastElementChild; row && row !== was.row && rows.length < 6; row = row.previousElementSibling) rows.push(row)
       rows.reverse().forEach((row, i) => {
         arrived.current.add(row)
+        if (document.hidden) { unseen.current.push(row); return }
         const mine = row.hasAttribute("data-mine")
         arrive(row, mine, i === 0 && !mine && was.typing && !typing)
       })
@@ -367,6 +374,21 @@ export function ChatView({
     if (atEnd.current) toEnd()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [replying?.id, editing?.id, quotes])
+  useEffect(() => {
+    const look = () => {
+      if (document.hidden) return
+      const rows = unseen.current.filter(row => row.isConnected).slice(-6)
+      unseen.current = []
+      const box = scroller.current
+      if (!rows.length || !box || !thread.current || !edge.current || !atEnd.current || calm()) return
+      const by = (rows[rows.length - 1].getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top) / pageZoom()
+      gliding.current?.cancel()
+      gliding.current = glide(thread.current, box, edge.current, Math.min(by, box.clientHeight * 0.7), false)
+      rows.forEach(row => arrive(row, row.hasAttribute("data-mine"), false))
+    }
+    document.addEventListener("visibilitychange", look)
+    return () => document.removeEventListener("visibilitychange", look)
+  }, [])
   // A photo takes more room once it has loaded
   useEffect(() => {
     const box = scroller.current

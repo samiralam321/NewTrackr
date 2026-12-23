@@ -16,6 +16,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Search, MailPlus, Loader2, Trash2, X, User, ImageIcon } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
+import { liveChannel } from "@/lib/live"
 import { ChatView } from "@/components/messages/chat-view"
 import { SlidingRows } from "@/components/messages/chat-motion"
 import { MAX_PICKED, chatImage, confirmMessage, mergeMessage, messagePreview, restoreMessage, syncMessages } from "@/lib/chat-message"
@@ -567,8 +568,13 @@ function MessagesContent() {
     void addPeople(Object.keys(newest))
   }
 
-  const markAsRead = (otherUserId: string) => {
-    chatRead(otherUserId)
+  /** `until`: the time of a message that only just came in */
+  const markAsRead = (otherUserId: string, until?: string) => {
+    const last = latestRef.current[otherUserId]
+    const newest = [last, ...(selectedUserRef.current?.id === otherUserId ? messagesRef.current : [])]
+      .filter(m => m && !m.id.startsWith('temp-') && (m.sender_id === otherUserId || m.receiver_id === otherUserId))
+      .map(m => Date.parse(m.created_at)).concat(Date.parse(until || '')).filter(t => t > 0)
+    chatRead(otherUserId, false, newest.length ? new Date(Math.max(...newest)).toISOString() : undefined)
     setUnreadCounts(prev => ({ ...prev, [otherUserId]: 0 }))
 
     if (currentUser) {
@@ -598,7 +604,7 @@ function MessagesContent() {
       if (m.sender_id === me) return
       if (open) setIsOtherUserTyping(false) // together with the message, which takes the place of the "typing…" bubble
       // Read only when it is really in front of you
-      if (open && inFront()) markAsRead(otherId)
+      if (open && inFront()) markAsRead(otherId, m.created_at)
       else setUnreadCounts(prev => ({ ...prev, [otherId]: (prev[otherId] || 0) + 1 }))
     }
     // Edited, or read by the other person
@@ -629,22 +635,23 @@ function MessagesContent() {
     // Only your own: without the filters the database checks every message on Trackr against everyone who has this open
     const mine = (column: string) => ({ schema: 'public', table: 'messages', filter: `${column}=eq.${me}` })
     let wasLive = false
-    const channel = supabase
-      .channel(`global-messages:${me}`)
+    const channel = liveChannel(`global-messages:${me}`, c => c
       .on('postgres_changes', { event: 'INSERT', ...mine('receiver_id') }, onMessage)
       .on('postgres_changes', { event: 'INSERT', ...mine('sender_id') }, onMessage)
       .on('postgres_changes', { event: 'UPDATE', ...mine('receiver_id') }, onChange)
       .on('postgres_changes', { event: 'UPDATE', ...mine('sender_id') }, onChange)
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, onDelete)
-      .subscribe((status) => {
-        // Connected again: catch up on what was missed
-        if (status === 'SUBSCRIBED') { if (wasLive) void catchUp(); wasLive = true }
-      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, onDelete),
+      // Connected again: catch up on what was missed
+      on => { if (on) { if (wasLive) void catchUp(); wasLive = true } })
 
     // A phone cuts the live connection when the screen locks or another app is open
     let lastCatchUp = 0
+    let later: ReturnType<typeof setTimeout> | undefined
     const catchUp = async () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - lastCatchUp < 1500) return
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      clearTimeout(later)
+      const wait = lastCatchUp + 1500 - Date.now()
+      if (wait > 0) { later = setTimeout(() => void catchUp(), wait); return }
       lastCatchUp = Date.now()
       const open = selectedUserRef.current?.id
       if (open && inFront()) markAsRead(open)
@@ -656,15 +663,27 @@ function MessagesContent() {
     document.addEventListener('visibilitychange', back)
     window.addEventListener('online', back)
     window.addEventListener('focus', back)
-    const every = setInterval(() => { if (channel.state !== 'joined') void catchUp() }, 15_000)
+    // A connection can be dead for a while before anyone notices: one small question now and then finds out
+    const missed = async () => {
+      const { data } = await supabase.from('messages').select('id, sender_id, created_at').eq('receiver_id', me).order('created_at', { ascending: false }).limit(1)
+      const m = data?.[0]
+      if (m && !goneIds.current.has(m.id) && !(Date.parse(latestRef.current[m.sender_id]?.created_at) >= Date.parse(m.created_at))) void catchUp()
+    }
+    let turn = 0
+    const every = setInterval(() => {
+      if (!inFront() || !navigator.onLine) return
+      if (!channel.on()) void catchUp()
+      else if (++turn % 3 === 0) void missed()
+    }, 5_000)
 
     return () => {
       clearTimeout(listTimer)
+      clearTimeout(later)
       clearInterval(every)
       document.removeEventListener('visibilitychange', back)
       window.removeEventListener('online', back)
       window.removeEventListener('focus', back)
-      supabase.removeChannel(channel)
+      channel.stop()
     }
   }, [currentUser?.id])
 
@@ -735,10 +754,7 @@ function MessagesContent() {
 
     // 3. WebSocket Real-Time Broadcast Room: Instant peer-to-peer delivery (<50ms latency)
     const chatRoom = [currentUser.id, currentChatUser.id].sort().join('-')
-    const roomChannel = supabase
-      .channel(`chat_room:${chatRoom}`, {
-        config: { broadcast: { ack: true } }
-      })
+    const room = liveChannel(`chat_room:${chatRoom}`, c => (activeRoomChannelRef.current = c)
       // This channel is open to anyone who knows its name, so it only says "message X is there". The text comes
       // from the database, which shows it to the two people in the chat and nobody else.
       .on('broadcast', { event: 'chat_message' }, async (payload) => {
@@ -749,7 +765,7 @@ function MessagesContent() {
         if (!isCancelled && incomingMsg?.sender_id === currentChatUser.id && incomingMsg.receiver_id === currentUser.id && !goneIds.current.has(id)) {
           setMessages(prev => mergeMessage(prev, incomingMsg))
           setIsOtherUserTyping(false)
-          if (inFront()) markAsRead(currentChatUser.id)
+          if (inFront()) markAsRead(currentChatUser.id, incomingMsg.created_at)
         }
       })
       // Anyone who knows the channel's name can say these too, so the database is asked what is really gone or changed
@@ -776,16 +792,13 @@ function MessagesContent() {
             setIsOtherUserTyping(false)
           }, 2500)
         }
-      })
-      .subscribe()
-
-    activeRoomChannelRef.current = roomChannel
+      }), undefined, { config: { broadcast: { ack: true } } })
 
     return () => {
       isCancelled = true
       syncChat.current = null
       setIsOtherUserTyping(false)
-      supabase.removeChannel(roomChannel)
+      room.stop()
       activeRoomChannelRef.current = null
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
     }

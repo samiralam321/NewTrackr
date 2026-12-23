@@ -7,12 +7,16 @@
  */
 
 import { Component, createRef, type ReactNode } from "react"
-import { pageZoom } from "@/lib/layout-width"
+import { layoutWidth, pageZoom } from "@/lib/layout-width"
 
 /** Starts softly and settles without a bounce */
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"
 const COMING = 460
 const SENDING = 360
+/** On a computer the chat is wide and far from the eyes: what comes in moves further and takes longer */
+const COMING_WIDE = 680
+const wide = () => layoutWidth() >= 768
+const coming = () => (wide() ? COMING_WIDE : COMING)
 /** The "typing…" bubble, which a new message grows out of */
 const TYPING_W = 65
 const TYPING_H = 40
@@ -50,7 +54,7 @@ export function glide(thread: HTMLElement, box: HTMLElement, edge: HTMLElement, 
       rows.push(row)
     }
   }
-  const duration = (mine ? SENDING : COMING) + Math.min(200, Math.max(0, Math.abs(from) - 80)) // a photo has further to go
+  const duration = (mine ? SENDING : coming()) + Math.min(200, Math.max(0, Math.abs(from) - 80)) // a photo has further to go
   const moves = rows.map(row => row.animate([{ transform: `translate3d(0, ${from}px, 0)` }, { transform: "translate3d(0, 0, 0)" }], { duration, easing: EASE }))
   if (moves[0]) moves[0].onfinish = () => { edge.style.overflow = "" }
   return {
@@ -64,8 +68,11 @@ export function arrive(row: Element, mine: boolean, fromTyping: boolean) {
   const all = row.querySelector<HTMLElement>("[data-bubble]")
   const body = row.querySelector<HTMLElement>("[data-body]")
   if (!all || !body) return
-  const duration = mine ? SENDING : COMING
+  const duration = mine ? SENDING : coming()
+  const far = !mine && wide()
   if (fromTyping) {
+    // A short message is hardly bigger than the bubble it grows out of
+    if (far) all.animate([{ transform: "translate3d(0, 16px, 0) scale(0.86)" }, { transform: "none" }], { duration, easing: EASE })
     body.animate([
       { clipPath: `inset(0 calc(100% - ${TYPING_W}px) calc(100% - ${TYPING_H}px) 0 round 20px 20px 20px 6px)` },
       { clipPath: "inset(0 0 0 0 round 6px 20px 20px 6px)" },
@@ -74,8 +81,8 @@ export function arrive(row: Element, mine: boolean, fromTyping: boolean) {
     row.querySelector("[data-time]")?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 140, fill: "backwards" })
     return
   }
-  all.animate([{ transform: "translate3d(0, 8px, 0) scale(0.94)" }, { transform: "none" }], { duration, easing: EASE })
-  all.animate([{ opacity: 0 }, { opacity: 1 }], { duration: mine ? 120 : 220, easing: "ease-out" })
+  all.animate([{ transform: far ? "translate3d(-10px, 26px, 0) scale(0.84)" : "translate3d(0, 8px, 0) scale(0.94)" }, { transform: "none" }], { duration, easing: EASE })
+  all.animate([{ opacity: 0 }, { opacity: 1 }], { duration: mine ? 120 : far ? 320 : 220, easing: "ease-out" })
 }
 
 /** A list whose rows slide to their new place when the order changes. Rows carry `data-row`. */

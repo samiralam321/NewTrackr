@@ -1,3 +1,4 @@
+import { iconFrom } from "../logos"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
 /**
@@ -39,7 +40,7 @@ const COMPANY_SITES: Record<string, string> = {
 function logoFor(company: string): string | undefined {
   const key = company.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim()
   const site = COMPANY_SITES[key] || COMPANY_SITES[key.split(" ")[0]]
-  return site ? `https://www.google.com/s2/favicons?domain=${site}&sz=128` : undefined
+  return site ? iconFrom(site) : undefined
 }
 
 function decode(s: string): string {

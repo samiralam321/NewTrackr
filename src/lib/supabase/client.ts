@@ -10,6 +10,8 @@ export function createClient() {
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      // Notices sooner that a live connection has died without a word (the default is 25 seconds)
+      realtime: { heartbeatIntervalMs: 15_000 },
       cookieOptions: {
         maxAge: 30 * 24 * 60 * 60, // 30 days in seconds
         path: '/',

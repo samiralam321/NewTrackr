@@ -12,6 +12,8 @@ import { originalImage } from "@/lib/small-image"
 import { useEffect } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { installOverlayHistory } from "@/lib/overlay-history"
+import { keepSignedIn } from "@/lib/live"
+import { readyTopLogos } from "@/lib/opportunities/logos"
 
 const KEY = (path: string) => `trackr_scroll:${path}`
 
@@ -57,6 +59,11 @@ export function AppShellEffects() {
     const qs = searchParams.toString()
     rememberPath(pathname + (qs ? `?${qs}` : ""))
   }, [pathname, searchParams])
+
+  useEffect(() => keepSignedIn(), [])
+
+  // Once the page you opened is there
+  useEffect(() => { const t = setTimeout(readyTopLogos, 1200); return () => clearTimeout(t) }, [])
 
   useEffect(() => installOverlayHistory(href => router.push(href)), [router])
 
