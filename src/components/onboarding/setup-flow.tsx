@@ -2,27 +2,34 @@
 
 /**
  * First-time setup. Three acts:
- *  1. Welcome: your profile as a sketch with your name on it.
+ *  1. Welcome: your name on a coloured stage, and the Trackr characters falling in as toys to play with.
  *  2. Tour: a spotlight on the real photo, banner and Edit profile button of your profile page. Nothing here edits
  *     anything: the real buttons open the real Edit profile, and lib/onboarding.ts notices what was saved.
- *  3. Finish: the same sketch, filled in.
- * The spotlight starts on the photo of the sketch and flies to the real one, so it is one movement throughout.
+ *  3. Finish: the stage opens again, with your profile as a card in your hand.
+ * The stage closes into a circle on the real photo, where the spotlight takes over, so it is one movement throughout.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { usePathname, useRouter } from "next/navigation"
 import { Check, Loader2 } from "lucide-react"
-import { GuideBerry, ProfileSketch, ProgressGlyph } from "@/components/onboarding/setup-parts"
+import { BerryPile, type PileHandle } from "@/components/onboarding/berry-pile"
+import { ProfilePass } from "@/components/onboarding/profile-pass"
+import { GuideBerry, ProgressGlyph } from "@/components/onboarding/setup-parts"
 import { pageZoom } from "@/lib/layout-width"
 import { closeSetup, enterTour, hasOwnPhoto, nextStep, skipSetup, startSetup, useSetup, type Person, type SetupStep } from "@/lib/onboarding"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
+import { getUserHandle } from "@/lib/utils/user"
+
+/** How long the welcome takes to close around the photo */
+const IRIS_MS = 900
 
 type Box = { x: number; y: number; w: number; h: number; r: number }
-/** Long names are greeted by their first part, so the headline stays a headline */
+/** People are greeted by their first name, which also leaves room for big letters */
 const callName = (person: Person) => {
-  const name = person.full_name?.trim() ?? ""
-  return name.length > 22 ? name.split(/\s+/)[0] : name
+  const words = person.full_name?.trim().split(/\s+/) ?? []
+  // "Md Samir" and "S. Priya" keep both: the first word alone is no name
+  return (words[0]?.replace(/\W/g, "").length ?? 0) < 3 && /^[\x00-\u024f]/.test(words[0] ?? "") ? words.slice(0, 2).join(" ") : words[0] ?? ""
 }
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -40,7 +47,7 @@ export function SetupFlow() {
     setFrom(start)
     setLeaving(true)
     enterTour()
-    setTimeout(() => setLeaving(false), 420)
+    setTimeout(() => setLeaving(false), IRIS_MS + 20)
   }, [])
 
   if (!person) return null
@@ -56,36 +63,75 @@ export function SetupFlow() {
 
 // Full screens -----------------------------------------------------------------------------------------------
 
-const PRIMARY = "relative shrink-0 whitespace-nowrap inline-flex items-center justify-center h-[52px] px-8 rounded-full bg-violet-600 text-white text-[16px] font-bold cursor-pointer hover:bg-violet-700 active:scale-[0.98] transition-[transform,background-color] outline-none focus-visible:ring-[3px] focus-visible:ring-violet-600/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-black"
-const QUIET = "shrink-0 whitespace-nowrap h-[52px] px-6 rounded-full text-[16px] font-bold text-[#0f1419] dark:text-[#e7e9ea] cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-[0.98] transition-transform outline-none focus-visible:ring-[3px] focus-visible:ring-violet-600/40"
+const PRIMARY = "setup-cta relative shrink-0 whitespace-nowrap inline-flex items-center justify-center h-[58px] px-9 rounded-full bg-white text-[#0f1419] text-[18px] font-bold tracking-[-0.01em] cursor-pointer active:scale-[0.96] transition-transform outline-none focus-visible:ring-[3px] focus-visible:ring-white focus-visible:ring-offset-[3px] focus-visible:ring-offset-violet-600"
+const QUIET = "shrink-0 whitespace-nowrap h-[50px] px-6 rounded-full text-[16px] font-semibold text-white cursor-pointer hover:bg-white/15 active:scale-[0.97] transition-transform outline-none focus-visible:ring-2 focus-visible:ring-white"
 
-function Screen({ title, text, picture, children, leaving, onClose }: { title: string; text: string; picture: React.ReactNode; children: React.ReactNode; leaving?: boolean; onClose: () => void }) {
-  const root = useRef<HTMLDivElement>(null)
+/** The words of a headline, letter by letter. Scripts whose letters join stay whole. */
+function Headline({ text, size }: { text: string; size: string }) {
+  const words = text.split(/\s+/)
+  const longest = Math.max(...words.map(w => w.length))
+  const start = words.map((_, i) => words.slice(0, i).join("").length)
+  return (
+    <h1 id="setup-title" aria-label={text} className="setup-headline font-extrabold tracking-[-0.055em] leading-[0.98] text-white" style={{ "--n": Math.max(4, longest), fontSize: size } as React.CSSProperties}>
+      {words.map((w, i) => (
+        <span key={i} aria-hidden="true">
+          <span className={longest > 15 ? "[overflow-wrap:anywhere]" : "inline-block whitespace-nowrap"}>
+            {(/[^\u0000-\u024f’]/.test(w) || w.length > 15 ? [w] : [...w]).map((c, j) => (
+              <span key={j} className={`setup-letter ${w.length > 15 ? "" : "inline-block"}`} style={{ animationDelay: `${120 + (start[i] + j) * 34}ms` }}>{c}</span>
+            ))}
+          </span>
+          {i < words.length - 1 && " "}
+        </span>
+      ))}
+    </h1>
+  )
+}
+
+/** Any CSS colour as #rrggbb: not every phone's bar understands the newer ways to write one */
+function plainColour(css: string) {
+  const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  if (!c) return css
+  c.fillStyle = css
+  c.fillRect(0, 0, 1, 1)
+  return `#${[...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join("")}`
+}
+
+/** What both screens have in common: the app underneath rests, the phone's own bar takes the colour, Back and Escape close */
+function Stage({ children, leaving, onClose, open, ref, className }: { children: React.ReactNode; leaving: boolean; onClose: () => void; open?: boolean; ref?: React.RefObject<HTMLDivElement | null>; className?: string }) {
+  const own = useRef<HTMLDivElement>(null)
+  const root = ref ?? own
   useBackToClose(!leaving, onClose)
 
-  // The app underneath can't be reached with the keyboard or a screen reader meanwhile
   useEffect(() => {
     if (leaving) return
     const app = document.querySelector<HTMLElement>("[data-app-shell]")
     app?.setAttribute("inert", "")
-    root.current?.querySelector<HTMLElement>("[data-first-focus]")?.focus({ preventScroll: true })
+    root.current?.focus({ preventScroll: true })
+    const bar = document.querySelector('meta[name="theme-color"]:not([media])')
+    const colour = root.current && plainColour(getComputedStyle(root.current).backgroundColor)
+    const was = bar?.getAttribute("content")
+    if (bar && colour) bar.setAttribute("content", colour)
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
     window.addEventListener("keydown", onKey)
-    return () => { app?.removeAttribute("inert"); window.removeEventListener("keydown", onKey) }
-  }, [leaving, onClose])
+    return () => {
+      app?.removeAttribute("inert")
+      window.removeEventListener("keydown", onKey)
+      if (bar && was) bar.setAttribute("content", was)
+    }
+  }, [leaving, onClose, root])
+
+  // The last screen opens out of the photo on the profile page
+  useLayoutEffect(() => {
+    const el = root.current
+    if (!open || !el || calm()) return
+    const b = findSpot("photo")?.getBoundingClientRect(), z = pageZoom()
+    const at = b ? `${(b.x + b.width / 2) / z}px ${(b.y + b.height / 2) / z}px` : "50% 40%"
+    el.animate([{ clipPath: `circle(${b ? b.width / z / 2 : 0}px at ${at})` }, { clipPath: `circle(150% at ${at})` }], { duration: 820, easing: "cubic-bezier(0.7,0,0.2,1)" })
+  }, [open, root])
 
   return (
-    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-describedby="setup-text" data-leaving={leaving || undefined} inert={leaving} className="setup-screen fixed inset-0 z-[1200] overflow-y-auto overscroll-contain bg-white dark:bg-black">
-      <div className="min-h-full mx-auto w-full max-w-[1040px] flex flex-col md:flex-row-reverse md:items-center md:justify-between md:gap-12 lg:gap-16 px-6 md:px-10 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="setup-picture flex-1 md:flex-none grid grid-cols-[minmax(0,1fr)] place-items-center w-full md:w-[46%] md:max-w-[420px] pt-14 pb-7 md:py-16">
-          <div className="relative w-full max-w-[340px] md:max-w-none">{picture}</div>
-        </div>
-        <div className="min-w-0 md:flex-1 md:max-w-[500px]">
-          <h1 id="setup-title" className="setup-rise text-[34px] leading-[38px] md:text-[44px] md:leading-[47px] lg:text-[56px] lg:leading-[58px] font-extrabold tracking-[-0.035em] text-balance [overflow-wrap:anywhere] text-[#0f1419] dark:text-[#e7e9ea]">{title}</h1>
-          <p id="setup-text" className="setup-rise mt-3 md:mt-5 text-[17px] leading-6 md:text-[19px] md:leading-7 max-w-[44ch] text-pretty text-[#536471] dark:text-[#8b98a5]" style={{ animationDelay: "70ms" }}>{text}</p>
-          <div className="setup-rise setup-actions max-md:sticky max-md:bottom-0 max-md:bg-white max-md:dark:bg-black pt-4 mt-3 md:pt-0 md:mt-9 flex flex-col md:flex-row md:flex-wrap md:items-center gap-1 md:gap-3" style={{ animationDelay: "140ms" }}>{children}</div>
-        </div>
-      </div>
+    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="setup-title" aria-describedby="setup-text" tabIndex={-1} data-leaving={leaving || undefined} data-open={open || undefined} inert={leaving} className={`setup-screen setup-stage fixed inset-0 z-[1200] overflow-y-auto overflow-x-hidden overscroll-contain outline-none ${className ?? ""}`}>
+      {children}
     </div>
   )
 }
@@ -96,12 +142,17 @@ function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boole
   const [late, setLate] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
+  const root = useRef<HTMLDivElement>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const floor = useRef<HTMLDivElement>(null)
+  const pile = useRef<PileHandle>(null)
   const again = !!setup?.did.length
   const name = callName(person)
 
   const go = () => {
     setLate(false)
     setGoing(true)
+    pile.current?.hop()
     startSetup()
     if (pathname !== "/profile") {
       // The step in the history that was made for this screen becomes the profile page
@@ -110,47 +161,56 @@ function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boole
     }
   }
 
-  // The profile page is on its way: go on as soon as the real thing is there
+  // The profile page is on its way. As soon as the real photo is there, the whole stage closes around it.
   const step = setup?.step ?? "photo"
   useEffect(() => {
     if (!going || leaving) return
     const since = Date.now()
     const t = setInterval(() => {
-      if (window.location.pathname === "/profile" && findSpot(step)) {
+      if (Date.now() - since < 450) return // the jump is seen
+      const el = window.location.pathname === "/profile" ? findSpot(step) : undefined
+      if (el) {
         clearInterval(t)
-        const el = document.querySelector("[data-setup-sketch=photo]")
-        const b = el?.getBoundingClientRect(), z = pageZoom()
-        onArrive(b ? { x: b.x / z, y: b.y / z, w: b.width / z, h: b.height / z, r: b.width / z / 2 } : null)
+        const b = el.getBoundingClientRect(), z = pageZoom()
+        const box = { x: b.x / z, y: b.y / z, w: b.width / z, h: b.height / z, r: b.height / z / 2 }
+        const cx = box.x + box.w / 2, cy = box.y + box.h / 2, stage = root.current
+        if (stage && !calm()) {
+          pile.current?.gather(cx, cy + stage.scrollTop)
+          const at = `${cx}px ${cy}px`, small = `circle(${Math.min(box.w, box.h) / 2}px at ${at})`
+          stage.animate([{ clipPath: `circle(140% at ${at})`, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.8 }, { clipPath: small, opacity: 0 }], { duration: IRIS_MS, easing: "cubic-bezier(0.65,0,0.25,1)", fill: "forwards" })
+        } else if (stage) stage.style.opacity = "0"
+        onArrive(box)
       } else if (Date.now() - since > 12000) {
         setGoing(false)
         setLate(true)
       }
-    }, 80)
+    }, 60)
     return () => clearInterval(t)
   }, [going, leaving, step, onArrive])
 
   return (
-    <Screen
-      leaving={leaving}
-      onClose={skipSetup}
-      title={again ? `Welcome back${name ? `, ${name}` : ""}` : name ? `Hey ${name}, good to have you` : "Good to have you here"}
-      text={again
-        ? "Your profile is coming along. Let's fill in the rest."
-        : "This is your profile, and so far it's only a sketch. Add a photo, a banner and a few words, and it's yours."}
-      picture={
-        <>
-          <GuideBerry className="setup-peek absolute right-8 -top-[62px] w-[74px]" />
-          <ProfileSketch person={person} />
-        </>
-      }
-    >
-      <button type="button" data-first-focus onClick={go} disabled={going} className={PRIMARY}>
-        <span className={going ? "invisible" : ""}>{again ? "Continue" : "Let's get started"}</span>
-        {going && <Loader2 className="absolute inset-0 m-auto w-5 h-5 animate-spin" aria-label="Opening your profile" />}
-      </button>
-      <button type="button" data-offline-ok onClick={skipSetup} className={QUIET}>Skip for now</button>
-      {late && <p role="alert" className="text-center md:text-left text-[14px] leading-5 text-rose-600 dark:text-rose-400">Your profile didn&apos;t load. Check your connection and try again.</p>}
-    </Screen>
+    <Stage ref={root} leaving={leaving} onClose={skipSetup} className="is-welcome">
+      <div className="relative min-h-full flex flex-col md:items-center">
+        <BerryPile ref={pile} top={top} floor={floor} tag={getUserHandle(person)} />
+        <div className="setup-words relative pointer-events-none px-6 md:text-center pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))] md:pt-[9svh]">
+          <Headline text={again ? `Welcome back${name ? `, ${name}` : ""}` : name ? `Hey ${name}` : "Hey there"} size="clamp(34px, min(calc((min(100vw, 1100px) - 48px) / var(--n) / 0.61), 16svh), var(--cap))" />
+          <p id="setup-text" className="setup-rise mt-4 md:mt-6 md:mx-auto max-w-[31ch] md:max-w-[40ch] text-[19px] leading-[26px] md:text-[23px] md:leading-8 font-medium text-pretty text-white/90" style={{ animationDelay: "420ms" }}>
+            {again ? "Your profile is coming along. Let's finish it." : "Good to have you. Let's give you a face, a banner and a few words. It takes a minute."}
+          </p>
+        </div>
+        <div ref={top} className="md:order-2" />
+        <div className="flex-1 min-h-[132px] md:min-h-[210px] md:order-3" />
+        <div ref={floor} className="w-full md:order-4" />
+        <div className="setup-words setup-rise relative md:order-1 px-6 md:pt-9 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0 flex flex-col md:flex-row md:justify-center gap-1 md:gap-3" style={{ animationDelay: "560ms" }}>
+          <button type="button" onClick={go} disabled={going} className={PRIMARY}>
+            <span className={going ? "invisible" : ""}>{again ? "Continue" : "Let's get started"}</span>
+            {going && <Loader2 className="absolute inset-0 m-auto w-6 h-6 animate-spin" aria-label="Opening your profile" />}
+          </button>
+          <button type="button" data-offline-ok onClick={skipSetup} className={QUIET}>Skip for now</button>
+          {late && <p role="alert" className="text-center text-[15px] leading-5 font-semibold text-white">Your profile didn&apos;t load. Check your connection and try again.</p>}
+        </div>
+      </div>
+    </Stage>
   )
 }
 
@@ -175,40 +235,46 @@ function Finish({ person }: { person: Person }) {
     return () => clearTimeout(t)
   }, [leaving])
   return (
-    <Screen
-      leaving={leaving}
-      onClose={closeSetup}
-      title={done === 0 ? "You're all set" : name ? `That's you, ${name}` : "That's you"}
-      text={done === 3
-        ? "Your profile is ready. Post what you learned today and your streak starts."
-        : done === 0
-          ? "Your profile works just as it is. You can change it any time by tapping your photo, your banner or Edit profile."
-          : "A good start. Tap your photo, your banner or Edit profile whenever you want to change something."}
-      picture={
-        <>
-          <GuideBerry happy className="setup-peek absolute right-8 -top-[62px] w-[74px]" />
-          <ProfileSketch person={person} inked />
-          {done > 0 && <Leaves />}
-        </>
-      }
-    >
-      <button type="button" data-first-focus onClick={explore} disabled={going} className={PRIMARY}>
-        <span className={going ? "invisible" : ""}>Explore Trackr</span>
-        {going && <Loader2 className="absolute inset-0 m-auto w-5 h-5 animate-spin" aria-label="Opening your feed" />}
-      </button>
-      <button type="button" data-offline-ok onClick={closeSetup} className={QUIET}>See my profile</button>
-    </Screen>
+    <Stage open leaving={leaving} onClose={closeSetup}>
+      <div className="min-h-full mx-auto w-full max-w-[1120px] flex flex-col md:flex-row-reverse md:items-center md:justify-between md:gap-12 lg:gap-20 px-6 md:px-12 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex-1 md:flex-none grid place-items-center pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-5 md:py-24">
+          <div className="setup-passbox w-[320px] pt-[84px] md:pt-0">
+            <div className="relative">
+              <ProfilePass person={person} />
+              {done > 0 && <Leaves />}
+            </div>
+          </div>
+        </div>
+        <div className="relative md:flex-1 min-w-0">
+          <Headline text={done === 0 ? "You're all set" : name ? `That's you, ${name}` : "That's you"} size="clamp(32px, min(calc((min(100vw, 560px) - 48px) / var(--n) / 0.61), 9svh), var(--cap2))" />
+          <p id="setup-text" className="setup-rise mt-3 md:mt-6 max-w-[36ch] text-[18px] leading-[25px] md:text-[21px] md:leading-[30px] font-medium text-pretty text-white/90" style={{ animationDelay: "500ms" }}>
+            {done === 3
+              ? "Your profile is ready. Post what you learned today and your streak starts."
+              : done === 0
+                ? "Your profile works just as it is. Tap your photo, your banner or Edit profile any time to change it."
+                : "A good start. Tap your photo, your banner or Edit profile whenever you want to add more."}
+          </p>
+          <div className="setup-rise mt-5 md:mt-9 flex flex-col md:flex-row md:flex-wrap gap-1 md:gap-3" style={{ animationDelay: "620ms" }}>
+            <button type="button" onClick={explore} disabled={going} className={PRIMARY}>
+              <span className={going ? "invisible" : ""}>Explore Trackr</span>
+              {going && <Loader2 className="absolute inset-0 m-auto w-6 h-6 animate-spin" aria-label="Opening your feed" />}
+            </button>
+            <button type="button" data-offline-ok onClick={closeSetup} className={QUIET}>See my profile</button>
+          </div>
+        </div>
+      </div>
+    </Stage>
   )
 }
 
-/** A handful of leaves from the berry's sprout, blown up once and gone */
+/** Leaves from the berries' sprouts, blown up once when the card lands */
 function Leaves() {
-  const all = [[-150, -96, -200, 0], [-96, -138, 160, 60], [-40, -92, -120, 20], [22, -128, 220, 90], [64, -78, -180, 40], [-186, -40, 140, 110], [92, -30, 200, 130]]
+  const all = [[-150, -150, -200, 0], [-104, -196, 160, 60], [-46, -168, -120, 20], [14, -210, 220, 90], [66, -160, -180, 40], [120, -186, 140, 70], [164, -132, 200, 30], [-186, -96, 140, 110], [190, -84, -160, 100], [-80, -120, 260, 130], [92, -112, -240, 120]]
   return (
-    <span aria-hidden="true" className="absolute right-[70px] -top-10 pointer-events-none">
+    <span aria-hidden="true" className="absolute left-1/2 top-2 pointer-events-none">
       {all.map(([x, y, turn, wait], i) => (
-        <svg key={i} viewBox="-2 -16 32 20" className="setup-leaf absolute w-6 h-4" style={{ "--x": `${x}px`, "--y": `${y}px`, "--turn": `${turn}deg`, animationDelay: `${900 + wait}ms` } as React.CSSProperties}>
-          <path d="M0 0 C6 -14 22 -14 26 -5 C18 3 8 3 0 0Z" fill={i % 2 ? "#22C55E" : "#4ADE80"} stroke="#166534" strokeWidth="1.6" strokeLinejoin="round" />
+        <svg key={i} viewBox="-2 -16 32 20" className="setup-leaf absolute -left-4 w-8 h-5" style={{ "--x": `${x}px`, "--y": `${y}px`, "--turn": `${turn}deg`, animationDelay: `${1450 + wait}ms` } as React.CSSProperties}>
+          <path d="M0 0 C6 -14 22 -14 26 -5 C18 3 8 3 0 0Z" fill={i % 2 ? "#22C55E" : "#4ADE80"} stroke="#14532D" strokeWidth="1.6" strokeLinejoin="round" />
         </svg>
       ))}
     </span>

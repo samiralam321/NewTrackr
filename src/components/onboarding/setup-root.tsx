@@ -29,7 +29,7 @@ export function SetupRoot() {
   const greet = !setup && (viewer?.onboarding as { status?: string } | undefined)?.status === "new"
   return (
     <>
-      {(greet || (stage === "welcome" && !Flow)) && <div aria-hidden="true" className="setup-cover fixed inset-0 z-[1190] bg-white dark:bg-black" />}
+      {(greet || (stage === "welcome" && !Flow)) && <div aria-hidden="true" className="setup-cover fixed inset-0 z-[1190] setup-stage" />}
       {Flow && <Flow />}
     </>
   )
