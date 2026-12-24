@@ -3,16 +3,23 @@
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
-import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, Check, ShieldCheck, UserRoundPen, UserX } from "lucide-react"
+import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, ShieldCheck, UserRoundPen, UserX } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
 import { openHiddenPeople } from "@/lib/post-actions"
 import { useRouter } from "next/navigation"
 import { openSetup, useSetup } from "@/lib/onboarding"
 import { LogoutModal } from "@/components/auth/logout-modal"
+import dynamic from "next/dynamic"
+import { linkCardIsOld, saveLinkCard } from "@/lib/share-card/link-card"
+import { profilePath, type CardProfile } from "@/lib/share-card/profile"
+import { getBadgeLevel } from "@/lib/utils/streak"
 import { SupportSheet } from "@/components/profile/support-sheet"
 
-export function ProfileMenu() {
+const loadShare = () => import("@/components/profile/share-screen").then(m => m.ShareScreen)
+const ShareScreen = dynamic(loadShare, { ssr: false })
+
+export function ProfileMenu({ profile, posts, followers }: { profile: CardProfile; posts: number; followers: number }) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [isHelpOpen, setIsHelpOpen] = useState(false)
@@ -23,7 +30,7 @@ export function ProfileMenu() {
   const { setup } = useSetup()
   const { theme, setTheme } = useTheme()
   const isDark = theme === 'dark'
-  const [copied, setCopied] = useState(false)
+  const [isShareOpen, setIsShareOpen] = useState(false)
   const isPhone = useSyncExternalStore(
     subscribeLayoutWidth,
     () => layoutWidth() < 768,
@@ -55,30 +62,24 @@ export function ProfileMenu() {
     window.location.href = '/'
   }
 
-  const handleShare = async () => {
-    const url = window.location.href
-    if (navigator.share) {
+  // The link's preview picture follows changes to the profile, on this device and only for people who shared before
+  useEffect(() => {
+    if (isShareOpen || !linkCardIsOld(profile)) return
+    const t = setTimeout(async () => {
       try {
-        await navigator.share({ title: 'Trackr Profile', url })
-        setIsSheetOpen(false)
-        return
-      } catch {
-        // cancelled or unsupported: fall through to copying the link
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => { setCopied(false); setIsSheetOpen(false) }, 900)
-    } catch {
-      setIsSheetOpen(false)
-    }
-  }
+        const [{ makeArt }, { makeView }] = await Promise.all([import("@/lib/share-card/art"), import("@/lib/share-card/scene")])
+        const tick = getBadgeLevel(profile.consistency_score, profile)
+        const view = makeView(await makeArt(profile, { posts, followers, streak: 0 }, tick, window.location.origin + profilePath(profile)))
+        try { await saveLinkCard(profile, view) } finally { view.dispose() }
+      } catch (error) { console.warn("The link's preview picture was not updated:", error) }
+    }, 5000)
+    return () => clearTimeout(t)
+  }, [profile, posts, followers, isShareOpen])
 
   return (
     <>
       <button
-        onClick={() => setIsSheetOpen(!isSheetOpen)}
+        onClick={() => { setIsSheetOpen(!isSheetOpen); loadShare().catch(() => {}) }}
         aria-label="Profile options"
         aria-expanded={isSheetOpen}
         data-profile-menu
@@ -93,9 +94,9 @@ export function ProfileMenu() {
         const icon = "w-5 h-5 text-[#0f1419] dark:text-[#e7e9ea]"
         const items = (
           <div className="py-1">
-            <button onClick={handleShare} className={row}>
-              {copied ? <Check className="w-5 h-5 text-[#00ba7c]" /> : <Share2 className={icon} strokeWidth={1.9} />}
-              <span className={label}>{copied ? 'Link copied' : 'Share profile'}</span>
+            <button onClick={() => { setIsSheetOpen(false); setIsShareOpen(true) }} className={row}>
+              <Share2 className={icon} strokeWidth={1.9} />
+              <span className={label}>Share profile</span>
             </button>
             <button onClick={() => setTheme(isDark ? 'light' : 'dark')} className={`${row} justify-between`} role="switch" aria-checked={isDark}>
               <span className="flex items-center gap-4">
@@ -151,6 +152,8 @@ export function ProfileMenu() {
           </BottomSheet>
         )
       })()}
+
+      {isShareOpen && <ShareScreen profile={profile} posts={posts} followers={followers} onClose={() => setIsShareOpen(false)} />}
 
       {/* Logout Confirmation Modal */}
       <LogoutModal

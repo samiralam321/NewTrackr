@@ -1186,3 +1186,51 @@ input[type="search"]::-webkit-search-cancel-button{display:none}
 @media (max-height:480px){.ins-scene{display:none}.ins-text{padding-top:22px}}
 @media (prefers-reduced-motion:reduce){.ins-app,.ins-tile,.ins-ring,.ins-berry,.ins-name,.ins-view,.ins-card{animation:none!important}.ins-ring{display:none}}
 .ins-sheet>[aria-hidden]:first-child{display:none}
+
+/* ---------- Share profile (components/profile/share-screen.tsx) ----------
+   The card floats over a blurred, darkened copy of the person's own banner, so everything here is white on dark. */
+.share-screen { animation: share-in 0.22s ease-out; }
+.share-screen[data-leaving] { opacity: 0; transition: opacity 0.2s ease-in; pointer-events: none; }
+@keyframes share-in { from { opacity: 0; } }
+.share-panel { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; background: #17131f; color: #fff; outline: none; padding-top: env(safe-area-inset-top, 0px); }
+.share-stage { position: relative; flex: 1 1 0; min-height: 0; display: grid; place-items: center; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.share-stage:active { cursor: grabbing; }
+.share-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.share-stage { --fade: linear-gradient(#000 93%, transparent); } /* the card's shadow must not end in a line */
+.share-wait { height: 72%; aspect-ratio: 3 / 4.2; border-radius: 24px; background: rgb(255 255 255 / 0.09); animation: share-wait 1.1s ease-in-out infinite alternate; }
+@keyframes share-wait { to { background: rgb(255 255 255 / 0.17); } }
+.share-close { position: absolute; z-index: 2; left: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: rgb(0 0 0 / 0.32); cursor: pointer; transition: background-color 0.15s, transform 0.15s; }
+.share-actions { grid-template-columns: minmax(0, 1fr); position: relative; width: 100%; max-width: 480px; margin: 0 auto; display: grid; gap: 10px; padding: 4px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.share-link { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 5px 0 16px; border-radius: 999px; background: rgb(0 0 0 / 0.34); font-size: 14px; font-weight: 500; }
+.share-link button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 92px; height: 38px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 0.15s, transform 0.15s; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 999px; background: rgb(255 255 255 / 0.18); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 0.15s, transform 0.15s, opacity 0.2s; }
+.share-btn:disabled { opacity: 0.55; cursor: default; }
+.share-main { background: #fff; color: #17131f; }
+.share-app { display: grid; justify-items: center; gap: 4px; padding-top: 2px; font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / 0.88); cursor: pointer; }
+.share-app span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; transition: background-color 0.15s, transform 0.15s; }
+.share-panel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.share-btn:not(:disabled):active, .share-link button:active, .share-close:active, .share-app:active span { transform: scale(0.95); }
+@media (hover: hover) {
+  .share-btn:not(:disabled, .share-main):hover, .share-link button:hover, .share-app:hover span { background: rgb(255 255 255 / 0.28); }
+  .share-main:hover { transform: translateY(-1px); }
+  .share-close:hover { background: rgb(0 0 0 / 0.5); }
+}
+@media (width >= 48rem) {
+  html:not(.phone-desktop-mode) .share-panel { position: relative; inset: auto; width: min(980px, calc(100vw - 48px)); height: min(680px, calc(100dvh - 48px)); flex-direction: row; border-radius: 28px; padding: 0; animation: share-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+  html:not(.phone-desktop-mode) .share-actions { width: 380px; flex: none; align-content: center; gap: 12px; margin: 0; padding: 32px 36px 32px 4px; }
+  html:not(.phone-desktop-mode) .share-stage { --fade: linear-gradient(90deg, #000 90%, transparent); }
+  html:not(.phone-desktop-mode) .share-link { margin-top: 12px; }
+  html:not(.phone-desktop-mode) .share-close { left: auto; right: 14px; top: 14px; }
+}
+@keyframes share-rise { from { transform: translateY(18px) scale(0.98); } }
+@media (max-width: 350px) { .share-btn { font-size: 14px; gap: 6px; } }
+/* A phone on its side: card and buttons next to each other */
+@media (max-height: 480px) and (orientation: landscape) {
+  .share-panel { flex-direction: row; }
+  .share-panel .share-actions { width: 340px; flex: none; margin: 0; align-content: center; gap: 8px; }
+  .share-panel .share-head { display: none; }
+  .share-panel .share-btn { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-screen, .share-panel, .share-wait { animation: none !important; }
+}

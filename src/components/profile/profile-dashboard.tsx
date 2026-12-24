@@ -241,7 +241,7 @@ export function ProfileDashboard({
       <div className="relative h-[130px] sm:h-[200px] bg-[#f7f9f9] dark:bg-[#16181c]">
         <ProfileBanner banner={profileState?.banner} userId={profileState?.id} className="absolute inset-0" />
         {isCurrentUser && <button type="button" data-setup-spot="banner" aria-label="Change your banner" onClick={() => setEditAt("banner")} className="absolute inset-0 z-[1] cursor-pointer transition-colors [@media(hover:hover)]:hover:bg-black/10 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-600" />}
-        {isCurrentUser && <ProfileMenu />}
+        {isCurrentUser && <ProfileMenu profile={profileState} posts={postsCountState} followers={followersCountState} />}
       </div>
 
       <div className="px-4">

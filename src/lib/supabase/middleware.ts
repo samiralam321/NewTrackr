@@ -40,6 +40,15 @@ export async function updateSession(request: NextRequest) {
     pathname === '/hero-bg.webp' ||
     pathname === '/cheerful-student.webp'
 
+  // /u/<name> is the page behind public profile links (below); its address is /profile/<name>
+  if (pathname.startsWith('/u/')) {
+    return NextResponse.redirect(new URL(pathname.replace('/u/', '/profile/'), request.url))
+  }
+  // Without an account a profile link shows the public page, at the same address (app/u/[username])
+  const publicProfile = /^\/profile\/@?[\w-]+$/.test(pathname)
+    ? new URL(pathname.replace('/profile/', '/u/').toLowerCase(), request.url)
+    : null
+
   // Fast-path: Check if client sent any Supabase auth session token cookies
   const allCookies = request.cookies.getAll()
   const hasAuthToken = allCookies.some(
@@ -61,6 +70,7 @@ export async function updateSession(request: NextRequest) {
   // If no auth tokens exist at all, skip remote Supabase API calls completely:
   if (!hasAuthToken) {
     // 1. If accessing a protected route without any token, redirect to /auth immediately (0ms)
+    if (publicProfile) return NextResponse.rewrite(publicProfile)
     if (!isPublicRoute) {
       const url = request.nextUrl.clone()
       url.pathname = '/auth'
@@ -137,6 +147,8 @@ export async function updateSession(request: NextRequest) {
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)
   }
+
+  if (!user && publicProfile) return NextResponse.rewrite(publicProfile)
 
   // Redirect unauthenticated users attempting to access protected routes
   if (!user && !isPublicRoute) {
