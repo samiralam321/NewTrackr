@@ -94,12 +94,11 @@ export function usePWA() {
     try {
       await promptEvent.prompt()
       const choiceResult = await promptEvent.userChoice
+      // Works only once, whatever the answer was. Chrome sends a new one when it may be asked again.
+      setDeferredPrompt(null)
+      window.__deferredPrompt = null
       if (choiceResult.outcome === 'accepted') {
         setIsInstalled(true)
-        setDeferredPrompt(null)
-        if (typeof window !== 'undefined') {
-          window.__deferredPrompt = null
-        }
         return true
       }
       return false
