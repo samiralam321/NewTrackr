@@ -124,6 +124,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_APP_URL` | For your own deployment | The address your site runs on |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Admin jobs. Keep it on the server only |
 | `ADMIN_SECRET_KEY`, `CRON_SECRET` | Optional | Protect the admin and sync endpoints |
+| `FEED_SOURCES` | Optional | Extra public feeds for Opportunities, comma separated. Keep it on the server only |
 | `RESEND_API_KEY`, `CONTACT_CREATOR_EMAIL` | Optional | Send contact form messages by email |
 
 Never commit `.env.local`. It is already ignored by Git.
