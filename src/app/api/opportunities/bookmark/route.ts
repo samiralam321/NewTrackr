@@ -33,20 +33,14 @@ export async function POST(request: NextRequest) {
 
     const { opportunityId, action } = parsed.data
 
-    try {
-      if (action === 'remove') {
-        await supabase
-          .from('opportunity_bookmarks')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('opportunity_id', opportunityId)
-      } else {
-        await supabase
-          .from('opportunity_bookmarks')
-          .insert({ user_id: user.id, opportunity_id: opportunityId })
-      }
-    } catch (dbErr) {
-      console.warn("Database opportunity bookmark fallback:", dbErr)
+    const table = supabase.from('opportunity_bookmarks')
+    const { error } = action === 'remove'
+      ? await table.delete().eq('user_id', user.id).eq('opportunity_id', opportunityId)
+      : await table.insert({ user_id: user.id, opportunity_id: opportunityId })
+
+    // 23505: it was saved already. Anything else was not stored: the device keeps its own copy
+    if (error && error.code !== '23505') {
+      return NextResponse.json({ error: "Not stored in the account" }, { status: 503 })
     }
 
     return NextResponse.json({ success: true, opportunityId, action })
