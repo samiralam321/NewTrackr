@@ -34,6 +34,18 @@
     <td align="center"><sub>Quote</sub></td>
     <td align="center"><sub>Profile</sub></td>
   </tr>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/arena.webp" alt="Daily Arena, ready to start" /></td>
+    <td width="25%"><img src="docs/screenshots/comments.webp" alt="A comment with a photo of handwritten notes" /></td>
+    <td width="25%"><img src="docs/screenshots/chat.webp" alt="An end-to-end encrypted chat" /></td>
+    <td width="25%"><img src="docs/screenshots/share.webp" alt="A 3D profile card with a QR code, ready to share" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Daily Arena</sub></td>
+    <td align="center"><sub>Comments</sub></td>
+    <td align="center"><sub>Encrypted chat</sub></td>
+    <td align="center"><sub>Share your profile</sub></td>
+  </tr>
 </table>
 
 <sub>The students and posts in these screenshots are made up.</sub>
@@ -46,8 +58,13 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 
 **Feed**
 - Post text, photos, code snippets, emoji and @mentions
-- Like, reply, save, repost (with undo) and quote
+- Like, save, repost (with undo) and quote
+- Comments with replies, likes and photos
 - Tabs for everyone, people you follow, your college, opportunities and events
+
+**Getting started**
+- A short setup for your photo, banner, bio and college
+- Help with your first post: three taps, then edit it as you like
 
 **Streaks and badges**
 - Post every day to grow your streak
@@ -59,17 +76,31 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 - Graded inside the database, with a leaderboard
 
 **Opportunities**
-- Internships, hackathons, contests and student programs gathered automatically from Devpost, Unstop, Codeforces, CodeChef, LeetCode and a curated student channel
+- Internships, graduate jobs, hackathons, contests and student programs
+- Gathered automatically from company job boards, Devpost, Unstop, Codeforces, CodeChef, LeetCode and curated student feeds
 - Expired listings drop off by themselves, and unpaid or off-topic ones are filtered out
 - New openings appear while the page is open
 
-**Messages, profile and more**
-- Live direct messages with photos, end-to-end encrypted once both people have opened the current version
-- Photos in comments and replies
-- Profiles with a resume, animated avatars and banners
-- Notifications that group likes and follows together, also on your phone when Trackr is closed
+**Messages**
+- Live chat with photos, replies, editing and deleting
+- End-to-end encrypted once both people have opened the current version. A chat PIN opens your messages on a new phone
+- New chats suggest ten people at most: recent chats, people you follow and active students, your college first
+
+**Profile**
+- Resume, animated avatars and banners
+- Share it as a 3D card with a QR code, made on your own device
+
+**Notifications**
+- Likes and follows are grouped together
+- Also on your phone when Trackr is closed, if you turn them on. On an iPhone, add Trackr to the Home Screen first
+
+**Safety**
+- Mute, block and report. A post or comment reported by three people is hidden until a moderator looks at it
+- Photos are checked for nudity on your own device before they are uploaded
+
+**Look and feel**
 - Light, dim and black themes, six accent colours, and snow if you like it
-- Installs on your phone like an app and keeps showing your last feed when you are offline
+- Installs like an app and keeps showing your last feed when you are offline
 
 ## Built with
 
@@ -78,6 +109,10 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 | Web app | [Next.js 16](https://nextjs.org) (App Router), [React 19](https://react.dev), TypeScript |
 | Styling and motion | [Tailwind CSS 4](https://tailwindcss.com), [Framer Motion](https://motion.dev), [Lucide](https://lucide.dev) icons |
 | Database, sign-in, files, live updates | [Supabase](https://supabase.com) (PostgreSQL with row level security) |
+| Encrypted chats | [Web Crypto](https://developer.mozilla.org/docs/Web/API/Web_Crypto_API), built into the browser |
+| Phone notifications | Web Push with a service worker and [web-push](https://github.com/web-push-libs/web-push) |
+| 3D profile card | [three.js](https://threejs.org) |
+| Photo check | [NSFWJS](https://github.com/infinitered/nsfwjs) with TensorFlow.js, on the device |
 | Input checks | [Zod](https://zod.dev) |
 | Hosting | [Vercel](https://vercel.com) |
 
@@ -86,7 +121,8 @@ flowchart LR
   U[Browser or installed app] --> N[Next.js on Vercel]
   U <-->|live posts and messages| S[(Supabase)]
   N --> S
-  N -->|collects listings| O[Devpost, Unstop, contest sites]
+  N -->|collects listings| O[Job boards, Devpost, Unstop, contest sites]
+  N -->|notifications| P[Phones and computers]
 ```
 
 ## Run it locally
@@ -109,6 +145,11 @@ In your Supabase project, open the SQL Editor and run these files in order:
 2. `arena_schema.sql`
 3. `seed_questions.sql`
 4. every file in `migrations/`, in file name order
+
+Two of those files only accept photos from the live Trackr project. Before you run them, replace `bsqqdfkdycziocmgiani` with your own project ID (the first part of your Supabase address), or photo uploads will be refused:
+
+- `migrations/20261226_security_v3.sql`
+- `migrations/20261231_photos_private_chats_push.sql`
 
 To allow Google sign-in, also turn on the Google provider under Authentication in Supabase.
 
@@ -155,7 +196,7 @@ src/
     (app)/        Signed-in pages: dashboard, challenges, messages, profile, ...
     api/          Opportunities, arena, notifications, phone notifications, contact
   components/     Interface, grouped by feature
-  lib/            Data access, live opportunities, streaks, caching, security
+  lib/            Data access, live opportunities, encryption, streaks, caching, security
 migrations/       Database updates, run in file name order
 public/           Icons, avatars and pictures
 docs/             Longer technical notes and screenshots
