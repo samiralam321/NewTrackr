@@ -28,6 +28,9 @@ export type Person = {
   bio?: string | null
   college?: string | null
   website?: string | null
+  resume_url?: string | null
+  last_post_date?: string | null
+  streak?: number | null
   onboarding?: unknown
 }
 
@@ -40,7 +43,7 @@ type State = {
   cheer: SetupStep | null
 }
 
-/** Without the database column, only accounts made after this day are greeted */
+/** Accounts made after this day are always greeted, also when the database doesn't say they are new */
 const LAUNCHED = Date.parse("2026-12-23T00:00:00Z")
 const OFF: State = { setup: null, stage: "off", person: null, cheer: null }
 
@@ -60,6 +63,19 @@ function parse(value: unknown): Setup | null {
   const did = Array.isArray(v.did) ? SETUP_STEPS.filter(s => v.did!.includes(s)) : []
   return { status: v.status!, step: SETUP_STEPS.includes(v.step as SetupStep) ? v.step! : "photo", did }
 }
+
+/**
+ * Accounts that were there before the setup was all marked "done" by the migration, without a step. That is not
+ * someone who finished it: a real "done" says how far they got.
+ */
+function neverOffered(value: unknown) {
+  const v = value as Partial<Setup> | null | undefined
+  return v === undefined || (!!v && typeof v === "object" && v.status === "done" && !v.step)
+}
+
+/** Signed in once (often with Google), never shown the setup, and nothing filled in or posted since: as good as new */
+export const isUntouched = (p?: Person | null) =>
+  !!p?.onboarding && neverOffered(p.onboarding) && !p.bio && !p.college && !p.website && !p.banner && !p.resume_url && !p.last_post_date && !p.streak
 
 /** The pictures everyone gets on signing up don't count as a photo */
 export const hasOwnPhoto = (url?: string | null) => !!url && !/^https:\/\/(api\.dicebear\.com|ui-avatars\.com)\//.test(url)
@@ -111,13 +127,16 @@ export async function beginSetup(viewer: Person | null) {
   if (!viewer?.id) return
   if (state.person?.id === viewer.id) { put({ person: { ...state.person, ...viewer } }); return }
   const uid = viewer.id
-  put({ person: viewer })
+  put({ ...OFF, person: viewer }) // someone else may have been signed in here before
   const copy = readCopy(uid)
   let setup = copy?.unsaved ? copy.setup : parse(viewer.onboarding) ?? copy?.setup ?? null
-  if (!setup && viewer.onboarding === undefined) {
-    const { data } = await createClient().auth.getSession()
-    const made = Date.parse(data.session?.user?.created_at || "")
-    if (data.session?.user?.id === uid && made >= LAUNCHED) setup = { status: "new", step: "photo", did: [] }
+  if (!copy && neverOffered(viewer.onboarding)) {
+    let isNew = isUntouched(viewer)
+    if (!isNew) {
+      const { data } = await createClient().auth.getSession()
+      isNew = data.session?.user?.id === uid && Date.parse(data.session.user.created_at || "") >= LAUNCHED
+    }
+    if (isNew) setup = { status: "new", step: "photo", did: [] }
   }
   if (state.person?.id !== uid || state.setup || !setup) return
   // Closed the app in the moment between finishing a step and moving on

@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type ComponentType } from "react"
 import { useViewer } from "@/components/layout/viewer-context"
-import { beginSetup, closeSetup, useSetup } from "@/lib/onboarding"
+import { beginSetup, closeSetup, isUntouched, useSetup } from "@/lib/onboarding"
 
 export function SetupRoot() {
   const viewer = useViewer()
@@ -26,7 +26,7 @@ export function SetupRoot() {
   }, [needed, Flow])
 
   // Someone new sees the welcome, not a flash of the feed first. It gives up by itself if the welcome never comes.
-  const greet = !setup && (viewer?.onboarding as { status?: string } | undefined)?.status === "new"
+  const greet = !setup && ((viewer?.onboarding as { status?: string } | undefined)?.status === "new" || isUntouched(viewer))
   return (
     <>
       {(greet || (stage === "welcome" && !Flow)) && <div aria-hidden="true" className="setup-cover fixed inset-0 z-[1190] setup-stage" />}
