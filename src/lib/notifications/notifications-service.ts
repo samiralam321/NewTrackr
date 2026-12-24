@@ -379,6 +379,12 @@ export async function fetchNotifications(
   })
 }
 
+/** After opening the app: only when there is something new, or when this device has no list to show yet */
+export function warmNotifications(userId: string, unread: number): void {
+  try { if (!unread && localStorage.getItem(`${NOTIFS_STORAGE_KEY_PREFIX}${userId}`)) return } catch {}
+  prefetchNotifications(userId)
+}
+
 /**
  * Background prefetcher to warm up notifications before the user even clicks.
  */

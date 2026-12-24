@@ -26,13 +26,13 @@ export function TrackrLoader({ fullScreen = true }: { fullScreen?: boolean }) {
           <svg viewBox="0 0 120 120" className="tl-berry absolute left-1/2 top-[18px] -ml-[38px] w-[76px] h-[76px] overflow-visible" aria-hidden="true">
             <defs>
               <radialGradient id="tl-body" cx="36%" cy="32%" r="75%">
-                <stop offset="0" stop-color="#C4B5FD" />
-                <stop offset="0.55" stop-color="#9F7AEA" />
-                <stop offset="1" stop-color="#6D28D9" />
+                <stop offset="0" stopColor="#C4B5FD" />
+                <stop offset="0.55" stopColor="#9F7AEA" />
+                <stop offset="1" stopColor="#6D28D9" />
               </radialGradient>
               <linearGradient id="tl-leaf" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#9BE38A" />
-                <stop offset="1" stop-color="#4CB944" />
+                <stop offset="0" stopColor="#9BE38A" />
+                <stop offset="1" stopColor="#4CB944" />
               </linearGradient>
             </defs>
             <g className="tl-sprout">

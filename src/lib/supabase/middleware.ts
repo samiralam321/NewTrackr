@@ -59,7 +59,7 @@ export async function updateSession(request: NextRequest) {
   // go straight to their feed (the feed itself still checks the session).
   if (pathname === '/' && request.nextUrl.searchParams.get('source') === 'pwa' && hasAuthToken) {
     // If Android closed the app in the background, open the screen the user was on (kept for a few hours)
-    const last = decodeURIComponent(request.cookies.get('trackr_last')?.value || '')
+    const last = request.cookies.get('trackr_last')?.value || '' // already decoded
     const resume = /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved)([/?]|$)/.test(last) && !last.includes('//')
     const url = new URL(resume ? last : '/dashboard', request.url)
     const res = NextResponse.redirect(url)

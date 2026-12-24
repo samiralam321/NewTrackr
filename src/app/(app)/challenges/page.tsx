@@ -5,6 +5,7 @@ import { cookies } from "next/headers"
 import { ARENA_DONE } from "@/lib/arena-finish"
 import { ResultScreen } from "@/components/challenges/result-screen"
 import { ArenaMascot } from "@/components/challenges/arena-mascot"
+import { arenaDay } from "@/lib/arena-today"
 import { ArenaTopBar } from "@/components/challenges/arena-top-bar"
 import { redirect } from "next/navigation"
 
@@ -42,9 +43,9 @@ export default async function ChallengesPage() {
   // Preferred path: the database creates today's challenge atomically (see
   // migrations/20261220_security_hardening_v2.sql). Falls back to a read-only
   // lookup when that migration has not been applied yet.
-  const { data: ensuredIds, error: ensureError } = await supabase.rpc('ensure_daily_challenge', { p_date: today })
-  if (!ensureError && Array.isArray(ensuredIds) && ensuredIds.length > 0) {
-    dailyChallenge = { question_ids: ensuredIds as string[], date: today }
+  const day = await arenaDay(supabase, today)
+  if (day) {
+    dailyChallenge = { question_ids: day.ids, date: today }
   } else {
     const { data: todayChallenge } = await supabase
       .from('daily_challenges')
@@ -77,7 +78,7 @@ export default async function ChallengesPage() {
       ? supabase.from('attempts').select('user_id, challenge_date, score, time_taken, accuracy, created_at').eq('user_id', user.id).eq('challenge_date', challengeDate).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from('attempts').select('user_id', { count: 'exact', head: true }).eq('user_id', user.id),
-    dailyChallenge
+    day ? Promise.resolve({ data: day.questions }) : dailyChallenge
       ? supabase.from('questions').select('id, topic, difficulty, question, options').in('id', dailyChallenge.question_ids)
       : Promise.resolve({ data: [] }),
   ])

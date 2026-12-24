@@ -18,7 +18,8 @@ import { useRouter } from 'next/navigation'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
 import { getBadgeLevel, liveStreak } from '@/lib/utils/streak'
 import { getUserHandle } from '@/lib/utils/user'
-import { formatFullDateTime } from '@/lib/utils/date'
+import { LocalDateTime } from '@/components/ui/local-date-time'
+import { applyPostChange, copyPostLink, onPostChange, setLiked, setSaved, withMarks } from '@/lib/post-actions'
 import { RichTextRenderer } from '@/components/ui/rich-text-renderer'
 import { LikeButton } from '@/components/ui/like-button'
 import { RepostButton } from '@/components/ui/repost-button'
@@ -26,8 +27,6 @@ import { ActionTooltip } from '@/components/ui/action-tooltip'
 import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
 import { applyRepostChange, onRepostChange, openRepostActivity } from '@/lib/reposts'
 import { ImagePreviewModal } from '@/components/ui/image-preview-modal'
-import { createClient } from '@/lib/supabase/client'
-import { tell, untell } from '@/lib/push/client'
 
 interface PostDetailClientProps {
   initialPost: Post
@@ -41,13 +40,14 @@ export function PostDetailClient({
   currentUserProfile
 }: PostDetailClientProps) {
   const router = useRouter()
-  const [post, setPost] = useState<Post>(initialPost)
-  const [isLiked, setIsLiked] = useState<boolean>(Boolean(initialPost.user_has_liked))
-  const [likesCount, setLikesCount] = useState<number>((initialPost as any).likes_count || 0)
+  const [post, setPost] = useState<Post>(() => withMarks(initialPost))
+  const isLiked = !!post.user_has_liked
+  const isBookmarked = !!post.user_has_bookmarked
+  const likesCount = (post as Post & { likes_count?: number }).likes_count || 0
   
   useEffect(() => onRepostChange(ch => setPost(p => applyRepostChange(p, ch))), [])
+  useEffect(() => onPostChange(ch => setPost(p => applyPostChange([p], ch)[0] ?? p)), [])
 
-  const [isBookmarked, setIsBookmarked] = useState<boolean>(Boolean(initialPost.user_has_bookmarked))
   const [target, setTarget] = useState<Target>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const initialComments = (initialPost as Post & { comments_count?: number }).comments_count || 0
@@ -61,94 +61,10 @@ export function PostDetailClient({
   }
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
 
-  const previewImageUrlRef = useRef<string | null>(null)
-  const isLikingInFlightRef = useRef(false)
-
-  const supabase = createClient()
-
-  // Like toggle with in-flight debounce to prevent race conditions
-  const handleToggleLike = async () => {
-    if (isLikingInFlightRef.current) return
-    isLikingInFlightRef.current = true
-
-    const nextLiked = !isLiked
-    setIsLiked(nextLiked)
-    setLikesCount(prev => Math.max(0, prev + (nextLiked ? 1 : -1)))
-
-    try {
-      if (nextLiked) {
-        const { error } = await supabase.from('likes').insert({ post_id: post.id, user_id: currentUserId })
-        if (error && (error as any).code !== '23505') {
-          throw error
-        }
-
-        // Send like notification to post author if not self
-        if (post.user_id !== currentUserId) {
-          tell('like', post.id)
-          try {
-            await supabase.from('notifications').insert({
-              user_id: post.user_id,
-              actor_id: currentUserId,
-              type: 'like',
-              post_id: post.id,
-              is_read: false
-            })
-          } catch (e) {}
-        }
-      } else {
-        const { error } = await supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', currentUserId)
-        if (error) throw error
-        untell('like', post.id)
-
-        // Automatically clean up like notification on unlike
-        if (post.user_id !== currentUserId) {
-          try {
-            await supabase
-              .from('notifications')
-              .delete()
-              .eq('user_id', post.user_id)
-              .eq('actor_id', currentUserId)
-              .eq('type', 'like')
-              .eq('post_id', post.id)
-          } catch (e) {}
-        }
-      }
-    } catch (err) {
-      console.warn("Error toggling like:", err)
-      // Rollback on genuine error
-      setIsLiked(isLiked)
-      setLikesCount(prev => Math.max(0, prev + (nextLiked ? -1 : 1)))
-    } finally {
-      isLikingInFlightRef.current = false
-    }
-  }
-
-  // Bookmark toggle
-  const handleToggleBookmark = async () => {
-    const nextBm = !isBookmarked
-    setIsBookmarked(nextBm)
-    try {
-      if (nextBm) {
-        await supabase.from('bookmarks').insert({ post_id: post.id, user_id: currentUserId })
-      } else {
-        await supabase.from('bookmarks').delete().eq('post_id', post.id).eq('user_id', currentUserId)
-      }
-    } catch (err) {
-      console.warn("Error toggling bookmark:", err)
-    }
-  }
-
-  // Share post
   const handleShare = async () => {
-    const postUrl = window.location.href
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Trackr Post", url: postUrl })
-      } catch (e) {}
-    } else {
-      await navigator.clipboard.writeText(postUrl)
-      alert("Post link copied to clipboard! 🔗")
-    }
+    const url = `${window.location.origin}/post/${post.id}`
+    if (!navigator.share) return copyPostLink(post)
+    try { await navigator.share({ title: `${authorName} on Trackr`, url }) } catch {} // closed without sharing
   }
 
   const authorName = post.profiles?.full_name || 'User'
@@ -224,7 +140,7 @@ export function PostDetailClient({
 
         {/* Timestamp */}
         <div className="py-3 border-y border-[#eff3f4] dark:border-[#2f3336] text-[14px] text-[#536471] dark:text-[#71767b] font-normal my-2 flex items-center gap-2">
-          <span>{formatFullDateTime(post.created_at)}</span>
+          <LocalDateTime at={post.created_at} />
         </div>
 
         {/* Reposts and quotes open their lists, like X */}
@@ -255,13 +171,15 @@ export function PostDetailClient({
           <LikeButton
             isLiked={isLiked}
             likesCount={likesCount}
-            onToggle={handleToggleLike}
+            onToggle={() => void setLiked(post, currentUserId, !isLiked)}
           />
 
           <ActionTooltip label={isBookmarked ? 'Saved' : 'Save'}>
             <button 
               type="button" 
-              onClick={handleToggleBookmark} 
+              onClick={() => void setSaved(post, currentUserId, !isBookmarked)}
+              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+              aria-pressed={isBookmarked}
               className={`flex items-center gap-1.5 p-2 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:text-violet-600 transition-colors cursor-pointer ${
                 isBookmarked ? 'text-violet-600 dark:text-violet-400' : ''
               }`}
@@ -273,7 +191,8 @@ export function PostDetailClient({
           <ActionTooltip label="Share">
             <button 
               type="button" 
-              onClick={handleShare} 
+              onClick={() => void handleShare()}
+              aria-label="Share post"
               className="p-2 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/40 hover:text-violet-600 transition-colors cursor-pointer"
             >
               <Share2 className="w-5 h-5" />

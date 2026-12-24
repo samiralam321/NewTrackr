@@ -11,7 +11,6 @@ import { whileActive } from "@/lib/while-active"
 import { someoneHere } from "@/lib/someone-here"
 import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { tell, untell } from "@/lib/push/client"
 import { Post } from "@/lib/supabase/types"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -24,12 +23,12 @@ import { opensUp, PostMenu, useIsPhone, type PostMenuItem } from "@/components/d
 import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
 import {
   applyPostChange, blockExplained, copyPostLink, copyPostText, deletePost, hiddenUsers, hideUser, isPinned, onHiddenUsers, onPostChange,
-  openEditPost, PIN_TAG, reportPost, setPinned,
+  openEditPost, PIN_TAG, reportPost, setLiked, setPinned, setSaved,
 } from "@/lib/post-actions"
 import { FirstPostNote } from "@/components/dashboard/first-post-parts"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
-import { getCacheEntry, setCacheEntry, mutateAllFeedCaches } from "@/lib/cache/client-cache"
+import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { ImagePreviewModal } from "@/components/ui/image-preview-modal"
 import { LikeButton } from "@/components/ui/like-button"
 import { RepostButton } from "@/components/ui/repost-button"
@@ -53,7 +52,6 @@ export function Feed({
   isJourneyMode,
   highlightsOnlyFilter,
   currentUserIdProp,
-  currentUserProfileProp,
   sortBy = 'new'
 }: { 
   userIdFilter?: string,
@@ -67,7 +65,6 @@ export function Feed({
   isJourneyMode?: boolean,
   highlightsOnlyFilter?: boolean,
   currentUserIdProp?: string,
-  currentUserProfileProp?: any,
   sortBy?: 'popular' | 'new' | 'relevant'
 }) {
   const currentFeedKey = `feed_${userIdFilter || 'all'}_sv${Boolean(savedOnlyFilter)}_lk${likedByFilter || 'none'}_cm${commentedByFilter || 'none'}_hl${Boolean(highlightsOnlyFilter)}_f${Boolean(followingOnlyFilter)}_c${Boolean(collegeOnlyFilter)}_o${Boolean(opportunitiesOnlyFilter)}_e${Boolean(eventsOnlyFilter)}_s${sortBy}_u${currentUserIdProp || 'anon'}`
@@ -78,7 +75,6 @@ export function Feed({
     return entry?.data || []
   })
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
-  const [currentUserProfile, setCurrentUserProfile] = useState<any>(currentUserProfileProp || null)
   const phone = useIsPhone()
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [menuUp, setMenuUp] = useState(false)
@@ -98,10 +94,6 @@ export function Feed({
   // you read, and nobody's feed reloads because someone else posted (that would be 1,000 reloads
   // per post with 1,000 people online).
   const [newPostsCount, setNewPostsCount] = useState(0)
-  const likingPendingRef = useRef<Set<string>>(new Set())
-  const likeDesiredRef = useRef<Map<string, boolean>>(new Map())
-  const bookmarkPendingRef = useRef<Set<string>>(new Set())
-  const bookmarkDesiredRef = useRef<Map<string, boolean>>(new Map())
   
   const supabase = createClient()
   /** The Posts tab of a profile: the only place where a pinned post comes first */
@@ -257,16 +249,6 @@ export function Feed({
     }
     setCurrentUserId(currentUid)
 
-    // Own profile (for the composer avatar etc.) loads alongside the posts, never in front of them
-    if (currentUid && (!currentUserProfile || !currentUserProfile.avatar_url)) {
-      void supabase
-        .from('profiles')
-        .select('id, full_name, username, avatar_url, bio, college, consistency_score, last_post_date, streak')
-        .eq('id', currentUid)
-        .single()
-        .then(({ data: profData }: { data: any }) => { if (profData) setCurrentUserProfile(profData) }, () => {})
-    }
-
     let query = supabase
       .from('posts')
       .select(POST_SELECT)
@@ -362,20 +344,18 @@ export function Feed({
         .limit(30) as unknown as typeof query
     }
     
-    // The pinned post can be older than the newest 30
-    const pinned = onProfile
-      ? supabase
-          .from('posts')
-          .select(POST_SELECT)
-          .eq('mine.user_id', currentUid || NOBODY)
-          .eq('user_id', userIdFilter!)
-          .contains('tags', [PIN_TAG])
-          .limit(1)
-          .then((r: { data: any[] | null }) => r.data?.[0], () => undefined)
-      : undefined
     const { data, error } = await query
-    const pinnedRow = await pinned
-    if (data && pinnedRow && !data.some((p: any) => p.id === pinnedRow.id)) data.push(pinnedRow)
+    // The pinned post can be older than the newest 30
+    if (onProfile && data && data.length >= 30 && !data.some((p: { tags?: string[] | null }) => isPinned(p))) {
+      const { data: pinned } = await supabase
+        .from('posts')
+        .select(POST_SELECT)
+        .eq('mine.user_id', currentUid || NOBODY)
+        .eq('user_id', userIdFilter!)
+        .contains('tags', [PIN_TAG])
+        .limit(1)
+      if (pinned?.[0]) data.push(pinned[0])
+    }
 
     if (error) {
       console.error("Error fetching posts:", error)
@@ -535,7 +515,7 @@ export function Feed({
     if (onProfile && userIdFilter === currentUid) {
       const key = `pinned_post_${currentUid}`
       const local = localStorage.getItem(key)
-      const old = local && !pinnedRow ? formattedPosts.find(p => p.id === local && p.user_id === currentUid) : null
+      const old = local && !data.some((p: { tags?: string[] | null }) => isPinned(p)) ? formattedPosts.find(p => p.id === local && p.user_id === currentUid) : null
       if (local) localStorage.removeItem(key)
       if (old) void setPinned(old, true, true)
     }
@@ -544,129 +524,14 @@ export function Feed({
   const fetchPostsRef = useRef(fetchPosts)
   useEffect(() => { fetchPostsRef.current = fetchPosts })
 
-  const toggleLike = async (postId: string, currentlyLiked: boolean) => {
+  const toggleLike = (post: Post) => {
     const uid = currentUserId || currentUserIdProp
-    if (!uid) {
-      window.location.href = '/auth'
-      return
-    }
-
-    // 1. Instant optimistic update
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        const currentCount = (p as any).likes_count || 0
-        return {
-          ...p,
-          user_has_liked: !currentlyLiked,
-          likes_count: Math.max(0, currentCount + (currentlyLiked ? -1 : 1))
-        }
-      }
-      return p
-    }))
-
-    // Update client cache for all tabs optimistically
-    mutateAllFeedCaches(cachedPosts => cachedPosts.map(p => {
-      if (p.id === postId) {
-        const currentCount = (p as any).likes_count || 0
-        return {
-          ...p,
-          user_has_liked: !currentlyLiked,
-          likes_count: Math.max(0, currentCount + (currentlyLiked ? -1 : 1))
-        }
-      }
-      return p
-    }))
-
-    // 2. Persist. Every tap flips the heart at once; the database catches up with the latest choice.
-    // (A tap while a save was still running used to be ignored, so like-then-unlike left a like.)
-    likeDesiredRef.current.set(postId, !currentlyLiked)
-    if (likingPendingRef.current.has(postId)) return
-    likingPendingRef.current.add(postId)
-    let saved = currentlyLiked
-    const post = posts.find(p => p.id === postId)
-    try {
-      while (likeDesiredRef.current.get(postId) !== saved) {
-        const want = likeDesiredRef.current.get(postId) as boolean
-        if (!want) {
-          const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', uid)
-          if (error) throw error
-          untell('like', postId)
-          if (post && post.user_id !== uid) {
-            await supabase.from('notifications').delete()
-              .eq('user_id', post.user_id).eq('actor_id', uid).eq('type', 'like').eq('post_id', postId)
-              .then(() => {}, () => {})
-          }
-        } else {
-          const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: uid })
-          if (error && (error as any).code !== '23505') throw error
-          if (post && post.user_id !== uid) {
-            tell('like', postId)
-            await supabase.from('notifications').insert({
-              user_id: post.user_id, actor_id: uid, type: 'like', post_id: postId, is_read: false
-            }).then(() => {}, () => {})
-          }
-        }
-        saved = want
-      }
-    } catch (err) {
-      console.error("Like toggle error:", err)
-      // Put the heart back to what is really saved
-      likeDesiredRef.current.set(postId, saved)
-      setPosts(prev => prev.map(p => {
-        if (p.id !== postId || !!(p as any).user_has_liked === saved) return p
-        const currentCount = (p as any).likes_count || 0
-        return { ...p, user_has_liked: saved, likes_count: Math.max(0, currentCount + (saved ? 1 : -1)) }
-      }))
-    } finally {
-      likingPendingRef.current.delete(postId)
-    }
+    if (!uid) { window.location.href = '/auth'; return }
+    void setLiked(post, uid, !post.user_has_liked)
   }
 
-  const toggleBookmark = async (postId: string, currentlyBookmarked: boolean) => {
-    if (!currentUserId) return
-    setPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        return { 
-          ...p, 
-          user_has_bookmarked: !currentlyBookmarked,
-          bookmarks_count: (p as any).bookmarks_count + (currentlyBookmarked ? -1 : 1)
-        }
-      }
-      return p
-    }))
-
-    mutateAllFeedCaches(cachedPosts => cachedPosts.map(p => {
-      if (p.id === postId) {
-        return {
-          ...p,
-          user_has_bookmarked: !currentlyBookmarked,
-          bookmarks_count: ((p as any).bookmarks_count || 0) + (currentlyBookmarked ? -1 : 1)
-        }
-      }
-      return p
-    }))
-
-    // Same as likes: rapid taps all count, saves run one at a time towards the latest choice
-    bookmarkDesiredRef.current.set(postId, !currentlyBookmarked)
-    if (bookmarkPendingRef.current.has(postId)) return
-    bookmarkPendingRef.current.add(postId)
-    let saved = currentlyBookmarked
-    try {
-      while (bookmarkDesiredRef.current.get(postId) !== saved) {
-        const want = bookmarkDesiredRef.current.get(postId) as boolean
-        const { error } = want
-          ? await supabase.from('bookmarks').insert({ post_id: postId, user_id: currentUserId })
-          : await supabase.from('bookmarks').delete().match({ post_id: postId, user_id: currentUserId })
-        if (error && (error as any).code !== '23505') throw error
-        saved = want
-      }
-    } catch (err) {
-      console.error("Bookmark toggle error:", err)
-      bookmarkDesiredRef.current.set(postId, saved)
-      setPosts(prev => prev.map(p => p.id === postId ? { ...p, user_has_bookmarked: saved } as Post : p))
-    } finally {
-      bookmarkPendingRef.current.delete(postId)
-    }
+  const toggleBookmark = (post: Post) => {
+    if (currentUserId) void setSaved(post, currentUserId, !post.user_has_bookmarked)
   }
 
   const handleSharePost = async (post: Post) => {
@@ -711,7 +576,7 @@ export function Feed({
     const handle = getUserHandle(post.profiles)
     const saved = !!post.user_has_bookmarked
     return [
-      { key: 'save', label: saved ? 'Remove from saved' : 'Save post', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => void toggleBookmark(post.id, saved)) },
+      { key: 'save', label: saved ? 'Remove from saved' : 'Save post', icon: <Bookmark className={`${icon} ${saved ? 'fill-current' : ''}`} />, onSelect: pick(() => toggleBookmark(post)) },
       ...copyItems,
       { key: 'mute', label: `Mute ${handle}`, icon: <BellOff className={icon} />, onSelect: pick(() => { if (currentUserId) void hideUser('muted', currentUserId, post.user_id, handle) }) },
       { key: 'block', label: `Block ${handle}`, danger: true, icon: <UserX className={icon} />, onSelect: pick(() => askAbout('block', post)) },
@@ -968,12 +833,12 @@ export function Feed({
                   <LikeButton
                     isLiked={Boolean(post.user_has_liked)}
                     likesCount={(post as any).likes_count || 0}
-                    onToggle={() => toggleLike(post.id, post.user_has_liked || false)}
+                    onToggle={() => toggleLike(post)}
                   />
 
                   {/* Bookmark / Save */}
                   <button 
-                    onClick={() => toggleBookmark(post.id, post.user_has_bookmarked || false)} 
+                    onClick={() => toggleBookmark(post)} 
                     aria-label={post.user_has_bookmarked ? 'Remove bookmark' : 'Bookmark'}
                     aria-pressed={!!post.user_has_bookmarked}
                     className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${

@@ -21,33 +21,37 @@ export interface AuthenticatedUserSession {
   } | null
 }
 
-/**
- * Server-side request-scoped deduplication for user session and profile.
- * Wrapped in React `cache()`, so multiple calls within the same SSR request lifecycle
- * (e.g. in AppLayout, DashboardPage, and ProfilePage) will execute only ONCE against Supabase.
- */
-export const getAuthenticatedUserAndProfile = cache(async (): Promise<AuthenticatedUserSession> => {
-  const supabase = await createClient()
+type SessionUser = { id: string; email: string | null; user_metadata: Record<string, any>; app_metadata: Record<string, any> }
 
-  let user: { id: string; email: string | null; user_metadata: Record<string, any>; app_metadata: Record<string, any> } | null = null
+/** Who is signed in, read from the signed session itself: no question to the database */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   try {
     // getClaims verifies the session JWT locally (no round trip to Supabase Auth
     // on every page load); the proxy has already refreshed the session.
-    const { data, error } = await supabase.auth.getClaims()
+    const { data, error } = await (await createClient()).auth.getClaims()
     const claims = data?.claims
-    if (error || !claims?.sub) {
-      return { user: null, profile: null }
-    }
-    user = {
+    if (error || !claims?.sub) return null
+    return {
       id: claims.sub,
       email: (claims.email as string | undefined) ?? null,
       user_metadata: (claims.user_metadata as Record<string, any> | undefined) ?? {},
       app_metadata: (claims.app_metadata as Record<string, any> | undefined) ?? {},
     }
   } catch (err) {
-    console.warn("Could not retrieve user in getAuthenticatedUserAndProfile:", err)
-    return { user: null, profile: null }
+    console.warn("Could not read the session:", err)
+    return null
   }
+})
+
+/**
+ * Server-side request-scoped deduplication for user session and profile.
+ * Wrapped in React `cache()`, so multiple calls within the same SSR request lifecycle
+ * (e.g. in AppLayout, DashboardPage, and ProfilePage) will execute only ONCE against Supabase.
+ */
+export const getAuthenticatedUserAndProfile = cache(async (): Promise<AuthenticatedUserSession> => {
+  const user = await getSessionUser()
+  if (!user) return { user: null, profile: null }
+  const supabase = await createClient()
 
   let profile = null
   try {

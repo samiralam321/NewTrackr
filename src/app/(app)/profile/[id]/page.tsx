@@ -1,5 +1,5 @@
 import { escapeLike, searchText } from "@/lib/utils/search"
-import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
+import { getSessionUser } from "@/lib/auth/get-user-profile"
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
 import { ProfileDashboard } from "@/components/profile/profile-dashboard"
@@ -10,8 +10,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   const resolvedParams = await params
   const supabase = await createClient()
   
-  // Same request-cached session the layout already resolved
-  const { user } = await getAuthenticatedUserAndProfile()
+  const user = await getSessionUser()
 
   // Fetch the profile by UUID or handle/name
   const rawId = decodeURIComponent(resolvedParams.id).trim()

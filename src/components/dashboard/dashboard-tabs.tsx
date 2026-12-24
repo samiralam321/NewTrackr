@@ -44,7 +44,7 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile }: { id: Ta
       {id === "for-you" && <StreakNudge profile={profile} />}
       <Feed
         currentUserIdProp={currentUserId}
-        currentUserProfileProp={profile}
+       
         followingOnlyFilter={id === "following"}
         collegeOnlyFilter={id === "college"}
         eventsOnlyFilter={id === "events"}

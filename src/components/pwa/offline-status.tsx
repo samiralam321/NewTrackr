@@ -76,6 +76,7 @@ export function OfflineStatus() {
     <div
       role="status"
       aria-live="polite"
+      aria-hidden={!show}
       className={`pointer-events-none fixed left-1/2 z-[95] -translate-x-1/2 transition-all duration-300 ease-out top-[calc(env(safe-area-inset-top)+10px)] md:top-auto md:bottom-6 ${
         show ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-3 md:translate-y-3"
       }`}

@@ -1,5 +1,7 @@
 'use client'
 
+import { liveChannel } from "@/lib/live"
+import { whileActive } from "@/lib/while-active"
 import { stillAvatar } from "@/lib/still-avatar"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -19,7 +21,7 @@ import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
 import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { useUnreadMessages } from "@/lib/unread-messages"
-import { prefetchNotifications } from "@/lib/notifications/notifications-service"
+import { prefetchNotifications, warmNotifications } from "@/lib/notifications/notifications-service"
 import { LogoutModal } from "@/components/auth/logout-modal"
 
 export function Sidebar({ profile }: { profile?: any }) {
@@ -121,30 +123,24 @@ export function Sidebar({ profile }: { profile?: any }) {
   useEffect(() => {
     if (!shown || !profileState?.id) return
 
-    // Warm up notifications in idle time so clicking 'Notifications' opens instantly
-    const prefetchTimer = setTimeout(() => {
-      prefetchNotifications(profileState.id)
-    }, 400)
-
-    const channel = supabase
-      .channel(`sidebar-updates:${profileState.id}`)
+    return whileActive(() => liveChannel(`sidebar-updates:${profileState.id}`, c => c
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
         table: 'profiles',
         filter: `id=eq.${profileState.id}`
       }, (payload) => {
-        if (payload.new) {
-          setProfileState(payload.new)
-        }
-      })
-      .subscribe()
-
-    return () => {
-      clearTimeout(prefetchTimer)
-      supabase.removeChannel(channel)
-    }
+        if (payload.new) setProfileState(payload.new)
+      })).stop)
   }, [profileState?.id, shown])
+
+  // Read the list in idle time so that Notifications opens at once
+  const news = unreadCount > 0
+  useEffect(() => {
+    if (!shown || !profileState?.id) return
+    const t = setTimeout(() => warmNotifications(profileState.id, news ? 1 : 0), news ? 300 : 2000)
+    return () => clearTimeout(t)
+  }, [profileState?.id, shown, news])
 
   const navItems = [
     { name: 'Home', href: '/dashboard', icon: Home },

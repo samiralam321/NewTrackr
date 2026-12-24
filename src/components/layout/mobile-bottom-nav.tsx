@@ -10,7 +10,9 @@ import { isPlainClick, openMainFeed } from "@/lib/nav/main-feed"
 import { scrollToFeedTop, visibleScroller } from "@/lib/utils/scroll"
 import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { useUnreadMessages } from "@/lib/unread-messages"
-import { prefetchNotifications } from "@/lib/notifications/notifications-service"
+import { layoutWidth } from "@/lib/layout-width"
+import { someoneHere } from "@/lib/someone-here"
+import { prefetchNotifications, warmNotifications } from "@/lib/notifications/notifications-service"
 
 export function MobileBottomNav({ profile }: { profile?: any }) {
   const pathname = usePathname()
@@ -32,7 +34,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
     // Page data lasts 5 minutes: renew it before it runs out, and when coming back from another app
     let last = Date.now()
     const renew = () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - last < 240_000) return
+      if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - last < 240_000 || !someoneHere()) return
       last = Date.now()
       run()
     }
@@ -72,11 +74,13 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   }, [])
 
   // Warm up notifications cache on idle
+  // (the desktop menu does it on computers, where this bar is hidden)
+  const news = unreadCount > 0
   useEffect(() => {
-    if (!profile?.id) return
-    const t = setTimeout(() => prefetchNotifications(profile.id), 500)
+    if (!profile?.id || layoutWidth() >= 768) return
+    const t = setTimeout(() => warmNotifications(profile.id, news ? 1 : 0), news ? 300 : 2000)
     return () => clearTimeout(t)
-  }, [profile?.id])
+  }, [profile?.id, news])
 
   if (hideNav) return null
 

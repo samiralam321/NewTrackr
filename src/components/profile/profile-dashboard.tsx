@@ -1,5 +1,7 @@
 "use client"
 
+import { liveChannel } from "@/lib/live"
+import { whileActive } from "@/lib/while-active"
 import { goBack } from "@/lib/nav/back"
 import { smallImage } from "@/lib/small-image"
 import { ProfileBanner } from "@/components/profile/profile-banners"
@@ -137,12 +139,11 @@ export function ProfileDashboard({
     }
   }, [])
 
-  // Real-time Postgres subscriptions for Streaks, Posts Count, and Followers/Following Count
+  // Streak and numbers change live while someone is looking
   useEffect(() => {
     if (!profile?.id) return
 
-    const channel = supabase
-      .channel(`profile-dashboard-realtime:${profile.id}`)
+    return whileActive(() => liveChannel(`profile-dashboard-realtime:${profile.id}`, c => c
       .on('postgres_changes', { 
         event: 'INSERT', 
         schema: 'public', 
@@ -197,18 +198,13 @@ export function ProfileDashboard({
         if (count !== null) {
           setFollowingCountState(count)
         }
-      })
-      .subscribe()
-       
-    return () => {
-      supabase.removeChannel(channel)
-    }
+      })).stop)
   }, [profile?.id])
 
   const currentBadgeLevel = getBadgeLevel(profileState?.consistency_score, profileState)
 
-  // Format Joined Date
-  const joinedDate = new Date(profileState?.created_at || profileState?.updated_at || new Date()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  // The same month on the server and on the phone, whatever their time zones
+  const joinedDate = new Date(profileState?.created_at || profileState?.updated_at || new Date()).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
   return (
     <TimelineLayout currentUserId={currentUserId}>

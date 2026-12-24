@@ -22,30 +22,28 @@ export async function fetchTrendingTags(
   const key = `trending_${days}`
   const saved = getCacheEntry<TrendingTag[]>(key, 10 * 60_000)
   if (saved && !saved.isStale) return saved.data.slice(0, limit)
-  let tags = await countTags(supabase, days, KEPT)
+  const { data, error } = await supabase
+    .from('posts')
+    .select('tags, created_at')
+    .neq('tags', '{}')
+    .order('created_at', { ascending: false })
+    .limit(1000)
+  if (error || !data) return []
+  const rows = data as Tagged[]
+  const since = Date.now() - days * 86400000
+  let tags = countTags(rows.filter(r => Date.parse(r.created_at) >= since), KEPT)
   // Quiet month: fall back to the most-used tags overall so discovery is never empty
-  if (tags.length < 3) tags = await countTags(supabase, null, KEPT)
-  if (tags.length) setCacheEntry(key, tags)
+  if (tags.length < 3) tags = countTags(rows, KEPT)
+  setCacheEntry(key, tags)
   return tags.slice(0, limit)
 }
 
 const KEPT = 12
+type Tagged = { tags: string[] | null; created_at: string }
 
-async function countTags(supabase: SupabaseClient, days: number | null, limit: number): Promise<TrendingTag[]> {
-  let query = supabase
-    .from('posts')
-    .select('tags')
-    .order('created_at', { ascending: false })
-    .limit(1000)
-  if (days !== null) {
-    query = query.gte('created_at', new Date(Date.now() - days * 86400000).toISOString())
-  }
-  const { data, error } = await query
-
-  if (error || !data) return []
-
+function countTags(rows: Tagged[], limit: number): TrendingTag[] {
   const counts = new Map<string, { count: number; spellings: Map<string, number> }>()
-  for (const row of data as { tags: string[] | null }[]) {
+  for (const row of rows) {
     const seen = new Set<string>()
     for (const raw of row.tags || []) {
       if (!raw || INTERNAL_TAG.test(raw)) continue
