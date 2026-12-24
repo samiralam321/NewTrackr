@@ -4,8 +4,12 @@ import { z } from "zod"
 
 export const dynamic = 'force-dynamic'
 
+const Id = z.string().min(1).max(120)
 const BookmarkRequestSchema = z.object({
-  opportunityId: z.string().min(1).max(120),
+  add: z.array(Id).max(200).default([]),
+  remove: z.array(Id).max(200).default([]),
+  // What the app sent before lists; pages that are still open use it
+  opportunityId: Id.optional(),
   action: z.enum(['add', 'remove']).default('add')
 })
 
@@ -31,19 +35,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 })
     }
 
-    const { opportunityId, action } = parsed.data
+    const { add, remove, opportunityId, action } = parsed.data
+    if (opportunityId) (action === 'add' ? add : remove).push(opportunityId)
 
-    const table = supabase.from('opportunity_bookmarks')
-    const { error } = action === 'remove'
-      ? await table.delete().eq('user_id', user.id).eq('opportunity_id', opportunityId)
-      : await table.insert({ user_id: user.id, opportunity_id: opportunityId })
+    const userId = user.id
+    const [removed, added] = await Promise.all([
+      remove.length
+        ? supabase.from('opportunity_bookmarks').delete().eq('user_id', userId).in('opportunity_id', remove)
+        : null,
+      add.length
+        ? supabase.from('opportunity_bookmarks').upsert(
+            [...new Set(add)].map(id => ({ user_id: userId, opportunity_id: id })),
+            { onConflict: 'user_id,opportunity_id', ignoreDuplicates: true }
+          )
+        : null,
+    ])
 
-    // 23505: it was saved already. Anything else was not stored: the device keeps its own copy
-    if (error && error.code !== '23505') {
+    // Not stored: the device keeps its own copy and sends it again later
+    if (removed?.error || added?.error) {
       return NextResponse.json({ error: "Not stored in the account" }, { status: 503 })
     }
 
-    return NextResponse.json({ success: true, opportunityId, action })
+    return NextResponse.json({ success: true })
   } catch (err: any) {
     console.error("Bookmark API error:", err)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -62,7 +75,7 @@ export async function GET() {
     }
 
     if (!user) {
-      return NextResponse.json({ bookmarkedIds: [] })
+      return NextResponse.json({ bookmarkedIds: null })
     }
 
     try {
@@ -70,7 +83,8 @@ export async function GET() {
         .from('opportunity_bookmarks')
         .select('opportunity_id')
         .eq('user_id', user.id)
-        .limit(200)
+        .order('created_at', { ascending: false })
+        .limit(500)
 
       // No answer is not the same as nothing saved: the app then keeps what the device has
       if (error) return NextResponse.json({ bookmarkedIds: null })

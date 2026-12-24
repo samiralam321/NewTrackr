@@ -6,6 +6,7 @@ import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Aw
 import type { Opportunity, OpportunityCategory, OpportunityMode, OpportunityStats } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
+import { changeSaved, savedOnDevice, syncSaved } from "@/lib/opportunities/saved"
 import { OpportunityDetailModal } from "./opportunity-detail-modal"
 import { OpportunityLogo } from "./opportunity-logo"
 import { FlagshipPrograms } from "./flagship-programs"
@@ -190,20 +191,11 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
 
   // Bookmarks: local first, then the account copy
   useEffect(() => {
-    try {
-      const local = JSON.parse(localStorage.getItem('trackr_opp_bookmarks') || '[]')
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore saved items after mount
-      if (Array.isArray(local)) setBookmarkedIds(new Set(local))
-    } catch {}
-    fetch('/api/opportunities/bookmark')
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (d && Array.isArray(d.bookmarkedIds)) {
-          setBookmarkedIds(new Set(d.bookmarkedIds))
-          localStorage.setItem('trackr_opp_bookmarks', JSON.stringify(d.bookmarkedIds))
-        }
-      })
-      .catch(() => {})
+    let gone = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore saved items after mount
+    setBookmarkedIds(new Set(savedOnDevice()))
+    syncSaved().then(ids => { if (ids && !gone) setBookmarkedIds(new Set(ids)) })
+    return () => { gone = true }
   }, [currentUserId])
 
   // Saved under this id, or under the id of a copy from another source
@@ -217,14 +209,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     if (had) saved.forEach(i => next.delete(i))
     else next.add(id)
     setBookmarkedIds(next)
-    localStorage.setItem('trackr_opp_bookmarks', JSON.stringify([...next]))
-    for (const opportunityId of had ? saved : [id]) {
-      fetch('/api/opportunities/bookmark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ opportunityId, action: had ? 'remove' : 'add' }),
-      }).catch(() => {})
-    }
+    changeSaved(had ? saved : [id], had ? 'remove' : 'add', [...next])
   }
 
   const data = result?.data
