@@ -72,18 +72,20 @@ export async function GET() {
     }
 
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('opportunity_bookmarks')
         .select('opportunity_id')
         .eq('user_id', user.id)
         .limit(200)
 
+      // No answer is not the same as nothing saved: the app then keeps what the device has
+      if (error) return NextResponse.json({ bookmarkedIds: null })
       const ids = data?.map((b: any) => b.opportunity_id) || []
       return NextResponse.json({ bookmarkedIds: ids })
     } catch {
-      return NextResponse.json({ bookmarkedIds: [] })
+      return NextResponse.json({ bookmarkedIds: null })
     }
   } catch {
-    return NextResponse.json({ bookmarkedIds: [] })
+    return NextResponse.json({ bookmarkedIds: null })
   }
 }

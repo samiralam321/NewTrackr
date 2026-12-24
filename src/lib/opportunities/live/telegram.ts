@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { companyLogo, siteOf, spelled } from "../companies"
 import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types"
 
@@ -22,7 +23,18 @@ import type { Opportunity, OpportunityCategory, OpportunityMode } from "../types
  * The app shows only the opportunity itself, never the channel's name; the apply link is the one from the post.
  */
 
-const TELEGRAM_CHANNELS = ["channel_1", "channel_2", "channel_3", "channel_4"]
+/**
+ * Which channels to read: FEED_SOURCES, comma separated, set on the server only (never NEXT_PUBLIC_).
+ * Without it this source is simply left out.
+ */
+function channels(): string[] {
+  const names = (process.env.FEED_SOURCES ?? "").split(",").map(s => s.trim()).filter(s => /^[A-Za-z]\w{3,31}$/.test(s))
+  return [...new Set(names)]
+}
+
+/** The id the browser gets: always the same for a post, without saying which channel it came from */
+const publicId = (handle: string, num: string) =>
+  `pick-${createHash("sha256").update(`${handle.toLowerCase()}/${num}`).digest("hex").slice(0, 14)}`
 
 const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.vercel.app)"
 const MAX_AGE_DAYS = 45
@@ -99,7 +111,7 @@ function parsePage(html: string, handle: string): Post[] {
 }
 
 // Lines that belong to the channel, not to the opportunity
-const CHATTER = /^#|^only \d+ days? left|^last \d+ days?|join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|anu\b|https?:\/\//i
+const CHATTER = /^#|^only \d+ days? left|^last \d+ days?|join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|https?:\/\//i
 
 // Not a job but a referral business: hourly "AI trainer" gigs shared for the bonus, paid courses, resume services
 const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate|mass hiring|groimon)\b/i
@@ -224,7 +236,7 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
   const pay = get("stipend", "expected stipend", "salary", "ctc", "expected ctc", "ctc expectd", "package", "pay", "compensation")
 
   const ageDays = (Date.now() - posted.getTime()) / DAY
-  const num = post.id.split("/")[1]
+  const id = publicId(handle, post.id.split("/")[1])
   const who = batches?.replace(/\s*Graduates?\b/i, " graduates").replace(/^Open for /i, "").trim()
   const summary = [who && `For ${who.replace(/^All\b/, "all")}`, duration && `Duration: ${duration}`, location && `Location: ${location}`].filter(Boolean)
   const details = [
@@ -237,9 +249,9 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
   ].filter(Boolean)
 
   return {
-    id: `tg-${handle}-${num}`,
+    id,
     title,
-    slug: `tg-${handle}-${num}`,
+    slug: id,
     description: summary.join(". ") || "Open the official page for the details.",
     full_description: details.join("\n") || undefined,
     category,
@@ -258,7 +270,7 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
     status: "Active",
     source_name: organizer,
     source_url: applyUrl,
-    external_id: `tg-${handle}-${num}`,
+    external_id: id,
     is_featured: false,
     is_curated: true,
     is_paid: !!(rewards || pay),
@@ -306,7 +318,9 @@ const lastRead = new Map<string, Post[]>()
 /** Recent opportunities from the configured public Telegram channels, newest first. */
 export async function fromTelegram(): Promise<Opportunity[]> {
   // One channel that can't be reached must not take the others down: its last posts stay
-  const read = await Promise.allSettled(TELEGRAM_CHANNELS.map(async handle => {
+  const handles = channels()
+  if (!handles.length) return []
+  const read = await Promise.allSettled(handles.map(async handle => {
     const posts = await readChannel(handle)
     if (posts.length) lastRead.set(handle, posts)
   }))
