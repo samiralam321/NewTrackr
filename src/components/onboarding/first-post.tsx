@@ -16,7 +16,7 @@ import { StreakBadge } from "@/components/ui/streak-flame"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { expireCache } from "@/lib/cache/client-cache"
 import { extractHashtags } from "@/lib/explore/trending"
-import { firstTag, FORMAT_IDS, MOODS, ownSubject, subjectOf, TOPICS, writeDrafts, type Draft, type Mood, type Subject, type Topic } from "@/lib/first-post"
+import { firstTag, FORMAT_IDS, ownSubject, ownTruth, subjectOf, TOPICS, truthsFor, writeDrafts, type Draft, type Subject, type Topic, type Truth } from "@/lib/first-post"
 import { isPhoneLayout } from "@/lib/layout-width"
 import { moderationMessage } from "@/lib/moderation"
 import type { Person } from "@/lib/onboarding"
@@ -30,8 +30,8 @@ const LIMIT = 500
 const COMPOSER_DRAFT = "trackr_compose_draft" // mobile-post-drawer.tsx
 const toHtml = (text: string) => text.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-type Step = "topic" | "part" | "mood" | "post" | "live"
-const ORDER: Step[] = ["topic", "part", "mood", "post"]
+type Step = "topic" | "part" | "truth" | "post" | "live"
+const ORDER: Step[] = ["topic", "part", "truth", "post"]
 
 export function FirstPost({ person, going, backRef, onBack, onFeed }: {
   person: Person
@@ -47,7 +47,7 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
   const [step, setStep] = useState<Step>("topic")
   const [topic, setTopic] = useState<Topic | null>(null)
   const [subject, setSubject] = useState<Subject | null>(null)
-  const [mood, setMood] = useState<Mood | null>(null)
+  const [truth, setTruth] = useState<Truth | null>(null)
   const [typing, setTyping] = useState(false)
   const [own, setOwn] = useState("")
   const [drafts, setDrafts] = useState<Draft[]>([])
@@ -99,19 +99,20 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
     turn.current = setTimeout(() => go(next), calm() ? 0 : 300)
   }
   const pickTopic = (t: Topic) => { setTopic(t); setSubject(t.whole); then("part") }
-  const pickSubject = (s: Subject) => { setSubject(s); then("mood") }
-  const pickMood = (m: Mood) => {
-    setMood(m)
-    setDrafts(writeDrafts(subject!, m, { id: person.id, name, college: person.college }, recent.current))
+  const pickSubject = (s: Subject) => { setSubject(s); then("truth") }
+  const pickTruth = (t: Truth, next: (step: Step) => void = then) => {
+    setTruth(t)
+    setDrafts(writeDrafts(topic, subject!, t, { id: person.id, name, college: person.college }, recent.current))
     setAt(0)
     setEdits({})
-    then("post")
+    next("post")
   }
   const takeOwn = () => {
+    if (step === "truth") { if (own.trim()) pickTruth(ownTruth(own), go); return }
     const s = ownFor(topic, own)
     if (!s) return
     setSubject(s)
-    go("mood")
+    go("truth")
   }
 
   const goBack = () => {
@@ -121,8 +122,8 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
     if (typing) { setTyping(false); setOwn(""); return true }
     if (step === "live") { onFeed(); return true }
     if (step === "topic") { onBack(); return true }
-    if (step === "post") { go("mood"); setDrafts([]); return true }
-    if (step === "mood" && topic) { go("part"); setSubject(topic.whole); return true }
+    if (step === "post") { go("truth"); setDrafts([]); return true }
+    if (step === "truth" && topic) { go("part"); setSubject(topic.whole); return true }
     go("topic")
     setTopic(null)
     setSubject(null)
@@ -180,14 +181,15 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
     }
   }
 
-  const typed = typing ? ownFor(topic, own) : null
+  const typed = typing && step !== "truth" ? ownFor(topic, own) : null
+  const line = typing && step === "truth" && own.trim() ? ` ${ownTruth(own).say}` : ""
   const said = typed ?? subject
   const live = step === "live"
   const done = step === "post" || live
   const copy = {
-    topic: { title: "What are you working on?", text: "Tap one. Your first post writes itself." },
+    topic: { title: "What are you working on?", text: "Tap one, and we'll help you with your first post." },
     part: { title: topic?.ask ?? "", text: "This helps the right people find you." },
-    mood: { title: "How is it going?", text: "Be honest. Stuck is fine too." },
+    truth: { title: "Which one is you?", text: "You can change the words after." },
     post: { title: name ? `Sounds like you, ${name}?` : "Sounds like you?", text: isPhoneLayout() ? "Swipe for another style. Tap the words to change them." : "Try another style, or click the words to change them." },
     live: { title: name ? `You're live, ${name}` : "You're live", text: "Your first post is out, and day 1 of your streak is done." },
   }[step]
@@ -210,8 +212,8 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
 
       <div className="flex-1 md:flex-none md:w-[45%] lg:w-[440px] flex flex-col justify-center pt-[calc(env(safe-area-inset-top)+var(--fp-top))] pb-[var(--fp-gap)] md:py-28">
         <Card
-          person={person} text={text} said={said ? `I'm ${said.doing}.` : ""} drafts={drafts.length} at={at} deck={done} live={live}
-          hop={`${step}${topic?.id ?? ""}${mood ?? ""}${typing}`} canSwipe={step === "post" && !sending} editing={editing} left={left}
+          person={person} text={text} said={said ? `I'm ${said.doing}.${line}` : ""} drafts={drafts.length} at={at} deck={done} live={live} typing={typing}
+          hop={`${step}${topic?.id ?? ""}${truth?.say ?? ""}${typing}`} canSwipe={step === "post" && !sending} editing={editing} left={left}
           onSwipe={by => { setError(null); setAt(i => (i + by + drafts.length) % drafts.length) }}
           onEdit={on => { setError(null); setEditing(on) }}
           onText={v => draft && setEdits(e => ({ ...e, [draft.format]: v }))}
@@ -228,15 +230,15 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
 
         {typing ? (
           <form onSubmit={e => { e.preventDefault(); takeOwn() }} className="setup-rise mt-5 md:mt-8 flex items-center gap-2 max-w-[460px] rounded-full bg-white p-1.5 pl-5">
-            <input autoFocus value={own} onChange={e => setOwn(e.target.value)} maxLength={60} enterKeyHint="next" aria-label="What you are working on" placeholder={topic ? "Type it here" : "Learning guitar, my startup…"} className="flex-1 min-w-0 h-11 bg-transparent text-[17px] font-medium text-[#0f1419] placeholder:text-[#6b7680] outline-none" />
+            <input autoFocus value={own} onChange={e => setOwn(e.target.value)} maxLength={step === "truth" ? 160 : 60} enterKeyHint="next" aria-label={step === "truth" ? "How it is going" : "What you are working on"} placeholder={step === "truth" ? "How is it going?" : topic ? "Type it here" : "Learning guitar, my startup…"} className="flex-1 min-w-0 h-11 bg-transparent text-[17px] font-medium text-[#0f1419] placeholder:text-[#6b7680] outline-none" />
             <button type="submit" disabled={!own.trim()} className="shrink-0 h-11 px-5 rounded-full bg-[#0f1419] text-white text-[16px] font-bold cursor-pointer disabled:opacity-35 active:scale-95 transition-[transform,opacity]">Next</button>
           </form>
         ) : !done ? (
           <div key={step} className="fp-choices mt-5 md:mt-8 flex flex-wrap gap-2 md:gap-2.5 max-w-[540px]">
             {step === "topic" && TOPICS.map((t, i) => <Choice key={t.id} i={i} on={topic?.id === t.id} onClick={() => pickTopic(t)}>{t.label}</Choice>)}
             {step === "part" && topic?.parts.map((p, i) => <Choice key={p.label} i={i} on={subject !== topic.whole && subject?.about === subjectOf(topic, p).about} onClick={() => pickSubject(subjectOf(topic, p))}>{p.label}</Choice>)}
-            {step === "mood" && MOODS.map((m, i) => <Choice key={m.id} i={i} on={mood === m.id && drafts.length > 0} onClick={() => pickMood(m.id)}>{m.label}</Choice>)}
-            {step !== "mood" && <Choice i={11} quiet onClick={() => setTyping(true)}>Something else</Choice>}
+            {step === "truth" && truthsFor(topic).map((t, i) => <Choice key={t.say} i={i} long on={truth === t && drafts.length > 0} onClick={() => pickTruth(t)}>{t.say}</Choice>)}
+            <Choice i={11} quiet onClick={() => setTyping(true)}>{step === "truth" ? "I'll say it myself" : "Something else"}</Choice>
             {step === "part" && topic && <Choice i={12} quiet onClick={() => pickSubject({ ...topic.whole })}>Not sure yet</Choice>}
           </div>
         ) : (
@@ -263,18 +265,19 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
   )
 }
 
-function Choice({ children, i, on, quiet, onClick }: { children: React.ReactNode; i: number; on?: boolean; quiet?: boolean; onClick: () => void }) {
+function Choice({ children, i, on, long, quiet, onClick }: { children: React.ReactNode; i: number; on?: boolean; long?: boolean; quiet?: boolean; onClick: () => void }) {
   return (
     <button type="button" data-offline-ok aria-pressed={!!on} onClick={onClick} style={{ animationDelay: `${160 + i * 28}ms` }}
-      className={`setup-rise h-11 md:h-12 px-4 md:px-5 rounded-full text-[16px] font-semibold whitespace-nowrap cursor-pointer active:scale-95 transition-[scale,background-color,color] duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-white ${on ? "bg-white text-[#0f1419]" : quiet ? "text-white border-2 border-white/45 hover:bg-white/15" : "bg-white/[0.18] text-white hover:bg-white/30"}`}>
+      data-long={long || undefined}
+      className={`setup-rise px-4 md:px-5 font-semibold ${long ? "min-h-11 py-2.5 rounded-[22px] text-left text-[15.5px] leading-5" : "h-11 md:h-12 rounded-full text-[16px] whitespace-nowrap"} cursor-pointer active:scale-95 transition-[scale,background-color,color] duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-white ${on ? "bg-white text-[#0f1419]" : quiet ? "text-white border-2 border-white/45 hover:bg-white/15" : "bg-white/[0.18] text-white hover:bg-white/30"}`}>
       {children}
     </button>
   )
 }
 
 /** The post itself. Blank lines while it is being made, a stack to swipe through once it is written. */
-function Card({ person, text, said, drafts, at, deck, live, hop, canSwipe, editing, left, onSwipe, onEdit, onText }: {
-  person: Person; text: string; said: string; drafts: number; at: number; deck: boolean; live: boolean; hop: string; canSwipe: boolean; editing: boolean; left: number
+function Card({ person, text, said, drafts, at, deck, live, typing, hop, canSwipe, editing, left, onSwipe, onEdit, onText }: {
+  person: Person; text: string; said: string; drafts: number; at: number; deck: boolean; live: boolean; typing: boolean; hop: string; canSwipe: boolean; editing: boolean; left: number
   onSwipe: (by: 1 | -1) => void; onEdit: (on: boolean) => void; onText: (v: string) => void
 }) {
   const card = useRef<HTMLDivElement>(null)
@@ -378,7 +381,7 @@ function Card({ person, text, said, drafts, at, deck, live, hop, canSwipe, editi
               </div>
             ) : (
               <>
-                {said ? <p key={said} className="fp-say [overflow-wrap:anywhere]">{said}<span className="fp-caret" /></p> : <p><span className="fp-caret" />&#8203;</p>}
+                {said ? <p key={typing ? "typing" : said} className={`${typing ? "" : "fp-say"} [overflow-wrap:anywhere]`}>{said}<span className="fp-caret" /></p> : <p><span className="fp-caret" />&#8203;</p>}
                 <span aria-hidden="true" className="mt-2.5 mb-1 flex flex-col gap-2.5">
                   <span className="h-2.5 w-[82%] rounded-full bg-[#e6eaed] dark:bg-[#22262a]" />
                   <span className="h-2.5 w-[54%] rounded-full bg-[#e6eaed] dark:bg-[#22262a]" />

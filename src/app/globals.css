@@ -1154,9 +1154,9 @@ html[data-setup] [data-profile-menu]{visibility:hidden}
 @keyframes setup-now{0%,100%{fill-opacity:0.28}50%{fill-opacity:0.7}}
 /* The first post, after the setup */
 .fp{--fp-cap:44px;--fp-top:7.25rem;--fp-gap:1.5rem}
-@media (max-width:767px) and (max-height:740px){.fp{--fp-cap:36px;--fp-top:5.6rem;--fp-gap:1.1rem}.fp-berry{width:46px;top:-41px}.fp-choices{gap:7px;margin-top:14px}.fp-choices>button{height:42px;padding-inline:14px;font-size:15px}}
-@media (max-width:767px) and (max-height:600px){.fp{--fp-cap:32px;--fp-top:3.6rem;--fp-gap:0.9rem}.fp-berry{display:none}.fp-choices>button{height:40px;padding-inline:12px}}
-@media (min-width:768px) and (max-height:480px){.fp>div:nth-child(2){padding-block:4rem 1rem}.fp>div:nth-child(3){padding-top:56px}.fp-berry{display:none}.fp-choices,.fp #setup-text{margin-top:10px}.fp-choices>button{height:40px}}
+@media (max-width:767px) and (max-height:740px){.fp{--fp-cap:36px;--fp-top:5.6rem;--fp-gap:1.1rem}.fp-berry{width:46px;top:-41px}.fp-choices{gap:7px;margin-top:14px}.fp-choices>button[data-long]{min-height:38px;padding-block:8px;line-height:19px}.fp-choices>button:not([data-long]){height:42px}.fp-choices>button{padding-inline:14px;font-size:15px}}
+@media (max-width:767px) and (max-height:600px){.fp{--fp-cap:32px;--fp-top:3.6rem;--fp-gap:0.9rem}.fp-berry{display:none}.fp-choices>button:not([data-long]){height:40px}.fp-choices>button{padding-inline:12px}}
+@media (min-width:768px) and (max-height:480px){.fp>div:nth-child(2){padding-block:4rem 1rem}.fp>div:nth-child(3){padding-top:56px}.fp-berry{display:none}.fp-choices,.fp #setup-text{margin-top:10px}.fp-choices>button:not([data-long]){height:40px}}
 @media (min-width:768px){:where(html:not(.phone-desktop-mode)) .fp{--fp-cap:58px}}
 @media (min-width:1024px){:where(html:not(.phone-desktop-mode)) .fp{--fp-cap:76px}}
 .fp h1{text-wrap:balance;word-spacing:0.07em}

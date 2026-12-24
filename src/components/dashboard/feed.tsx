@@ -24,7 +24,7 @@ import {
   applyPostChange, blockExplained, copyPostLink, copyPostText, deletePost, hiddenUsers, hideUser, isPinned, onHiddenUsers, onPostChange,
   openEditPost, PIN_TAG, reportPost, setPinned,
 } from "@/lib/post-actions"
-import { FirstPostLine, SayHi } from "@/components/dashboard/first-post-parts"
+import { FirstPostNote } from "@/components/dashboard/first-post-parts"
 import { extractCleanPlainText } from "@/lib/utils/text"
 import { formatTimeCompact, formatFullDateTime } from "@/lib/utils/date"
 import { getCacheEntry, setCacheEntry, mutateAllFeedCaches } from "@/lib/cache/client-cache"
@@ -796,8 +796,6 @@ export function Feed({
                 </div>
               )}
 
-              {!post.is_repost && <FirstPostLine post={post} className="mb-1 ml-5 sm:ml-6 md:ml-7 md:gap-2.5 md:text-[14px]" />}
-
               <div className="flex gap-2.5 sm:gap-3 md:gap-2.5 text-left w-full">
                 {/* Left Column: Author Avatar */}
                 <Link href={`/profile/${post.user_id}`} className="shrink-0 group">
@@ -941,7 +939,7 @@ export function Feed({
                   />
                 )}
                   
-                <SayHi post={post} uid={currentUserId} />
+                <FirstPostNote post={post} uid={currentUserId} />
 
                 {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
                 <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2 md:mt-2 md:mb-0 md:max-w-none md:-mr-2 md:grid md:grid-cols-[1fr_1fr_1fr_auto_auto] md:justify-items-start md:gap-x-1">
