@@ -15,6 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: '#FFFFFF',
     theme_color: '#FFFFFF',
     categories: ['education', 'social', 'productivity'],
+    // Lets the site ask the phone whether the app is (still) installed
+    related_applications: [{ platform: 'webapp', url: 'https://trackr-connect.vercel.app/manifest.webmanifest' }],
     icons: [
       {
         src: '/icon-192x192.png',

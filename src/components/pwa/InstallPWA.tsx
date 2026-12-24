@@ -26,6 +26,19 @@ const OPEN_EVENT = 'trackr:install'
 /** Browsers inside other apps can't install anything */
 const insideOtherApp = () => /; wv\)|FBAN|FBAV|Instagram|LinkedInApp|Snapchat|Telegram/i.test(navigator.userAgent)
 
+/** Installed earlier, and still there? The note about it stays behind when someone removes the app. */
+async function stillInstalled() {
+  try {
+    if (localStorage.getItem(PWA_INSTALLED_KEY) !== 'true') return false
+    if (!window.__deferredPrompt) { // Chrome only offers to install what isn't there
+      const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> }
+      if (!nav.getInstalledRelatedApps || (await nav.getInstalledRelatedApps()).length) return true
+    }
+    localStorage.removeItem(PWA_INSTALLED_KEY)
+    return false
+  } catch { return true }
+}
+
 /** Something the person is in the middle of: setting up, typing, or another sheet */
 const isOccupied = () =>
   document.hidden ||
@@ -61,22 +74,25 @@ export function InstallPWA() {
   // The phone's Back button closes the sheet on the public pages too. In the app the app shell sees to it.
   useEffect(() => installOverlayHistory(href => router.push(href)), [pathname, router])
 
-  // By itself, once per visit
+  // By itself. On the front page every time it is opened on a phone; inside the app now and then, at most three times.
   useEffect(() => {
     if (!isMounted || isStandalone || inChat || shown.current) return
-    if (!canInstall && !isIOS && !isAndroid) return
+    // "Desktop site" on a phone says it is a computer
+    const mobile = isIOS || isAndroid || document.documentElement.classList.contains('phone-desktop-mode')
+    if (!canInstall && !mobile) return
     if (insideOtherApp()) return
     let count = 0
     try {
-      if (localStorage.getItem(PWA_INSTALLED_KEY) === 'true') return
-      if (sessionStorage.getItem(PWA_SESSION_DISMISSED_KEY) === 'true') return
       count = parseInt(localStorage.getItem(PWA_PROMPT_COUNT_KEY) || '0', 10)
-      if (count >= MAX_PROMPT_COUNT) return
-      if (parseInt(localStorage.getItem(PWA_SNOOZE_UNTIL_KEY) || '0', 10) > Date.now()) return
+      const front = pathname === '/' && mobile
+      if (!front && sessionStorage.getItem(PWA_SESSION_DISMISSED_KEY) === 'true') return
+      if (!front && count >= MAX_PROMPT_COUNT) return
+      if (!front && parseInt(localStorage.getItem(PWA_SNOOZE_UNTIL_KEY) || '0', 10) > Date.now()) return
     } catch { return }
 
     let timer = 0, gone = false
     const ask = async () => {
+      if (await stillInstalled() || gone) return
       if (isOccupied()) { timer = window.setTimeout(ask, 2500); return }
       // The code and the picture first, so the sheet slides up complete
       const picture = new Image()
@@ -89,7 +105,7 @@ export function InstallPWA() {
     }
     timer = window.setTimeout(ask, isPhoneLayout() ? PHONE_DELAY_MS : COMPUTER_DELAY_MS)
     return () => { gone = true; window.clearTimeout(timer) }
-  }, [isMounted, isStandalone, canInstall, isIOS, isAndroid, inChat, show])
+  }, [isMounted, isStandalone, canInstall, isIOS, isAndroid, inChat, pathname, show])
 
   // The "Install App" buttons, when the browser can't do it right away
   useEffect(() => {
