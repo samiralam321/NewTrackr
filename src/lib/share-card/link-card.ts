@@ -24,7 +24,7 @@ export const linkCardIsOld = (p: CardProfile) => {
 export async function saveLinkCard(profile: CardProfile, view: Pick<CardView, "linkPicture">) {
   const key = linkCardKey(profile, getBadgeLevel(profile.consistency_score, profile))
   if (read(profile.id) === key) return
-  const file = await toBlob(view.linkPicture(profile), "image/jpeg", 0.86)
+  const file = await toBlob(await view.linkPicture(profile), "image/jpeg", 0.86)
   const { error } = await createClient().storage.from("avatars")
     .upload(linkCardFile(profile.id), file, { contentType: "image/jpeg", cacheControl: "3600", upsert: true })
   if (error) throw error

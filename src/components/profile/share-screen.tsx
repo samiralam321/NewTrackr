@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Check, Copy, Download, Share, X } from "lucide-react"
+import { Check, Copy, Download, LoaderCircle, Share, X } from "lucide-react"
 import { useBackToClose } from "@/lib/overlay-history"
 import { showToast } from "@/lib/toast"
 import { getBadgeLevel, liveStreak } from "@/lib/utils/streak"
@@ -10,6 +10,9 @@ import { SHARE_TEXT, cardFileName, cardName, profilePath, type CardProfile } fro
 import type { CardView } from "@/lib/share-card/scene"
 
 const CLOSE_MS = 220
+
+/** The code that draws the card; fetched ahead when the profile menu opens */
+export const loadCard = () => Promise.all([import("@/lib/share-card/art"), import("@/lib/share-card/scene"), import("@/lib/share-card/link-card")])
 
 async function copyText(text: string) {
   try {
@@ -65,6 +68,12 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
   const stage = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null)
   const view = useRef<CardView | null>(null)
   const picture = useRef<Promise<Blob> | null>(null)
+  // Settled when the card is there or has failed, so a tap that comes earlier only waits for it
+  const [card] = useState(() => {
+    let done = () => {}
+    const ready = new Promise<void>(go => { done = go })
+    return { ready, done: () => done() }
+  })
 
   const close = useCallback(() => {
     setLeaving(true)
@@ -92,31 +101,41 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
   const getPicture = useCallback(() => {
     if (!picture.current) {
       picture.current = (async () => {
+        await card.ready
         if (!view.current) throw new Error("not ready")
-        const { toBlob } = await import("@/lib/share-card/link-card")
-        return toBlob(view.current.picture(), "image/png")
+        const [, , { toBlob }] = await loadCard()
+        return toBlob(await view.current.picture(), "image/png")
       })()
       picture.current.catch(() => { picture.current = null })
     }
     return picture.current
-  }, [])
+  }, [card])
 
   useEffect(() => {
     let gone = false
     let later: ReturnType<typeof setTimeout> | undefined
     const watch = new ResizeObserver(() => fit())
+    const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))
     const fit = () => {
       const box = stage.current
-      if (box && view.current && box.clientWidth) view.current.size(box.clientWidth, box.clientHeight, Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)))
+      if (box && view.current && box.clientWidth) view.current.size(box.clientWidth, box.clientHeight, ratio)
     }
     const onHide = () => { if (document.hidden) view.current?.stop(); else view.current?.start(false) }
     ;(async () => {
       try {
-        const [{ makeArt }, { makeView }] = await Promise.all([import("@/lib/share-card/art"), import("@/lib/share-card/scene")])
-        const art = await makeArt(me.profile, me.numbers, me.tick, url)
-        if (gone || !stage.current || !root.current) return
-        root.current.querySelector<HTMLElement>("[data-share-back]")!.style.backgroundImage = `url(${art.backdrop(360, 450).toDataURL("image/jpeg", 0.9)})`
-        const made = makeView(art)
+        const [{ makeArt }, { makeView }, { saveLinkCard }] = await loadCard()
+        if (gone) return
+        const drawing = makeArt(me.profile, me.numbers, me.tick, url)
+        const box = stage.current!
+        const making = makeView(drawing, { width: box.clientWidth || 300, height: box.clientHeight || 375, ratio })
+        making.catch(() => {}) // awaited below
+        const art = await drawing
+        if (gone || !root.current) return void making.then(v => v.dispose())
+        const back = art.backdrop(180, 225)
+        back.className = "share-back"
+        root.current.querySelector("[data-share-back]")!.replaceChildren(back)
+        const made = await making
+        if (gone || !stage.current) return made.dispose()
         view.current = made
         stage.current.appendChild(made.canvas)
         fit()
@@ -124,17 +143,19 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
         document.addEventListener("visibilitychange", onHide)
         made.start(true)
         setState("ready")
-        // Once the card has landed: keep the link's preview picture up to date
+        card.done()
+        // Once the card has landed: make the picture, so the download button only has to hand it over, then keep the
+        // link's preview picture up to date
         later = setTimeout(async () => {
+          await getPicture().catch(() => {})
           if (gone) return
-          try {
-            const { saveLinkCard } = await import("@/lib/share-card/link-card")
-            await saveLinkCard(me.profile, made)
-          } catch (error) { console.warn("The link's preview picture was not saved:", error) }
-        }, 1500)
+          try { await saveLinkCard(me.profile, made) }
+          catch (error) { if (!gone) console.warn("The link's preview picture was not saved:", error) }
+        }, 1300)
       } catch (error) {
         console.warn("The profile card could not be drawn:", error)
         if (!gone) setState("failed")
+        card.done()
       }
     })()
     return () => {
@@ -147,7 +168,7 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
       view.current = null
       picture.current = null
     }
-  }, [me, url])
+  }, [me, url, card, getPicture])
 
   // Turn the card: a finger or the pressed mouse pulls it, a mouse passing over tilts it a little
   const from = useRef<{ x: number; y: number } | null>(null)
@@ -203,13 +224,13 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
   }
 
   const link = encodeURIComponent(url), text = encodeURIComponent(SHARE_TEXT)
-  const noCard = state !== "ready" || saving
+  const noCard = state === "failed" || saving
 
   return createPortal(
     <div className="share-screen fixed inset-0 z-[200] md:grid md:place-items-center" data-leaving={leaving || undefined}>
       <div className="absolute inset-0 hidden bg-black/60 md:block" onClick={close} />
       <div ref={root} role="dialog" aria-modal="true" aria-label="Share your profile" tabIndex={-1} className="share-panel">
-        <div data-share-back="" className="absolute inset-0 bg-cover bg-center" aria-hidden="true" />
+        <div data-share-back="" className="absolute inset-0" aria-hidden="true" />
         <button type="button" onClick={close} aria-label="Close" className="share-close"><X className="h-5 w-5" /></button>
 
         <div
@@ -236,7 +257,7 @@ export function ShareScreen({ profile, posts, followers, onClose }: { profile: C
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={download} disabled={noCard} className="share-btn"><Download className="h-[18px] w-[18px]" strokeWidth={2.3} />Download card</button>
+            <button type="button" onClick={download} disabled={noCard} className="share-btn">{saving ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" strokeWidth={2.3} /> : <Download className="h-[18px] w-[18px]" strokeWidth={2.3} />}Download card</button>
             <button type="button" onClick={() => openTab(`https://x.com/intent/post?text=${text}&url=${link}`)} className="share-btn"><XLogo />Share on X</button>
           </div>
           <button type="button" onClick={share} className="share-btn share-main"><Share className="h-[18px] w-[18px]" strokeWidth={2.5} />Share</button>

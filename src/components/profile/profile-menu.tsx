@@ -37,6 +37,13 @@ export function ProfileMenu({ profile, posts, followers }: { profile: CardProfil
     () => false
   )
 
+  // The share screen's code is fetched while the menu is read, once the menu has finished sliding in
+  useEffect(() => {
+    if (!isSheetOpen) return
+    const t = setTimeout(() => { import("@/components/profile/share-screen").then(m => m.loadCard()).catch(() => {}) }, 400)
+    return () => clearTimeout(t)
+  }, [isSheetOpen])
+
   // Escape closes; the page behind does not scroll while the phone sheet is up
   useEffect(() => {
     if (!isSheetOpen) return
@@ -69,7 +76,7 @@ export function ProfileMenu({ profile, posts, followers }: { profile: CardProfil
       try {
         const [{ makeArt }, { makeView }] = await Promise.all([import("@/lib/share-card/art"), import("@/lib/share-card/scene")])
         const tick = getBadgeLevel(profile.consistency_score, profile)
-        const view = makeView(await makeArt(profile, { posts, followers, streak: 0 }, tick, window.location.origin + profilePath(profile)))
+        const view = await makeView(makeArt(profile, { posts, followers, streak: 0 }, tick, window.location.origin + profilePath(profile)), { width: 620, height: 630, ratio: 1 })
         try { await saveLinkCard(profile, view) } finally { view.dispose() }
       } catch (error) { console.warn("The link's preview picture was not updated:", error) }
     }, 5000)

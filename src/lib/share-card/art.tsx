@@ -9,6 +9,7 @@ import { PROFILE_BANNERS, isBannerPhoto, resolveBannerId, type BannerId } from "
 import { smallImage } from "@/lib/small-image"
 import { getUserHandle } from "@/lib/utils/user"
 import { cardName, type CardNumbers, type CardProfile } from "./profile"
+import { breathe } from "./steps"
 
 /** Sizes in card units; the canvases have PX pixels per unit */
 export const PX = 420
@@ -39,7 +40,7 @@ export type CardArt = {
   base: HTMLCanvasElement
   glass: HTMLCanvasElement
   /** Without the numbers, for the preview of the link: those pictures stay around for months */
-  glassTimeless: HTMLCanvasElement
+  glassTimeless: () => HTMLCanvasElement
   face: HTMLCanvasElement
   qr: HTMLCanvasElement
   chip: HTMLCanvasElement
@@ -227,7 +228,7 @@ function sizeToFit(ctx: CanvasRenderingContext2D, text: string, weight: number, 
 }
 
 const spacing = (ctx: CanvasRenderingContext2D, px: number) => { if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px` }
-const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : n.toLocaleString("en-US")
+const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".0", "")}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : String(n).replace(/\B(?=(\d{3})+$)/g, ",")
 
 const SEAL = "M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816z"
 const TICK_COLORS: Record<number, [string, string]> = { 1: ["#4DB5F9", "#1583D6"], 2: ["#F7D55A", "#DB9A06"], 3: ["#B197FC", "#6D28D9"] }
@@ -282,16 +283,13 @@ function drawGlass(profile: CardProfile, numbers: CardNumbers | null, tick: numb
   const w = GLASS.w * PX, h = GLASS.h * PX, pad = 0.24 * PX
   const [canvas, ctx] = makeCanvas(w, h)
   const ink = p.onLight ? "#14101F" : "#FFFFFF", quiet = p.onLight ? "rgba(20,16,31,0.7)" : "rgba(255,255,255,0.78)"
-  roundRect(ctx, 0, 0, w, h, GLASS.r * PX)
-  ctx.save()
-  ctx.clip()
+  // Filled to the corners: the 3D shape does the rounding
   ctx.drawImage(soft, 0, -h * 0.7, w, h * 1.7)
   const body = ctx.createLinearGradient(0, 0, w * 0.5, h)
   if (p.onLight) { body.addColorStop(0, "rgba(255,255,255,0.66)"); body.addColorStop(1, alpha(p.light, 0.88)) }
   else { body.addColorStop(0, alpha(p.deep, 0.66)); body.addColorStop(1, alpha(p.deep, 0.9)) }
   ctx.fillStyle = body
   ctx.fillRect(0, 0, w, h)
-  ctx.restore()
   // A lit rim: bright where the light comes from
   const rim = ctx.createLinearGradient(0, 0, w, h)
   rim.addColorStop(0, "rgba(255,255,255,0.95)")
@@ -365,9 +363,6 @@ function drawGlass(profile: CardProfile, numbers: CardNumbers | null, tick: numb
 function drawFace(face: Picture | null, name: string, p: Palette) {
   const s = 820
   const [canvas, ctx] = makeCanvas(s, s)
-  ctx.beginPath()
-  ctx.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2)
-  ctx.clip()
   ctx.fillStyle = "#fff"
   ctx.fillRect(0, 0, s, s)
   if (face) cover(ctx, face, 0, 0, s, s)
@@ -396,9 +391,8 @@ function drawQr(url: string, p: Palette) {
   code.addData(url)
   code.make()
   const n = code.getModuleCount(), quiet = 3, cell = Math.floor(s / (n + quiet * 2)), at = Math.round((s - cell * n) / 2)
-  roundRect(ctx, 0, 0, s, s, (QR.r / QR.s) * s)
   ctx.fillStyle = "#fff"
-  ctx.fill()
+  ctx.fillRect(0, 0, s, s)
   ctx.fillStyle = p.deep
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const corner = (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7)
@@ -420,9 +414,8 @@ function drawQr(url: string, p: Palette) {
 function drawChip(p: Palette) {
   const w = CHIP.w * PX, h = CHIP.h * PX
   const [canvas, ctx] = makeCanvas(w, h)
-  roundRect(ctx, 0, 0, w, h, h / 2)
   ctx.fillStyle = "#fff"
-  ctx.fill()
+  ctx.fillRect(0, 0, w, h)
   ctx.fillStyle = p.deep
   ctx.font = font(800, 80)
   spacing(ctx, -2.5)
@@ -471,15 +464,17 @@ export async function makeArt(profile: CardProfile, numbers: CardNumbers, tick: 
     ctx.fillRect(0, 0, 60, 20)
     banner = { image: plain, w: 60, h: 20 }
   }
-  const soft = blurred(banner, CARD.w, CARD.h, 0.7)
+  // One part at a time, so a tap in between is answered at once
+  const step = async <T,>(draw: () => T) => { await breathe(); return draw() }
+  const soft = await step(() => blurred(banner, CARD.w, CARD.h, 0.7))
   const name = cardName(profile), scene = banner
   return {
     palette, tick,
-    base: drawBase(banner, soft, palette),
-    glass: drawGlass(profile, numbers, tick, soft, palette),
-    glassTimeless: drawGlass(profile, null, tick, soft, palette),
-    face: drawFace(picture(face), name, palette),
-    qr: drawQr(url, palette),
+    base: await step(() => drawBase(scene, soft, palette)),
+    glass: await step(() => drawGlass(profile, numbers, tick, soft, palette)),
+    glassTimeless: () => drawGlass(profile, null, tick, soft, palette),
+    face: await step(() => drawFace(picture(face), name, palette)),
+    qr: await step(() => drawQr(url, palette)),
     chip: drawChip(palette),
     backdrop: (w, h) => drawBackdrop(scene, palette, w, h),
   }
@@ -528,7 +523,7 @@ export function flatCard(art: CardArt, height: number, timeless = false) {
     ctx.restore()
   }
   part(art.base, 0, 0, CARD.w, CARD.h, CARD.r, 0.3)
-  part(timeless ? art.glassTimeless : art.glass, 0, GLASS.y, GLASS.w, GLASS.h, GLASS.r, 0.16)
+  part(timeless ? art.glassTimeless() : art.glass, 0, GLASS.y, GLASS.w, GLASS.h, GLASS.r, 0.16)
   part(art.qr, QR.x, QR.y, QR.s, QR.s, QR.r, 0.08)
   part(art.chip, CHIP.x, CHIP.y, CHIP.w, CHIP.h, CHIP.h / 2, 0.08)
   drawBerry(ctx, CHIP.x - CHIP.w / 2 + 0.235, -CHIP.y + 0.01, 0.155)
