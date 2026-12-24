@@ -72,7 +72,7 @@ export function InstallPWA() {
   }, [])
 
   // The phone's Back button closes the sheet on the public pages too. In the app the app shell sees to it.
-  useEffect(() => installOverlayHistory(href => router.push(href)), [pathname, router])
+  useEffect(() => installOverlayHistory((href, replace) => (replace ? router.replace(href) : router.push(href))), [pathname, router])
 
   // By itself. On the front page every time it is opened on a phone; inside the app now and then, at most three times.
   useEffect(() => {

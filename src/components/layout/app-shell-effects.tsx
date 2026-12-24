@@ -65,7 +65,7 @@ export function AppShellEffects() {
   // Once the page you opened is there
   useEffect(() => { const t = setTimeout(readyTopLogos, 1200); return () => clearTimeout(t) }, [])
 
-  useEffect(() => installOverlayHistory(href => router.push(href)), [router])
+  useEffect(() => installOverlayHistory((href, replace) => (replace ? router.replace(href) : router.push(href))), [router])
 
   useEffect(() => {
     const path = () => window.location.pathname + window.location.search

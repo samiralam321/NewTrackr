@@ -7,19 +7,21 @@
  * While any overlay is open there is exactly one extra "guard" entry in the browser history.
  *  - Back pops the guard: we close the top overlay (and push a new guard if others are still open).
  *  - An overlay closed any other way (Cancel, tap outside, swipe) takes the guard back off, so history stays clean.
- *  - Tapping a link inside an open overlay: we first remove the guard, then navigate, so Back later returns
- *    to the page you were on instead of an empty step.
+ *  - Opening a page from an open overlay (a link, or `openPage` in a button): the page takes the guard's place, so
+ *    Back later returns to the page you were on. Going back over the guard first does not work: the router drops a
+ *    page that is still loading when it hears of a Back step, and the link then seems dead.
  */
 
 import { useEffect, useRef } from "react"
+import { wantTab } from "@/lib/nav/tabs"
 
 type Entry = { id: number; close: () => void }
 
 const stack: Entry[] = []
 let guard = false
 let ignorePops = 0
-let pendingHref: string | null = null
-let navigate: ((href: string) => void) | null = null
+type Go = (href: string, replace: boolean) => void
+let navigate: Go | null = null
 let seq = 0
 let installed = false
 let listening = false
@@ -40,21 +42,12 @@ function releaseGuardIfIdle() {
   if (state?.[MARK]) {
     ignorePops++
     window.history.back()
-  } else if (pendingHref && navigate) {
-    const href = pendingHref
-    pendingHref = null
-    navigate(href)
   }
 }
 
 function onPopState() {
   if (ignorePops > 0) {
     ignorePops--
-    if (pendingHref && navigate) {
-      const href = pendingHref
-      pendingHref = null
-      navigate(href)
-    }
     return
   }
   if (!guard) return
@@ -65,18 +58,26 @@ function onPopState() {
 }
 
 function onClickCapture(e: MouseEvent) {
-  if (!guard || !stack.length || e.defaultPrevented || e.button !== 0) return
+  if (!guard || !stack.length || !navigate || e.defaultPrevented || e.button !== 0) return
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
   if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return
   const url = new URL(a.href, window.location.href)
   if (url.origin !== window.location.origin) return
   if (url.pathname === window.location.pathname && url.search === window.location.search) return
-  // Take over: close the overlays, drop the guard, then go
   e.preventDefault()
   e.stopPropagation()
-  pendingHref = url.pathname + url.search + url.hash
+  openPage(url.pathname + url.search + url.hash)
+}
+
+/** Closes whatever is open and goes to a page of the app. For buttons in a menu or sheet; links do this by themselves. */
+export function openPage(href: string) {
+  if (!navigate) return window.location.assign(href)
+  const instead = guard && onOverlayEntry()
+  if (instead) guard = false
   ;[...stack].reverse().forEach(o => o.close())
+  wantTab(href)
+  navigate(href, instead)
 }
 
 /** Is the current history entry only there for an open overlay? Its place can be taken over with replaceState. */
@@ -85,7 +86,7 @@ export function onOverlayEntry() {
 }
 
 /** Mounted once in the app layout; gives the helper the router so it can navigate after removing the guard. */
-export function installOverlayHistory(nav: (href: string) => void) {
+export function installOverlayHistory(nav: Go) {
   navigate = nav
   if (installed) return () => {}
   installed = true

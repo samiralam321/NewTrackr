@@ -1,9 +1,9 @@
 'use client'
 
+import { openPage } from "@/lib/overlay-history"
 import { smallImage } from "@/lib/small-image"
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { Code2, MessageSquareQuote } from 'lucide-react'
 import type { Post } from '@/lib/supabase/types'
 import { VerifiedBadge } from '@/components/ui/verified-badge'
@@ -29,7 +29,6 @@ const shell = 'mt-2 mb-0.5 rounded-2xl border border-[#cfd9de] dark:border-[#2f3
 
 /** The post inside a quote. A tap opens it, as on X; long text can also be read in place. */
 export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, interactive = true, hidden = false }: EmbeddedQuoteCardProps) {
-  const router = useRouter()
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null)
   const [expanded, setExpanded] = useState(false)
 
@@ -72,7 +71,7 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
   const code = post.content?.match(/```([a-zA-Z0-9_#+-]*)[^\n]*\n([\s\S]*?)```/)
   const text = extractCleanPlainText((post.content || '').replace(/```[\s\S]*?```/g, '')).replace(/https?:\/\/(www\.)?/gi, '')
   const long = text.length > 280 || text.split('\n').length > 6
-  const open = () => router.push(`/post/${post.id}`)
+  const open = () => openPage(`/post/${post.id}`)
 
   return (
     <div

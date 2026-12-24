@@ -36,6 +36,11 @@ export function tapTab(e: React.MouseEvent, href: string) {
   set(href)
 }
 
+/** The same for a page that is opened from code. Pages that are not kept show their own loading state. */
+export function wantTab(href: string) {
+  if (KEPT_TABS.includes(href) && window.location.pathname !== href) set(href)
+}
+
 export const clearTabIntent = () => set(null)
 export const pendingTab = () => intent
 

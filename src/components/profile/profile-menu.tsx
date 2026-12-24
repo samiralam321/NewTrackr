@@ -1,5 +1,6 @@
 'use client'
 
+import { openPage } from "@/lib/overlay-history"
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
@@ -9,7 +10,6 @@ import { createClient } from "@/lib/supabase/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { turnOffPush } from "@/lib/push/client"
 import { openHiddenPeople } from "@/lib/post-actions"
-import { useRouter } from "next/navigation"
 import { openSetup, useSetup } from "@/lib/onboarding"
 import { LogoutModal } from "@/components/auth/logout-modal"
 import dynamic from "next/dynamic"
@@ -28,7 +28,6 @@ export function ProfileMenu({ profile, posts, followers }: { profile: CardProfil
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   
   
-  const router = useRouter()
   const { setup } = useSetup()
   const { theme, setTheme } = useTheme()
   const isDark = theme === 'dark'
@@ -131,7 +130,7 @@ export function ProfileMenu({ profile, posts, followers }: { profile: CardProfil
               <span className={label}>Muted and blocked</span>
             </button>
             {isReviewer && (
-              <button onClick={() => { setIsSheetOpen(false); router.push('/moderation') }} className={row}>
+              <button onClick={() => { openPage('/moderation') }} className={row}>
                 <ShieldCheck className={icon} strokeWidth={1.9} />
                 <span className={label}>Review reports</span>
               </button>

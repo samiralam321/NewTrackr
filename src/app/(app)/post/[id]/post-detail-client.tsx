@@ -1,5 +1,6 @@
 'use client'
 
+import { goBack } from "@/lib/nav/back"
 import { smallImage } from "@/lib/small-image"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import React, { useEffect, useState, useRef } from 'react'
@@ -161,7 +162,7 @@ export function PostDetailClient({
       <div className="flex items-center gap-6 px-4 py-3 border-b border-[#eff3f4] dark:border-[#2f3336] sticky top-0 z-30 bg-white/90 dark:bg-black/90 backdrop-blur-md shrink-0">
         <button
           type="button"
-          onClick={() => router.back()}
+          onClick={() => goBack(router)}
           className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-gray-700 dark:text-gray-300 transition-colors cursor-pointer"
           title="Back"
         >

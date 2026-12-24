@@ -1,4 +1,4 @@
-import Link from "next/link"
+import { BackLink } from "@/components/layout/back-link"
 import { ArrowLeft } from "lucide-react"
 import { RightSidebar } from "@/components/layout/right-sidebar"
 import { PhoneMenuButton } from "@/components/layout/viewer-context"
@@ -62,13 +62,12 @@ export function ColumnHeader({
       <div className="flex items-center gap-4 min-h-[53px] px-4 py-1.5">
         {!backHref && <PhoneMenuButton />}
         {backHref && (
-          <Link
+          <BackLink
             href={backHref}
-            aria-label="Back"
             className="md:hidden -ml-2 grid place-items-center w-9 h-9 rounded-full text-[#0f1419] dark:text-[#e7e9ea] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
           >
             <ArrowLeft className="w-5 h-5" />
-          </Link>
+          </BackLink>
         )}
         <div className="min-w-0 flex-1">
           <h1 className="text-[20px] font-extrabold leading-6 tracking-[-0.01em] text-[#0f1419] dark:text-[#e7e9ea] truncate">{title}</h1>

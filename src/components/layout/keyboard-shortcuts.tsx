@@ -1,7 +1,7 @@
 'use client'
 
+import { openPage } from "@/lib/overlay-history"
 import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Keyboard, X } from "lucide-react"
 import { openMainFeed } from "@/lib/nav/main-feed"
 import { inView } from "@/lib/utils/scroll"
@@ -31,7 +31,6 @@ function isTypingTarget(el: EventTarget | null): boolean {
  *   ?        show this help
  */
 export function KeyboardShortcuts() {
-  const router = useRouter()
   const [helpOpen, setHelpOpen] = useState(false)
   const pendingG = useRef<number | null>(null)
 
@@ -49,7 +48,7 @@ export function KeyboardShortcuts() {
         if (target) {
           e.preventDefault()
           if (target.href === "/dashboard") openMainFeed()
-          router.push(target.href)
+          openPage(target.href)
         }
         return
       }
@@ -84,7 +83,7 @@ export function KeyboardShortcuts() {
       window.removeEventListener("keydown", onKey)
       if (pendingG.current !== null) window.clearTimeout(pendingG.current)
     }
-  }, [router])
+  }, [])
 
   if (!helpOpen) return null
 

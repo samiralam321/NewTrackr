@@ -68,7 +68,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                 {/* Account */}
                 <div className="px-5 pt-5 pb-4">
                   <div className="flex items-start justify-between">
-                    <Link href={profile?.id ? `/profile/${profile.id}` : '/profile'} onClick={() => setIsOpen(false)} aria-label="Your profile">
+                    <Link href="/profile" onClick={() => setIsOpen(false)} aria-label="Your profile">
                       {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
                       <img src={smallImage(profile?.avatar_url, 128) || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile?.full_name || 'User')}&background=7C3AED&color=fff&size=128`} alt="" width={44} height={44} className="w-11 h-11 rounded-full object-cover" />
                     </Link>
@@ -97,7 +97,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
                 {/* Destinations */}
                 <div className="flex-1 overflow-y-auto">
                   {[
-                    { href: profile?.id ? `/profile/${profile.id}` : '/profile', label: 'Profile', icon: User },
+                    { href: '/profile', label: 'Profile', icon: User },
                     { href: '/explore', label: 'Explore', icon: Compass },
                     { href: '/leaderboard', label: 'Leaderboard', icon: Medal },
                     { href: '/saved', label: 'Saved', icon: Bookmark },

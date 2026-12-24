@@ -8,7 +8,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Lock, Mail, CircleCheck, Copy, MoreVertical, Pencil, Reply, RotateCw, Smile, Trash2, UserRound, UserX, X } from "lucide-react"
-import { useRouter } from "next/navigation"
 import { PostMenu, opensUp, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
 import { blockExplained } from "@/lib/post-actions"
@@ -19,7 +18,7 @@ import { MAX_PICKED, chatImage, messagePreview, parseContact } from "@/lib/chat-
 import { isLocked } from "@/lib/secret-chat"
 import { ChatPhoto } from "@/components/messages/chat-photo"
 import { LockLine } from "@/components/messages/chat-safety"
-import { useBackToClose } from "@/lib/overlay-history"
+import { openPage, useBackToClose } from "@/lib/overlay-history"
 import { BeforeChange, PHOTO_ROOM, arrive, calm, glide, type Glide } from "@/components/messages/chat-motion"
 
 export type ChatPerson = { id: string; full_name: string; avatar_url: string; college?: string }
@@ -168,7 +167,6 @@ export function ChatView({
   const [awaySince, setAwaySince] = useState<string | null>(null)
 
   // Handlers change on every render of the page; the thread only needs the latest ones
-  const router = useRouter()
   const phone = useIsPhone()
   const [menu, setMenu] = useState(false)
   const [menuButton, setMenuButton] = useState<Element | null>(null)
@@ -476,7 +474,7 @@ export function ChatView({
           </button>
           {menu && !phone && <div className="fixed inset-0 z-40" onClick={closeMenu} />}
           <PostMenu open={menu} anchor={menuButton} onClose={closeMenu} label="Chat options" zIndex={210} items={[
-            { key: "profile", label: "View profile", icon: <UserRound className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); router.push(`/profile/${person.id}`) } },
+            { key: "profile", label: "View profile", icon: <UserRound className="w-[19px] h-[19px]" />, onSelect: () => { openPage(`/profile/${person.id}`) } },
             { key: "block", label: `Block ${person.full_name}`, danger: true, icon: <UserX className="w-[19px] h-[19px]" />, onSelect: () => { setMenu(false); setBlocking(true) } },
           ]} />
         </div>

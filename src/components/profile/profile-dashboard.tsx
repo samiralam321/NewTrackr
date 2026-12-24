@@ -1,5 +1,6 @@
 "use client"
 
+import { goBack } from "@/lib/nav/back"
 import { smallImage } from "@/lib/small-image"
 import { ProfileBanner } from "@/components/profile/profile-banners"
 import { StreakStat } from "@/components/streak/tick-progress"
@@ -88,13 +89,7 @@ export function ProfileDashboard({
   const router = useRouter()
   const supabase = createClient()
 
-  const handleBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back()
-    } else {
-      router.push('/dashboard')
-    }
-  }
+  const handleBack = () => goBack(router)
 
   // Save to client cache whenever data changes
   useEffect(() => {
