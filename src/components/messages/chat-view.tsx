@@ -5,10 +5,9 @@
  * The composer keeps its own text and the messages are memoised, so typing never redraws the thread.
  */
 
-import { smallImage } from "@/lib/small-image"
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Mail, CircleCheck, Copy, MoreVertical, Pencil, Reply, RotateCw, Smile, Trash2, UserRound, UserX, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, Check, CheckCheck, ImageIcon, Loader2, Lock, Mail, CircleCheck, Copy, MoreVertical, Pencil, Reply, RotateCw, Smile, Trash2, UserRound, UserX, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { PostMenu, opensUp, useIsPhone, type PostMenuItem } from "@/components/dashboard/post-menu"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
@@ -17,6 +16,9 @@ import { showToast } from "@/lib/toast"
 import { stillAvatar } from "@/lib/still-avatar"
 import { pageZoom } from "@/lib/layout-width"
 import { MAX_PICKED, chatImage, messagePreview, parseContact } from "@/lib/chat-message"
+import { isLocked } from "@/lib/secret-chat"
+import { ChatPhoto } from "@/components/messages/chat-photo"
+import { LockLine } from "@/components/messages/chat-safety"
 import { useBackToClose } from "@/lib/overlay-history"
 import { BeforeChange, PHOTO_ROOM, arrive, calm, glide, type Glide } from "@/components/messages/chat-motion"
 
@@ -76,7 +78,7 @@ function swallowTap() {
 }
 
 /** What "Copy" takes from a message; nothing from a photo */
-const textOf = (m: ChatMessage) => (chatImage(m.content) ? "" : parseContact(m.content)?.message ?? m.content)
+const textOf = (m: ChatMessage) => (chatImage(m.content) || isLocked(m.content) ? "" : parseContact(m.content)?.message ?? m.content)
 const isSaved = (m: ChatMessage) => !m.id.startsWith("temp-")
 
 function copy(text: string) {
@@ -122,7 +124,7 @@ const isBigEmoji = (s: string) => /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emo
 
 export function ChatView({
   person, meId, messages, quotes, leaving, loading, online, typing, uploading, hasOlder,
-  onOlder, onFind, onBack, onSend, onEdit, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete,
+  onOlder, onFind, onBack, onSend, onEdit, onTyping, onPickImage, onRetry, onOpenImage, onBlock, onDelete, safe, onSafety,
 }: {
   person: ChatPerson
   meId?: string
@@ -151,6 +153,9 @@ export function ChatView({
   /** Asks first, then deletes messages you sent. `others`: how many selected ones are not yours and stay. */
   onDelete: (list: ChatMessage[], others?: number) => void
   onOpenImage: (url: string) => void
+  /** Whether what you write here is encrypted. Null: not known, or this database has no encryption yet. */
+  safe: boolean | null
+  onSafety: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -169,7 +174,7 @@ export function ChatView({
   const [menuButton, setMenuButton] = useState<Element | null>(null)
   const [blocking, setBlocking] = useState(false)
   const closeMenu = useCallback(() => setMenu(false), [])
-  const handlers = useRef({ onRetry, onOpenImage, onFind, startReply: (() => {}) as (m: ChatMessage) => void })
+  const handlers = useRef({ onRetry, onOpenImage, onFind, onSafety, startReply: (() => {}) as (m: ChatMessage) => void })
   // The options of a message: hold it on a phone, ⋮ or right click on a computer
   const [held, setHeld] = useState<{ message: ChatMessage; anchor: Element } | null>(null)
   const [heldOpen, setHeldOpen] = useState(false)
@@ -197,7 +202,7 @@ export function ChatView({
     setText(m.content)
     focusText()
   }
-  useEffect(() => { handlers.current = { onRetry, onOpenImage, onFind, startReply } })
+  useEffect(() => { handlers.current = { onRetry, onOpenImage, onFind, onSafety, startReply } })
   const send = (value: string) => {
     if (editing) {
       if (value === editing.content || onEdit(editing, value)) stopEditing()
@@ -262,6 +267,7 @@ export function ChatView({
     retry: (m: ChatMessage) => handlers.current.onRetry(m),
     reply: (m: ChatMessage) => handlers.current.startReply(m),
     openImage: (url: string) => handlers.current.onOpenImage(url),
+    safety: () => handlers.current.onSafety(),
     showQuoted: (m: ChatMessage) => { if (!goTo(m.id)) { goingTo.current = m.id; handlers.current.onFind(m) } },
   }), [goTo])
 
@@ -373,7 +379,7 @@ export function ChatView({
   useLayoutEffect(() => {
     if (atEnd.current) toEnd()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [replying?.id, editing?.id, quotes])
+  }, [replying?.id, editing?.id, quotes, safe])
   useEffect(() => {
     const look = () => {
       if (document.hidden) return
@@ -499,6 +505,15 @@ export function ChatView({
             {hasOlder
               ? <div className="grid place-items-center h-16" aria-label="Loading earlier messages"><Loader2 className={`w-5 h-5 animate-spin ${MUTED}`} /></div>
               : <PersonCard person={person} />}
+            {!hasOlder && safe !== null && (
+              <div className="pb-4">
+                <LockLine onClick={onSafety}>
+                  {safe
+                    ? `Messages and photos are end-to-end encrypted. Only you and ${person.full_name} can read them.`
+                    : `This chat isn't encrypted yet. It will be as soon as ${person.full_name} opens the new Trackr.`}
+                </LockLine>
+              </div>
+            )}
             {loading ? (
               <ThreadSkeleton />
             ) : (
@@ -588,6 +603,8 @@ type Actions = {
   reply: (m: ChatMessage) => void
   openImage: (url: string) => void
   showQuoted: (m: ChatMessage) => void
+  /** What the lock means */
+  safety: () => void
 }
 
 /** The message being answered: inside a bubble, and above the text box */
@@ -599,8 +616,7 @@ function Quote({ message: m, title, onViolet }: { message: ChatMessage; title: s
         <span className={`block truncate text-[13px] leading-[18px] font-bold ${onViolet ? "text-white" : "text-violet-700 dark:text-violet-300"}`}>{title}</span>
         <span className={`block truncate text-[14px] leading-[19px] ${onViolet ? "text-white/85" : MUTED}`}>{messagePreview(m.content).replace(/\s+/g, " ")}</span>
       </span>
-      {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
-      {image && <img src={smallImage(image, 128)} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />}
+      {image && <ChatPhoto url={image} width={128} className="w-9 h-9 rounded-lg object-cover shrink-0" />}
     </span>
   )
 }
@@ -693,6 +709,7 @@ const Bubble = memo(function Bubble({ message: m, mine, quoted, quotedName, join
   const image = chatImage(m.content)
   const contact = image ? null : parseContact(m.content)
   const failed = m.status === "error" && !m.waiting
+  const locked = isLocked(m.content)
   const big = !image && !contact && !quoted && isBigEmoji(m.content)
 
   // Bubbles sent together lean into each other on the sender's side
@@ -797,10 +814,13 @@ const Bubble = memo(function Bubble({ message: m, mine, quoted, quotedName, join
           </div>
         ) : (
           <button type="button" onClick={() => act.openImage(image)} aria-label="Open photo" className={`block overflow-hidden rounded-[20px] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer active:opacity-90 ${corners}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
-            <img src={smallImage(image, 1080)} alt="Shared photo" data-photo loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
+            <ChatPhoto url={image} width={1080} waiting={<span className="block w-[200px]" style={{ height: PHOTO_ROOM }} />} alt="Shared photo" data-photo loading="lazy" decoding="async" onError={() => setBroken(true)} className="block max-h-[320px] min-h-[120px] min-w-[140px] w-auto max-w-full object-cover" />
           </button>
         )
+      ) : locked ? (
+        <button type="button" onClick={act.safety} className={`flex max-w-full items-center gap-2 rounded-[20px] px-3.5 py-2 text-left text-[15px] leading-[1.35] cursor-pointer ${corners} bg-[#eff3f4] dark:bg-[#202327] ${MUTED}`}>
+          <Lock className="h-4 w-4 shrink-0" aria-hidden="true" /> Can&apos;t be opened on this device
+        </button>
       ) : contact ? (
         <div className={`w-full min-w-[230px] rounded-[20px] ${corners} ${fill} px-4 pt-3 pb-3.5`}>
           <p className={`flex items-center gap-1.5 text-[13px] font-semibold ${mine ? "text-white/85" : "text-violet-700 dark:text-violet-300"}`}>

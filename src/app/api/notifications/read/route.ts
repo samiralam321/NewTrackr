@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/server'
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    // From the signed session itself: no extra trip to the sign-in service
+    const { data, error: authError } = await supabase.auth.getClaims()
+    const user = data?.claims?.sub ? { id: data.claims.sub } : null
 
     if (authError || !user) {
       return NextResponse.json(

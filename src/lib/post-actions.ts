@@ -47,9 +47,9 @@ const failed = (text: string, retry?: () => void) =>
 
 /** The picture file of a post or message that no longer uses it; its link would keep working otherwise */
 export async function removePicture(url: string | null | undefined) {
-  const name = url?.split("/storage/v1/object/public/post_images/")[1]
+  const [, bucket, name] = url?.match(/\/storage\/v1\/object\/public\/(post_images|chat_files)\/([^#?]+)/) ?? []
   if (!name) return
-  const { error } = await createClient().storage.from("post_images").remove([decodeURIComponent(name)])
+  const { error } = await createClient().storage.from(bucket).remove([decodeURIComponent(name)])
   if (error) console.warn("Could not remove the picture file:", error.message)
 }
 

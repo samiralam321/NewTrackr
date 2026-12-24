@@ -5,6 +5,7 @@ import { StreakBadge } from "@/components/ui/streak-flame"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { tell, untell } from "@/lib/push/client"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel, liveStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
@@ -170,6 +171,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
           .delete()
           .eq('follower_id', currentUserId)
           .eq('following_id', targetUserId)
+        untell('follow', targetUserId)
       } else {
         // Follow
         await supabase
@@ -178,6 +180,7 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
             follower_id: currentUserId,
             following_id: targetUserId
           })
+        tell('follow', targetUserId)
 
         // Also create follow notification
         try {

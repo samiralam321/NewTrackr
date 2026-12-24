@@ -1,5 +1,6 @@
 "use client"
 
+import { someoneHere } from "@/lib/someone-here"
 import { smallImage } from "@/lib/small-image"
 import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { SwipePager } from "@/components/ui/swipe-pager"
@@ -74,7 +75,7 @@ export function LeaderboardClient({ dates, defaultDate }: { dates: string[]; def
   // phones that opened it together from asking together.
   useEffect(() => {
     if (activeDate !== new Date().toISOString().slice(0, 10)) return // an earlier day is final
-    const check = () => { if (document.visibilityState === "visible" && navigator.onLine) void load(activeDate) }
+    const check = () => { if (document.visibilityState === "visible" && navigator.onLine && someoneHere()) void load(activeDate) }
     const every = setInterval(check, 20_000 + Math.random() * 5_000)
     document.addEventListener("visibilitychange", check)
     return () => { clearInterval(every); document.removeEventListener("visibilitychange", check) }

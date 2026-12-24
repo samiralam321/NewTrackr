@@ -13,6 +13,7 @@ import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel, mergeStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
+import { turnOffPush } from "@/lib/push/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog"
@@ -108,6 +109,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       localStorage.removeItem('trackr_opp_bookmarks')
       localStorage.removeItem('trackr_user_reposts')
     } catch {}
+    await turnOffPush() // needs the account that is about to be signed out
     try {
       await fetch('/api/auth/signout', { method: 'POST' }).catch(() => {})
     } catch {}

@@ -6,12 +6,12 @@ const SIDE = 1600
  * The picture that is uploaded: at most 1600px, as WebP, so posting is quick and feeds load light images.
  * Drawing it again also drops what phones hide inside photos, such as the place where it was taken.
  */
-export async function shrinkImage(file: Blob): Promise<Blob> {
+export async function shrinkImage(file: Blob, side = SIDE): Promise<Blob> {
   const { type, width, height } = await checkImageFile(file)
   // GIFs would stop moving. Small PNGs (screenshots) are already light and stay sharp.
-  if (type === "image/gif" || (type === "image/png" && file.size < 400 * 1024 && Math.max(width, height) <= 2 * SIDE)) return file.type === type ? file : new Blob([file], { type })
+  if (type === "image/gif" || (type === "image/png" && file.size < 400 * 1024 && Math.max(width, height) <= 2 * side)) return file.type === type ? file : new Blob([file], { type })
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, SIDE / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement("canvas")
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))

@@ -64,9 +64,10 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 - New openings appear while the page is open
 
 **Messages, profile and more**
-- Live direct messages with photos
+- Live direct messages with photos, end-to-end encrypted once both people have opened the current version
+- Photos in comments and replies
 - Profiles with a resume, animated avatars and banners
-- Notifications that group likes and follows together
+- Notifications that group likes and follows together, also on your phone when Trackr is closed
 - Light, dim and black themes, six accent colours, and snow if you like it
 - Installs on your phone like an app and keeps showing your last feed when you are offline
 
@@ -125,6 +126,7 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Admin jobs. Keep it on the server only |
 | `ADMIN_SECRET_KEY`, `CRON_SECRET` | Optional | Protect the admin and sync endpoints |
 | `FEED_SOURCES` | Optional | Extra public feeds for Opportunities, comma separated. Keep it on the server only |
+| `PUSH_SECRET` | Optional | Turns on phone notifications. Any random text of 24 characters or more. Keep it on the server only |
 | `RESEND_API_KEY`, `CONTACT_CREATOR_EMAIL` | Optional | Send contact form messages by email |
 
 Never commit `.env.local`. It is already ignored by Git.
@@ -151,7 +153,7 @@ Open [http://localhost:3000](http://localhost:3000).
 src/
   app/            Pages and API routes
     (app)/        Signed-in pages: dashboard, challenges, messages, profile, ...
-    api/          Opportunities, arena, notifications, contact
+    api/          Opportunities, arena, notifications, phone notifications, contact
   components/     Interface, grouped by feature
   lib/            Data access, live opportunities, streaks, caching, security
 migrations/       Database updates, run in file name order

@@ -10,6 +10,7 @@ import { Compass, Medal, Bookmark, Bell, MessageSquare, Palette, User, LogOut, X
 import { AppearanceSheet } from "@/components/settings/appearance-sheet"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
+import { turnOffPush } from "@/lib/push/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { LogoutModal } from "@/components/auth/logout-modal"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -34,6 +35,7 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
       localStorage.removeItem('trackr_opp_bookmarks')
       localStorage.removeItem('trackr_user_reposts')
     } catch {}
+    await turnOffPush() // needs the account that is about to be signed out
     try {
       await fetch('/api/auth/signout', { method: 'POST' }).catch(() => {})
     } catch {}

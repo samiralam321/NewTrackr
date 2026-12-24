@@ -11,6 +11,9 @@
 
 import { moderationMessage } from "@/lib/moderation"
 import { useSyncExternalStore } from "react"
+import { checkImageFile } from "@/lib/image-size"
+import { removePicture } from "@/lib/post-actions"
+import { tell } from "@/lib/push/client"
 import type { Comment, Post, Profile } from "@/lib/supabase/types"
 import { createClient } from "@/lib/supabase/client"
 import { expireCache, mutateAllFeedCaches } from "@/lib/cache/client-cache"
@@ -23,6 +26,9 @@ const PAGE = 20
 const REPLY_PAGE = 30
 const AUTHOR = "profiles!comments_user_id_fkey(id, full_name, username, avatar_url, college, consistency_score, last_post_date, streak)"
 const FULL = `id, post_id, user_id, parent_id, root_id, content, created_at, edited_at, likes_count, replies_count, ${AUTHOR}`
+/** Photos came with migrations/20261231_photos_private_chats_push.sql. Without it they are not asked for. */
+let photos = true
+const full = () => (photos ? `image_url, ${FULL}` : FULL)
 const BASIC = `id, post_id, user_id, content, created_at, ${AUTHOR}`
 
 export type ThreadComment = Comment & {
@@ -34,7 +40,12 @@ export type ThreadComment = Comment & {
   replies_count: number
   liked: boolean
   sending?: boolean
+  image_url?: string | null
+  /** Your own photo as it is on this device, so it shows at once and is not downloaded again */
+  photo?: CommentPhoto
 }
+
+export type CommentPhoto = { file: File; url: string; width: number; height: number }
 
 export type Thread = {
   status: "loading" | "ready" | "error"
@@ -65,6 +76,8 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 export const useThread = (postId: string | null) =>
   useSyncExternalStore(subscribe, () => (postId ? read(postId) : EMPTY), () => EMPTY)
+/** Whether a photo can be attached */
+export const useCommentPhotos = () => useSyncExternalStore(subscribe, () => photos && !basic, () => false)
 /** False until the database file for comments has been run */
 export const useRichComments = () => useSyncExternalStore(subscribe, () => !basic, () => true)
 
@@ -119,9 +132,17 @@ async function withLikes(rows: Row[], uid: string): Promise<ThreadComment[]> {
 async function fetchTop(postId: string, before?: string): Promise<Row[]> {
   const supabase = createClient()
   if (!basic) {
-    let q = supabase.from("comments").select(FULL).eq("post_id", postId).is("parent_id", null)
-    if (before) q = q.lt("created_at", before)
-    const { data, error } = await q.order("created_at", { ascending: false }).limit(PAGE)
+    const ask = () => {
+      // The type of the answer is known: without this TypeScript works it out for every mix of columns
+      let q = supabase.from("comments").select<string, Row>(full()).eq("post_id", postId).is("parent_id", null)
+      if (before) q = q.lt("created_at", before)
+      return q.order("created_at", { ascending: false }).limit(PAGE)
+    }
+    let { data, error } = await ask()
+    if (error && photos && notMigrated(error)) {
+      photos = false
+      ;({ data, error } = await ask())
+    }
     if (!error) return data as unknown as Row[]
     if (!notMigrated(error)) throw error
     basic = true
@@ -136,7 +157,7 @@ async function fetchTop(postId: string, before?: string): Promise<Row[]> {
 /** The first replies of several top comments in one request. Ordered by time, so each list is complete up to its end. */
 async function fetchReplies(rootIds: string[], limit: number, after?: string): Promise<Row[]> {
   if (basic || !rootIds.length) return []
-  let q = createClient().from("comments").select(FULL).in("root_id", rootIds)
+  let q = createClient().from("comments").select<string, Row>(full()).in("root_id", rootIds)
   if (after) q = q.gt("created_at", after)
   const { data, error } = await q.order("created_at", { ascending: true }).limit(limit)
   if (error) throw error
@@ -308,10 +329,34 @@ function explain(err: unknown, fallback: string): Error {
 // Sent but never confirmed: trying the same text again uses the same id, so it can't be posted twice
 const unconfirmed = new Map<string, string>()
 
+/** The longest side of a photo in a comment: sharp on every phone, and about a tenth of what the camera made */
+const PHOTO_SIDE = 1280
+const uploaded = new WeakMap<File, string>() // trying again does not send the same photo twice
+
+/** Everything heavy happens on this device: the check, making it small, dropping where it was taken. Then one upload. */
+async function uploadPhoto(photo: CommentPhoto, uid: string): Promise<string> {
+  const known = uploaded.get(photo.file)
+  if (known) return known
+  const [{ checkPhoto }, { shrinkImage }, { uploadFile }] = await Promise.all([import("@/lib/photo-check"), import("@/lib/shrink-image"), import("@/lib/upload")])
+  await checkPhoto(photo.file)
+  const small = await shrinkImage(photo.file, PHOTO_SIDE)
+  const { width, height } = await checkImageFile(small)
+  const url = await uploadFile(createClient(), "post_images", uid, small, false, `${width}x${height}`)
+  uploaded.set(photo.file, url)
+  return url
+}
+
+/** The size of a comment's photo, so its place is there before it loads */
+export function photoSize(c: ThreadComment): { width: number; height: number } | null {
+  if (c.photo) return c.photo
+  const m = c.image_url?.match(/-(\d{1,5})x(\d{1,5})\.\w+$/)
+  return m && +m[1] && +m[2] ? { width: +m[1], height: +m[2] } : null
+}
+
 /** Shows the comment at once. Rejects with a message for the person when it could not be saved. */
-export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Profile, "id" | "full_name" | "avatar_url">, text: string, parent: ThreadComment | null): Promise<void> {
+export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Profile, "id" | "full_name" | "avatar_url">, text: string, parent: ThreadComment | null, photo?: CommentPhoto): Promise<void> {
   const supabase = createClient()
-  const key = `${post.id}:${parent?.id || ""}:${text}`
+  const key = `${post.id}:${parent?.id || ""}:${text}:${photo?.url || ""}`
   const id = unconfirmed.get(key) || crypto.randomUUID()
   unconfirmed.set(key, id)
   // Without reply support in the database a reply is a normal comment that names the person
@@ -319,13 +364,21 @@ export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Pr
   const root = basic || !parent ? null : parent.root_id || parent.id
   place(post.id, complete({
     id, post_id: post.id, user_id: me.id, content: body, created_at: new Date().toISOString(),
-    parent_id: root ? parent!.id : null, root_id: root, profiles: me as Profile, sending: true,
+    parent_id: root ? parent!.id : null, root_id: root, profiles: me as Profile, sending: true, photo,
   }))
   if (root) write(post.id, t => ({ expanded: { ...t.expanded, [root]: true } }))
   if (isFirstPost(post as Post)) markGreeted(post.id)
   announce({ postId: post.id, delta: 1 })
 
-  const row = { id, post_id: post.id, user_id: me.id, content: body, ...(root ? { parent_id: parent!.id } : {}) }
+  let image_url: string | undefined
+  if (photo) {
+    try { image_url = await uploadPhoto(photo, me.id) } catch (err) {
+      announce({ postId: post.id, delta: -take(post.id, id) })
+      unconfirmed.delete(key)
+      throw explain(err, "Couldn't send your photo. Check your connection and try again.")
+    }
+  }
+  const row = { id, post_id: post.id, user_id: me.id, content: body, ...(root ? { parent_id: parent!.id } : {}), ...(image_url ? { image_url } : {}) }
   const { error } = await supabase.from("comments").insert(row)
   if (error && error.code !== "23505") {
     announce({ postId: post.id, delta: -take(post.id, id) })
@@ -334,7 +387,8 @@ export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Pr
     throw explain(error, "Couldn't send your comment. Your text is kept, please try again.")
   }
   unconfirmed.delete(key)
-  patch(post.id, id, c => ({ ...c, sending: false }))
+  if (!basic) tell("comment", id)
+  patch(post.id, id, c => ({ ...c, sending: false, image_url: image_url ?? null }))
   expireCache(`feed_${me.id}_`) // the Replies tab of your profile
   // People who already hear about this comment are not told a second time
   if (extractMentionHandles(body).length) {
@@ -354,6 +408,11 @@ export async function editComment(c: ThreadComment, text: string): Promise<void>
 
 export async function deleteComment(c: ThreadComment): Promise<void> {
   const before = read(c.post_id)
+  // Files of yours that nobody can see any more: this comment's photo and those of your answers under it
+  const under = Object.values(before.replies).flat()
+  const lost = new Set([c.id])
+  for (const r of under) if ((r.parent_id && lost.has(r.parent_id)) || r.root_id === c.id) lost.add(r.id)
+  const files = [c, ...under.filter(r => lost.has(r.id) && r.id !== c.id)].filter(r => r.user_id === c.user_id && r.image_url).map(r => r.image_url)
   const gone = take(c.post_id, c.id)
   announce({ postId: c.post_id, delta: -gone })
   const supabase = createClient()
@@ -367,6 +426,7 @@ export async function deleteComment(c: ThreadComment): Promise<void> {
       throw explain(error, "Couldn't delete the comment. Please try again.")
     }
   }
+  files.forEach(url => void removePicture(url))
   // Replies that were never loaded went with it: ask for the real number
   const { count } = await supabase.from("comments").select("id", { count: "exact", head: true }).eq("post_id", c.post_id)
   if (typeof count === "number" && count !== read(c.post_id).count) announce({ postId: c.post_id, count })
@@ -418,7 +478,7 @@ export function watchThread(postId: string, uid: string) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "comments", filter: `post_id=eq.${postId}` }, async payload => {
         const row = payload.new as Row
         if (own(row) || row.user_id === uid) return
-        const { data } = await supabase.from("comments").select(basic ? BASIC : FULL).eq("id", row.id).maybeSingle()
+        const { data } = await supabase.from("comments").select(basic ? BASIC : full()).eq("id", row.id).maybeSingle()
         if (!data || read(postId).status !== "ready") return
         const c = complete(data as unknown as Row)
         // A reply far down a list that is not loaded yet only moves the numbers

@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { turnOffPush } from "@/lib/push/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
 import { dayEndsAt, getCurrentStreak } from "@/lib/utils/streak"
 
@@ -66,6 +67,7 @@ export function LogoutCard({ isOpen, onClose, onConfirm, profile }: LogoutModalP
           localStorage.removeItem("trackr_opp_bookmarks")
           localStorage.removeItem("trackr_user_reposts")
         } catch {}
+        await turnOffPush() // needs the account that is about to be signed out
         await Promise.all([
           fetch("/api/auth/signout", { method: "POST" }).catch(() => {}),
           createClient().auth.signOut(),

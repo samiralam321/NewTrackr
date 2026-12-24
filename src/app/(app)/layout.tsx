@@ -15,6 +15,7 @@ import { CongratulationsModal } from "@/components/ui/congratulations-modal"
 import { redirect } from "next/navigation"
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 import { ViewerProvider } from "@/components/layout/viewer-context"
+import { AfterOpen } from "@/components/layout/after-open"
 import { OfflineStatus } from "@/components/pwa/offline-status"
 import { Snowfall } from "@/components/settings/snowfall"
 import { SetupRoot } from "@/components/onboarding/setup-root"
@@ -58,6 +59,7 @@ export default async function AppLayout({
         <CongratulationsModal />
         <KeyboardShortcuts />
         <Suspense fallback={null}><AppShellEffects /></Suspense>
+        <AfterOpen />
         <OfflineStatus />
         <Snowfall />
         <SetupRoot />

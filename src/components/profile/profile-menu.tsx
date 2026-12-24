@@ -6,6 +6,8 @@ import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { MoreVertical, Share2, Moon, Sun, HelpCircle, LogOut, ShieldCheck, UserRoundPen, UserX } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { createClient } from "@/lib/supabase/client"
+import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
+import { turnOffPush } from "@/lib/push/client"
 import { openHiddenPeople } from "@/lib/post-actions"
 import { useRouter } from "next/navigation"
 import { openSetup, useSetup } from "@/lib/onboarding"
@@ -62,6 +64,8 @@ export function ProfileMenu({ profile, posts, followers }: { profile: CardProfil
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
+    await turnOffPush() // needs the account that is about to be signed out
+    clearTrackrClientCaches()
     try {
       await fetch('/api/auth/signout', { method: 'POST' }).catch(() => {})
     } catch {}

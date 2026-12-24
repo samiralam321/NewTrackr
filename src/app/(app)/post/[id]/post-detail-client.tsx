@@ -26,6 +26,7 @@ import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
 import { applyRepostChange, onRepostChange, openRepostActivity } from '@/lib/reposts'
 import { ImagePreviewModal } from '@/components/ui/image-preview-modal'
 import { createClient } from '@/lib/supabase/client'
+import { tell, untell } from '@/lib/push/client'
 
 interface PostDetailClientProps {
   initialPost: Post
@@ -82,6 +83,7 @@ export function PostDetailClient({
 
         // Send like notification to post author if not self
         if (post.user_id !== currentUserId) {
+          tell('like', post.id)
           try {
             await supabase.from('notifications').insert({
               user_id: post.user_id,
@@ -95,6 +97,7 @@ export function PostDetailClient({
       } else {
         const { error } = await supabase.from('likes').delete().eq('post_id', post.id).eq('user_id', currentUserId)
         if (error) throw error
+        untell('like', post.id)
 
         // Automatically clean up like notification on unlike
         if (post.user_id !== currentUserId) {

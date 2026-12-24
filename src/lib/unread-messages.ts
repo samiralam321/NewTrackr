@@ -13,9 +13,11 @@ import { blockedUsers, onHiddenUsers } from "@/lib/post-actions"
 
 const READ_AT = "trackr_read_timestamps"
 const CHANGED = "trackr:messages-read"
-const ASK_AGAIN = 5_000
+const LOOK = 5_000
+/** Without it. The connection fails when many people are online at once, so this must not add much load then */
+const ASK_AGAIN = 20_000
 /** While the live connection works, asking again is only a safety net */
-const ASK_AGAIN_LIVE = 15_000
+const ASK_AGAIN_LIVE = 60_000
 
 type Waiting = { id: string; sender_id: string; created_at: string }
 
@@ -103,8 +105,8 @@ function start(uid: string) {
       recount()
     }), on => { if (on) loadSoon() })
 
-  const every = setInterval(() => { if (!channel.on() || Date.now() - askedAt >= ASK_AGAIN_LIVE) void load() }, ASK_AGAIN)
-  document.addEventListener("visibilitychange", load)
+  const every = setInterval(() => { if (Date.now() - askedAt >= (channel.on() ? ASK_AGAIN_LIVE : ASK_AGAIN)) void load() }, LOOK)
+  document.addEventListener("visibilitychange", loadSoon) // together with "focus": one question, not two
   window.addEventListener("online", loadSoon)
   window.addEventListener("focus", loadSoon)
   window.addEventListener(CHANGED, onRead)
@@ -114,7 +116,7 @@ function start(uid: string) {
     gone = true
     clearTimeout(soon)
     clearInterval(every)
-    document.removeEventListener("visibilitychange", load)
+    document.removeEventListener("visibilitychange", loadSoon)
     window.removeEventListener("online", loadSoon)
     window.removeEventListener("focus", loadSoon)
     window.removeEventListener(CHANGED, onRead)

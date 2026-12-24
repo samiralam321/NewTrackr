@@ -2,8 +2,11 @@
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { Check, SendHorizontal, Smile, X } from "lucide-react"
-import { addComment, COMMENT_LIMIT, editComment, toPlainText, type ThreadComment } from "@/lib/comments"
+import { Check, ImagePlus, SendHorizontal, Smile, X } from "lucide-react"
+import { addComment, COMMENT_LIMIT, editComment, toPlainText, useCommentPhotos, type CommentPhoto, type ThreadComment } from "@/lib/comments"
+import { checkImageFile } from "@/lib/image-size"
+import { moderationMessage } from "@/lib/moderation"
+import { IMAGE_UPLOAD_CONSTRAINTS, validateFileSecurity } from "@/lib/security/api-security"
 import { createClient } from "@/lib/supabase/client"
 import type { Post, Profile } from "@/lib/supabase/types"
 import { stillAvatar } from "@/lib/still-avatar"
@@ -36,6 +39,9 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
   const [mention, setMention] = useState<string | null>(null)
   const [people, setPeople] = useState<Person[]>([])
   const boxRef = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [photo, setPhoto] = useState<CommentPhoto | null>(null)
+  const canAttach = useCommentPhotos() && target?.kind !== "edit"
 
   // Editing borrows the box: your unsent text comes back afterwards
   const editing = target?.kind === "edit" ? target.comment.id : null
@@ -76,7 +82,7 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
       q = mention ? q.or(`username.ilike.%${mention}%,full_name.ilike.%${mention}%`) : q.order("consistency_score", { ascending: false })
       const { data } = await q
       if (live) setPeople(((data || []) as Person[]).filter(p => p.id !== me.id && (p.username || p.full_name)))
-    }, 120)
+    }, 220)
     return () => { live = false; clearTimeout(t) }
   }, [mention, supabase, me.id])
 
@@ -85,6 +91,27 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
     setError(null)
     if (!editing) saveDraft(value)
     setMention(value.slice(0, caret).match(/(?:^|[\s(])@([a-zA-Z0-9_]{0,20})$/)?.[1] ?? null)
+  }
+
+  const attach = async (file?: File | null) => {
+    if (!file) return
+    const allowed = validateFileSecurity(file, IMAGE_UPLOAD_CONSTRAINTS)
+    if (!allowed.valid) return setError(allowed.error || "Pick a JPG, PNG or WebP photo.")
+    try {
+      const { width, height } = await checkImageFile(file)
+      // Phones save the photo lying down and note which way is up: the browser knows its real shape
+      const url = URL.createObjectURL(file)
+      const img = new Image()
+      img.src = url
+      await img.decode().catch(() => {})
+      setPhoto({ file, url, width: img.naturalWidth || width, height: img.naturalHeight || height })
+      setError(null)
+      focus()
+      // Ready by the time it is sent
+      void import("@/lib/photo-check").then(m => m.startPhotoCheck(file)).catch(() => {})
+    } catch (err) {
+      setError(moderationMessage(err) || "This file isn't a picture we can use. Pick a JPG, PNG or WebP.")
+    }
   }
 
   /** Puts text at the cursor, replacing `back` characters before it */
@@ -99,18 +126,20 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
   }
 
   const left = COMMENT_LIMIT - text.trim().length
-  const canSend = !!text.trim() && left >= 0
+  const attached = target?.kind === "edit" ? null : photo
+  const canSend = left >= 0 && (!!text.trim() || !!attached || (target?.kind === "edit" && !!target.comment.image_url))
 
   const send = async () => {
     // The box empties right away, so a second tap has nothing left to send
     const body = (boxRef.current?.value ?? text).trim()
-    if (!body || body.length > COMMENT_LIMIT) return
+    if (!canSend || body.length > COMMENT_LIMIT) return
     const to = target
-    flushSync(() => { setText(""); setError(null); setEmojis(false); setMention(null) })
+    const sent = attached
+    flushSync(() => { setText(""); if (sent) setPhoto(null); setError(null); setEmojis(false); setMention(null) })
     if (to?.kind !== "edit") saveDraft("")
     onTarget(null)
     const kind = to?.kind ?? "new"
-    const saving = to?.kind === "edit" ? editComment(to.comment, body) : addComment(post, me, body, to?.comment ?? null)
+    const saving = to?.kind === "edit" ? editComment(to.comment, body) : addComment(post, me, body, to?.comment ?? null, sent ?? undefined)
     onSent?.(kind)
     try {
       await saving
@@ -121,6 +150,7 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
         onTarget(to)
         setText(body)
         if (kind !== "edit") saveDraft(body)
+        if (sent) setPhoto(now => now ?? sent)
       }
     }
   }
@@ -171,7 +201,19 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
         </div>
       )}
 
-      <div className={`flex items-end gap-2 px-3 py-2 ${target || emojis ? "" : line}`}>
+      {attached && (
+        <div className={`px-4 pt-3 ${target || emojis ? "" : line}`}>
+          <div className="relative w-fit">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a picture from this device */}
+            <img src={attached.url} alt="Your photo" className="block h-24 w-auto max-w-[220px] rounded-2xl object-cover" />
+            <button type="button" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => setPhoto(null)} aria-label="Remove photo" className="absolute -right-2.5 -top-2.5 grid h-11 w-11 cursor-pointer place-items-center">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-[#0f1419] text-white ring-2 ring-white dark:ring-black"><X className="h-4 w-4" strokeWidth={2.4} /></span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={`flex items-end gap-2 px-3 py-2 ${target || emojis || attached ? "" : line}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- avatars come from several hosts */}
         <img src={avatar} alt="" className="w-9 h-9 rounded-full object-cover shrink-0 mb-[3px]" />
         <div className="flex-1 min-w-0 flex items-end rounded-[21px] bg-[#eff3f4] dark:bg-[#202327]">
@@ -185,11 +227,23 @@ export function CommentComposer({ post, me, target, onTarget, onSent, ref }: {
               // Phones: Enter is a new line and the button sends. Computers: Enter sends, Shift+Enter is a new line.
               if (e.ctrlKey || e.metaKey || (!e.shiftKey && layoutWidth() >= 768)) { e.preventDefault(); void send() }
             }}
+            onPaste={e => {
+              const file = canAttach && [...e.clipboardData.files].find(f => f.type.startsWith("image/"))
+              if (file) { e.preventDefault(); void attach(file) }
+            }}
             placeholder={target?.kind === "reply" ? "Write a reply" : "Add a comment"}
             aria-label={target?.kind === "edit" ? "Edit your comment" : target ? "Your reply" : "Your comment"}
             className="comment-input flex-1 min-w-0 pl-4 py-[10px] text-[16px] leading-[22px] bg-transparent border-none outline-none resize-none caret-violet-600 text-[#0f1419] dark:text-[#e7e9ea] placeholder:text-[#536471] dark:placeholder:text-[#71767b]"
           />
           {left <= 50 && <span aria-live="polite" className={`pb-[11px] pl-1 text-[13px] leading-5 tabular-nums ${left < 0 ? "text-[#f4212e]" : "text-[#536471] dark:text-[#71767b]"}`}>{left}</span>}
+          {canAttach && (
+            <>
+              <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { void attach(e.target.files?.[0]); e.target.value = "" }} />
+              <button type="button" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => fileRef.current?.click()} aria-label="Add a photo" title="Add a photo" className={`-mr-1.5 w-[42px] h-[42px] shrink-0 rounded-full grid place-items-center cursor-pointer transition-colors ${attached ? "text-violet-600 dark:text-violet-400" : "text-[#536471] dark:text-[#71767b] hover:text-violet-600"}`}>
+                <ImagePlus className="w-5 h-5" />
+              </button>
+            </>
+          )}
           <button type="button" onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => setEmojis(v => !v)} aria-label="Emoji" aria-expanded={emojis} className={`w-[42px] h-[42px] shrink-0 rounded-full grid place-items-center cursor-pointer transition-colors ${emojis ? "text-violet-600 dark:text-violet-400" : "text-[#536471] dark:text-[#71767b] hover:text-violet-600"}`}>
             <Smile className="w-5 h-5" />
           </button>

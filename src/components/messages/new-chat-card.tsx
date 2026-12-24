@@ -8,65 +8,37 @@ import { StreakBadge } from "@/components/ui/streak-flame"
 import { Bone } from "@/components/ui/timeline-skeleton"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { layoutWidth } from "@/lib/layout-width"
+import { keptPeople, loadPeople, nameRank, pickPeople, searchPeople, tidyName, type ChatPerson } from "@/lib/chat-people"
 import { blockedUsers } from "@/lib/post-actions"
 import { stillAvatar } from "@/lib/still-avatar"
-import { createClient } from "@/lib/supabase/client"
 import { getBadgeLevel, liveStreak } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 
-export type ChatPerson = {
-  id: string
-  full_name: string
-  avatar_url: string
-  username?: string | null
-  college?: string
-  consistency_score?: number
-  last_post_date?: string | null
-  badge_level?: number
-}
-
-const FIELDS = "id, full_name, username, avatar_url, college, consistency_score, last_post_date"
 const picture = (p: ChatPerson) =>
   stillAvatar(p.avatar_url) || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.full_name || "Student")}&background=7C3AED&color=fff&size=96`
 
-/** Letters, digits and what names are written with; anything else would be read as part of the request */
-const tidy = (text: string) => text.replace(/^\s*@/, "").replace(/[^\p{L}\p{M}\p{N} ._'-]/gu, " ").replace(/\s+/g, " ").trim()
-
-/** How well someone fits: the start of the name, of the username, of another word, then anywhere */
-function rank(p: ChatPerson, q: string): number {
-  const name = (p.full_name || "").toLowerCase()
-  const user = (p.username || "").toLowerCase()
-  if (name.startsWith(q)) return 0
-  if (user.startsWith(q)) return 1
-  if (name.includes(` ${q}`)) return 2
-  if (name.includes(q) || user.includes(q)) return 3
-  return (p.college || "").toLowerCase().includes(q) ? 4 : 9
-}
-
-/** People the viewer follows, kept so the card is complete at once when it is opened again */
-let followed: { viewer: string; people: ChatPerson[] } | null = null
-
 /**
- * "New message": pick who to write to. The people you talk to are one tap away on top, then the ones you follow, then
- * other students. The search finds every student, by name, username or college.
+ * "New message": pick who to write to. Ten people at most (lib/chat-people.ts); the search finds anyone else by name
+ * or username.
  */
-export function NewChatCard({ open, onClose, viewerId, recent, students, onPick }: {
+export function NewChatCard({ open, onClose, viewerId, college, recent, onPick }: {
   open: boolean
   onClose: () => void
   viewerId?: string
+  /** Your own college */
+  college?: string
   /** People with a chat, latest first */
   recent: ChatPerson[]
-  students: ChatPerson[]
   onPick: (person: ChatPerson) => void
 }) {
   const [text, setText] = useState("")
-  const [following, setFollowing] = useState<ChatPerson[]>(() => followed && followed.viewer === viewerId ? followed.people : [])
+  const [suggested, setSuggested] = useState(() => keptPeople())
   const [found, setFound] = useState<{ q: string; people: ChatPerson[]; failed?: boolean } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [marked, setMarked] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const q = tidy(text).toLowerCase()
+  const q = tidyName(text)
 
   // Every visit starts clean. On a computer you can type straight away; on a phone the keyboard waits for a tap.
   const [wasOpen, setWasOpen] = useState(open)
@@ -82,66 +54,47 @@ export function NewChatCard({ open, onClose, viewerId, recent, students, onPick 
     return () => clearTimeout(t)
   }, [open])
 
+  const [ready, setReady] = useState(false)
   useEffect(() => {
     if (!open || !viewerId) return
     let live = true
-    void createClient()
-      .from("follows")
-      .select(`person:profiles!following_id(${FIELDS})`)
-      .eq("follower_id", viewerId)
-      .order("created_at", { ascending: false })
-      .limit(40)
-      .then(({ data }) => {
-        if (!live || !data) return
-        const people = (data as unknown as { person: ChatPerson | null }[]).flatMap(r => r.person ? [r.person] : [])
-        followed = { viewer: viewerId, people }
-        setFollowing(people)
-      })
+    // What this device remembers shows at once
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- kept in this browser, read when the card opens
+    setSuggested(keptPeople(viewerId))
+    void loadPeople(viewerId, college).then(p => { if (live) { setSuggested(p); setReady(true) } }, () => { if (live) setReady(true) })
     return () => { live = false }
-  }, [open, viewerId])
+  }, [open, viewerId, college])
 
-  // Everyone on Trackr, a moment after the last key
+  // A moment after the last key
   useEffect(() => {
-    if (!open || !q) return
+    if (!open || q.length < 2) return
     let live = true
     const t = setTimeout(async () => {
-      const { data, error } = await createClient()
-        .from("profiles")
-        .select(FIELDS)
-        .or(["full_name", "username", "college"].map(f => `${f}.ilike."%${q}%"`).join(","))
-        .order("consistency_score", { ascending: false })
-        .limit(40)
-      if (live) setFound({ q, people: (data as ChatPerson[] | null) ?? [], failed: !!error })
-    }, 180)
+      const people = await searchPeople(q, viewerId).catch(() => null)
+      if (live) setFound({ q, people: people ?? [], failed: !people })
+    }, 280)
     return () => { live = false; clearTimeout(t) }
-  }, [q, open, attempt])
+  }, [q, open, viewerId, attempt])
 
-  const { strip, groups, rows } = useMemo(() => {
-    const seen = new Set<string>([viewerId ?? "", ...(open ? blockedUsers(viewerId ?? "") : [])])
-    const fresh = (people: ChatPerson[]) => people.filter(p => p.full_name && !seen.has(p.id) && !!seen.add(p.id))
+  const { groups, rows } = useMemo(() => {
+    let groups = open ? pickPeople(viewerId, recent, suggested) : []
     if (q) {
       // The ones already here answer at once, the rest join them
-      const known = [...recent, ...following, ...students].filter(p => rank(p, q) < 9)
-      const people = fresh([...known, ...(found?.people ?? []).filter(p => rank(p, q) < 9)])
-        .map((p, i) => ({ p, i, r: rank(p, q) }))
+      const seen = new Set<string>([viewerId ?? "", ...blockedUsers(viewerId ?? "")])
+      const people = [...recent, ...groups.flatMap(g => g.people), ...(found?.people ?? [])]
+        .filter(p => p.full_name && nameRank(p, q) < 9 && !seen.has(p.id) && !!seen.add(p.id))
+        .map((p, i) => ({ p, i, r: nameRank(p, q) }))
         .sort((a, b) => a.r - b.r || a.i - b.i)
+        .slice(0, 10)
         .map(x => x.p)
-      return { strip: [], groups: [{ title: "", people }], rows: people }
+      groups = [{ title: "", people }]
     }
-    // One or two faces would look lost in a row of their own: they are listed like everyone else
-    const latest = fresh(recent.slice(0, 12))
-    const strip = latest.length > 2 ? latest : []
-    const groups = [
-      { title: "Recent", people: strip.length ? [] : latest },
-      { title: "People you follow", people: fresh(following) },
-      { title: following.length ? "More students" : "Students on Trackr", people: fresh([...students, ...recent]) },
-    ].filter(g => g.people.length)
-    return { strip, groups, rows: groups.flatMap(g => g.people) }
-  }, [q, open, viewerId, recent, following, students, found])
+    return { groups, rows: groups.flatMap(g => g.people) }
+  }, [q, open, viewerId, recent, suggested, found])
 
   // The ones in sight. The chat list behind the card already watches the same recent people
-  const online = usePresence(open ? [...strip.slice(0, 10), ...rows.slice(0, 8)].map(p => p.id) : [])
-  const searching = !!q && found?.q !== q
+  const online = usePresence(open ? rows.map(p => p.id) : [])
+  const searching = q.length > 1 && found?.q !== q
   const at = Math.min(marked, rows.length - 1)
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -185,7 +138,7 @@ export function NewChatCard({ open, onClose, viewerId, recent, students, onPick 
             value={text}
             onChange={e => { setText(e.target.value); setMarked(0); list.current?.scrollTo(0, 0) }}
             onKeyDown={onKeyDown}
-            placeholder="Search name, username or college"
+            placeholder="Search by name or username"
             aria-label="Search students"
             className="h-12 w-full rounded-full border border-transparent bg-[#eff3f4] pl-11 pr-11 text-[16px] text-[#0f1419] caret-violet-600 outline-none transition-colors placeholder:text-[#536471] focus:border-violet-600 focus:bg-white dark:bg-[#202327] dark:text-[#e7e9ea] dark:placeholder:text-[#8b98a5] dark:focus:border-violet-500 dark:focus:bg-black"
           />
@@ -209,25 +162,6 @@ export function NewChatCard({ open, onClose, viewerId, recent, students, onPick 
         onTouchMove={() => { if (document.activeElement === input.current) input.current?.blur() }}
         className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain [scrollbar-color:#cfd9de_transparent] [scrollbar-width:thin] dark:[scrollbar-color:#333639_transparent] border-t border-[#eff3f4] pb-6 dark:border-[#2f3336]"
       >
-        {strip.length > 0 && (
-          <section aria-label="Recent chats" className="border-b border-[#eff3f4] pb-3.5 pt-3.5 dark:border-[#2f3336]">
-            <div className="flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {strip.map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onPick(p)}
-                  aria-label={`Message ${p.full_name}`}
-                  className="group flex w-[76px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl py-1.5 outline-none hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-600 dark:hover:bg-white/[0.05]"
-                >
-                  <Face person={p} online={online.has(p.id)} className="h-14 w-14 transition-transform duration-150 group-active:scale-95" />
-                  <span className="w-full truncate px-1 text-center text-[13px] leading-4 text-[#0f1419] dark:text-[#e7e9ea]">{p.full_name.trim().split(/\s+/)[0]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
         {groups.map(g => (
           <section key={g.title || "found"} aria-label={g.title || "Search results"}>
             {g.title && <h3 className="px-4 pb-1.5 pt-4 text-[16px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">{g.title}</h3>}
@@ -238,13 +172,17 @@ export function NewChatCard({ open, onClose, viewerId, recent, students, onPick 
         ))}
 
         {searching && rows.length < 4 && <Loading rows={4 - rows.length} />}
-        {!q && !rows.length && !strip.length && <Loading rows={6} />}
-        {!!q && !searching && !rows.length && (
+        {!q && !rows.length && (ready
+          ? <Note title="Find someone to talk to" body="Type a classmate's name or username above." />
+          : <Loading rows={6} />)}
+        {!q && rows.length > 0 && <p className="px-4 pt-4 text-[14px] leading-5 text-[#536471] dark:text-[#8b98a5]">Looking for someone else? Search their name.</p>}
+        {q.length === 1 && !rows.length && <Note title="Keep typing" body="Two letters of their name are enough to search." />}
+        {q.length > 1 && !searching && !rows.length && (
           found?.failed ? (
             <Note title="Couldn't search right now" body="Check your connection and try again.">
               <button type="button" onClick={() => { setFound(null); setAttempt(a => a + 1) }} className="mt-4 h-10 cursor-pointer rounded-full bg-violet-600 px-5 text-[14px] font-bold text-white hover:bg-violet-700">Try again</button>
             </Note>
-          ) : <Note title={`No one called “${text.trim()}”`} body="Check the spelling, or search by their username or college." />
+          ) : <Note title={`No one called “${text.trim()}”`} body="Check the spelling, or search by their username." />
         )}
       </div>
     </BottomSheet>

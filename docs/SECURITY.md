@@ -105,6 +105,8 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'un
 - [x] RLS enabled on 100% of public database tables.
 - [x] Client cannot forge `user_id` on post, like, comment, or bookmark mutations.
 - [x] Private direct messages accessible only to verified sender and recipient.
+- [x] Messages and chat photos are encrypted on the sender's device (ECDH P-256, HKDF, AES-GCM) once both people have a device key. Older messages stay as they were. The server hands out the public keys, there is no key comparison between people yet, and who wrote to whom and when is not hidden.
+- [x] Phone notifications never contain the text of a message.
 - [x] Constant-time token verification for administrative routes.
 - [x] File upload size ($\le 5\text{MB}$) and MIME format validated on all upload components.
 - [x] Anti-XSS URL filtering prevents `javascript:` protocol execution.

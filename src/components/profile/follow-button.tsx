@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { tell, untell } from "@/lib/push/client"
 import { Check, Plus } from "lucide-react"
 
 /**
@@ -64,7 +65,12 @@ export function FollowButton({
         const { error } = next ? await follows.insert(row) : await follows.delete().match(row)
         ok = !error || error.code === '23505' // already following
       } catch {}
-      if (ok) { saved.current = next; continue }
+      if (ok) {
+        saved.current = next
+        if (next) tell("follow", targetUserId)
+        else untell("follow", targetUserId)
+        continue
+      }
       setFailed(true)
       if (wanted.current !== saved.current) show(saved.current)
     }

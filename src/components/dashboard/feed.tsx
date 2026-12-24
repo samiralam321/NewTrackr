@@ -8,8 +8,10 @@ import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { onFeedLive } from "@/lib/feed-live"
 import { NOBODY, POST_SELECT, countOf, postNumbers } from "@/lib/post-query"
 import { whileActive } from "@/lib/while-active"
+import { someoneHere } from "@/lib/someone-here"
 import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { tell, untell } from "@/lib/push/client"
 import { Post } from "@/lib/supabase/types"
 import Link from "next/link"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -217,20 +219,20 @@ export function Feed({
     }
   }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
 
-  // Other people's comments: while this list is on screen, its comment numbers are read again every 20 to 25 seconds
+  // Other people's comments: while this list is on screen and someone looks at it, its comment numbers are read again every 30 to 40 seconds
   const shownIds = useRef<string[]>([])
   useEffect(() => { shownIds.current = posts.slice(0, 30).map(p => p.id) }, [posts])
   useEffect(() => whileActive(() => {
     const read = async () => {
       const ids = shownIds.current
-      if (!ids.length || document.visibilityState !== 'visible' || !navigator.onLine || !isTabOpen(rootRef.current) || !rootRef.current?.getClientRects().length) return
+      if (!ids.length || !someoneHere() || document.visibilityState !== 'visible' || !navigator.onLine || !isTabOpen(rootRef.current) || !rootRef.current?.getClientRects().length) return
       const { data } = await createClient().from('posts').select('id, comments(count)').in('id', ids)
       if (!data) return
       const now = new Map(data.map(row => [row.id as string, countOf(row.comments as { count: number }[])]))
       const moved = (p: Post) => now.has(p.id) && now.get(p.id) !== ((p as Post & { comments_count?: number }).comments_count || 0)
       setPosts(prev => prev.some(moved) ? prev.map(p => moved(p) ? applyCommentCount(p, { postId: p.id, count: now.get(p.id) }) : p) : prev)
     }
-    const every = setInterval(read, 20_000 + Math.random() * 5_000)
+    const every = setInterval(read, 30_000 + Math.random() * 10_000)
     return () => clearInterval(every)
   }), [])
 
@@ -588,6 +590,7 @@ export function Feed({
         if (!want) {
           const { error } = await supabase.from('likes').delete().eq('post_id', postId).eq('user_id', uid)
           if (error) throw error
+          untell('like', postId)
           if (post && post.user_id !== uid) {
             await supabase.from('notifications').delete()
               .eq('user_id', post.user_id).eq('actor_id', uid).eq('type', 'like').eq('post_id', postId)
@@ -597,6 +600,7 @@ export function Feed({
           const { error } = await supabase.from('likes').insert({ post_id: postId, user_id: uid })
           if (error && (error as any).code !== '23505') throw error
           if (post && post.user_id !== uid) {
+            tell('like', postId)
             await supabase.from('notifications').insert({
               user_id: post.user_id, actor_id: uid, type: 'like', post_id: postId, is_read: false
             }).then(() => {}, () => {})

@@ -20,6 +20,7 @@ export function restoreMessage<T extends Msg & { created_at: string }>(list: T[]
 
 /** One line for the conversation list */
 export function messagePreview(content: string) {
+  if (content === "[LOCKED]") return "Locked message"
   if (content.startsWith("[IMAGE]: ")) return "Photo"
   return parseContact(content)?.message ?? content
 }

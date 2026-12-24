@@ -16,11 +16,14 @@ import {
 import { useRouter } from "next/navigation"
 import { openComments } from "@/lib/comments"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
+import { smallImage } from "@/lib/small-image"
 import { stillAvatar } from "@/lib/still-avatar"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
 import Link from "next/link"
+import { PhoneCard, PhoneSettings } from "@/components/notifications/phone-notifications"
+import { useViewer } from "@/components/layout/viewer-context"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { TICKS, getBadgeLevel } from "@/lib/utils/streak"
 import { notificationsSeen, viewingNotifications } from "@/lib/notifications/unread"
@@ -56,6 +59,7 @@ export default function NotificationsPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const barRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
+  const me = useViewer()?.id ?? null
   const activeUserIdRef = useRef<string | null>(null)
   // New since the last visit. They are saved as read at once, but stay tinted until you leave, so you can tell them apart.
   const fresh = useRef(new Set<string>())
@@ -444,7 +448,7 @@ export default function NotificationsPage() {
                     {hasPost && postImage && (
                       <div className="shrink-0 self-center pl-2 select-none">
                         <img
-                          src={postImage}
+                          src={smallImage(postImage, 128)}
                           alt="Post thumbnail"
                           className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-black/[0.06] dark:border-white/10 shadow-2xs hover:scale-105 transition-transform duration-150 cursor-default"
                           decoding="async"
@@ -462,12 +466,13 @@ export default function NotificationsPage() {
 
   // Built only when the notifications change, so switching tabs never redraws the lists
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const panels = useMemo(() => TABS.map(t => <div key={t.id}>{renderTab(t.id)}</div>), [notifications, loading])
+  const panels = useMemo(() => TABS.map(t => <div key={t.id}>{t.id === 'all' && <PhoneCard uid={me} />}{renderTab(t.id)}</div>), [notifications, loading, me])
 
   return (
     <TimelineLayout paged>
         <ColumnHeader
           title="Notifications"
+          right={<PhoneSettings uid={me} />}
         >
           <TabBar tabs={TABS} value={activeTab} onChange={setActiveTab} onReselect={scrollToFeedTop} label="Notifications" barRef={barRef} />
         </ColumnHeader>

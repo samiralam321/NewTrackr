@@ -175,9 +175,16 @@ Direct peer-to-peer chat messages.
 - `id` (`uuid`, PK): Message UUID.
 - `sender_id` (`uuid`, FK): Originating user.
 - `receiver_id` (`uuid`, FK): Destination user.
-- `content` (`text`): Text or `[IMAGE]: <url>` attachment string.
+- `content` (`text`): `[E2E1]:…` for an encrypted message, else text or an `[IMAGE]: <url>` attachment string.
 - `is_read` (`boolean`, default `false`): Read receipt indicator.
 - `created_at` (`timestamptz`): Message timestamp.
+
+Encrypted chats and phone notifications (`migrations/20261231_photos_private_chats_push.sql`) add:
+- `chat_keys`: the public key of each device a student uses. Private keys never leave the device.
+- `chat_backups`: a student's private key, locked with their chat PIN. Wrong PINs are limited per day.
+- `chat_files` (storage): encrypted chat photos.
+- `push_devices` and `push_sent`: which devices want notifications, and what was already sent, so nothing is sent twice.
+- `comments.image_url`: the photo in a comment.
 
 ### 3.8 `notifications`
 Real-time activity alerts delivered to users.

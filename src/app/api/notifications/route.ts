@@ -84,6 +84,7 @@ export async function GET(req: NextRequest) {
             .in('post_id', likePostIds)
             .neq('user_id', user.id)
             .order('created_at', { ascending: false })
+            .limit(500)
         : Promise.resolve({ data: null }),
       hasFollows
         ? supabase

@@ -143,7 +143,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
       q = mention ? q.or(`username.ilike.%${mention}%,full_name.ilike.%${mention}%`) : q.order('consistency_score', { ascending: false })
       const { data } = await q
       if (live) setPeople(((data || []) as Person[]).filter(p => p.id !== profile?.id && (p.username || p.full_name)))
-    }, 120)
+    }, 220)
     return () => { live = false; clearTimeout(t) }
   }, [mention, supabase, profile?.id])
 

@@ -8,11 +8,13 @@ import { ConfirmSheet, ReportSheet } from "@/components/ui/ask-sheets"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import {
-  deleteComment, loadMoreComments, loadThread, reportComment, setCommentLike, showReplies, toPlainText,
+  deleteComment, loadMoreComments, loadThread, photoSize, reportComment, setCommentLike, showReplies, toPlainText,
   useRichComments, useThread, watchThread, type ThreadComment,
 } from "@/lib/comments"
 import { hiddenUsers, hideUser, onHiddenUsers } from "@/lib/post-actions"
 import type { Post } from "@/lib/supabase/types"
+import { smallImage } from "@/lib/small-image"
+import { PhotoView } from "@/components/ui/photo-view"
 import { stillAvatar } from "@/lib/still-avatar"
 import { showToast } from "@/lib/toast"
 import { formatFullDateTime, formatTimeCompact } from "@/lib/utils/date"
@@ -28,6 +30,7 @@ type Actions = {
   like: (c: ThreadComment) => void
   openMenu: (c: ThreadComment | null, button?: Element) => void
   more: (rootId: string) => void
+  photo: (url: string) => void
 }
 type Shared = Actions & {
   uid: string
@@ -58,6 +61,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   const [deleting, setDeleting] = useState<ThreadComment | null>(null)
   const [reporting, setReporting] = useState<ThreadComment | null>(null)
   const [hidden, setHidden] = useState<string[]>([])
+  const [photo, setPhoto] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -93,7 +97,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
     const pick = (fn: () => void) => () => { setMenu(null); fn() }
     const items: PostMenuItem[] = []
     if (own && rich) items.push({ key: "edit", label: "Edit comment", icon: <Edit2 className={icon} />, onSelect: pick(() => onEdit(c)) })
-    items.push({
+    if (c.content) items.push({
       key: "copy", label: "Copy text", icon: <Copy className={icon} />,
       onSelect: pick(() => { navigator.clipboard.writeText(toPlainText(c.content)).then(() => showToast({ text: "Copied", over: true }), () => {}) }),
     })
@@ -110,6 +114,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
     uid, ownerId: post.user_id, rich, phone, menu, menuItems, onReply, onEdit,
     like: c => setCommentLike(c, uid, !c.liked, text => showToast({ text, tone: "error", over: true })),
     openMenu: (c, button) => { if (c && button) { setMenuFor(c); setMenuButton(button) } setMenu(c ? { id: c.id, up: !!button && opensUp(button) } : null) },
+    photo: setPhoto,
     more: rootId => void showReplies(post.id, rootId, uid),
   }), [uid, post.id, post.user_id, rich, phone, menu, menuItems, onReply, onEdit])
 
@@ -130,7 +135,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
   const top = hidden.length ? thread.top.filter(c => !hidden.includes(c.user_id)) : thread.top
 
   return (
-    <div data-comment-sheet={menu || deleting || reporting ? "" : undefined}>
+    <div data-comment-sheet={menu || deleting || reporting || photo ? "" : undefined}>
       {status === "loading" && <Loading />}
       {status === "error" && (
         <Note title="Couldn't load the comments" body="Check your connection and try again.">
@@ -175,6 +180,7 @@ export function CommentList({ post, uid, onReply, onEdit, active = true }: {
         onConfirm={remove}
         zIndex={10020}
       />
+      <PhotoView url={photo} onClose={() => setPhoto(null)} />
       <ReportSheet open={!!reporting} onClose={() => setReporting(null)} label="Report comment" onPick={report} zIndex={10020} />
     </div>
   )
@@ -309,9 +315,10 @@ const Item = memo(function Item({ comment: c, size, line, answers, shared }: {
           </div>
         </div>
         {answers && <p className="text-[13px] leading-[18px] text-[#536471] dark:text-[#71767b] truncate">Replying to {getUserHandle(answers.profiles)}</p>}
-        <div className="mt-0.5 text-[15px] leading-[1.42] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {c.content && <div className="mt-0.5 text-[15px] leading-[1.42] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere]">
           <RichTextRenderer content={c.content} />
-        </div>
+        </div>}
+        <Photo comment={c} onOpen={shared.photo} />
         <div className="flex items-center gap-5 text-[#536471] dark:text-[#71767b]">
           {shared.rich && (
             <button type="button" disabled={c.sending} onClick={() => shared.like(c)} aria-pressed={c.liked} aria-label={`${c.liked ? "Unlike" : "Like"}, ${c.likes_count} likes`} className={`${action} ${c.liked ? "text-[#F91880]" : "hover:text-[#F91880]"}`}>
@@ -328,6 +335,22 @@ const Item = memo(function Item({ comment: c, size, line, answers, shared }: {
     </article>
   )
 })
+
+/** Its place is kept free from the start, so the conversation does not jump when it loads */
+function Photo({ comment: c, onOpen }: { comment: ThreadComment; onOpen: (url: string) => void }) {
+  const [failed, setFailed] = useState(false)
+  const src = c.photo?.url ?? c.image_url
+  if (!src) return null
+  if (failed) return <p className="mt-1.5 text-[14px] text-[#536471] dark:text-[#71767b]">Photo unavailable</p>
+  const size = photoSize(c) ?? { width: 4, height: 3 }
+  const shape = Math.max(0.6, Math.min(2.4, size.width / size.height)) // very long ones are cut, and shown whole when opened
+  return (
+    <button type="button" disabled={c.sending} onClick={() => onOpen(c.photo?.url ?? c.image_url!)} aria-label="Open photo" className="mt-1.5 mb-0.5 block w-full overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-[#eff3f4] dark:bg-[#202327] cursor-pointer" style={{ aspectRatio: shape, maxWidth: Math.min(340, Math.round(300 * shape), Math.max(120, size.width)) }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- user uploads */}
+      <img src={c.photo?.url ?? smallImage(c.image_url!, 1080)} alt={`Photo from ${c.profiles?.full_name || "a student"}`} loading="lazy" decoding="async" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
+    </button>
+  )
+}
 
 function Loading() {
   const bone = "rounded bg-[#eff3f4] dark:bg-[#202327]"

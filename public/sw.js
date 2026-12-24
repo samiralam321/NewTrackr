@@ -199,3 +199,54 @@ async function trimCache(name, max) {
     for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i])
   } catch (e) {}
 }
+
+// 5. Phone notifications (src/lib/push). The words come ready from the server.
+self.addEventListener('push', (event) => {
+  let note = {}
+  try { note = event.data.json() } catch (e) {}
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    // Trackr is on the screen: it shows new things by itself. Apple takes the permission away from apps that stay silent.
+    const apple = /iPhone|iPad|iPod/.test(self.navigator.userAgent) || (/Safari/.test(self.navigator.userAgent) && !/Chrom/.test(self.navigator.userAgent))
+    if (!apple && windows.some((w) => w.visibilityState === 'visible' && w.focused)) return
+    await self.registration.showNotification(note.title || 'Trackr', {
+      body: note.body || '',
+      icon: note.icon || '/icon-192x192.png',
+      badge: '/icon-badge.png',
+      tag: note.tag || 'trackr',
+      renotify: true,
+      data: { url: note.url || '/notifications' },
+    })
+  })())
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL((event.notification.data && event.notification.data.url) || '/notifications', self.location.origin)
+  if (url.origin !== self.location.origin) return
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window' })
+    const open = windows.find((w) => w.focused) || windows[0]
+    if (!open) return self.clients.openWindow(url.href)
+    // Trackr is open already: it goes there without loading again (components/pwa/open-from-notification.tsx)
+    const taken = new Promise((done) => {
+      const line = new MessageChannel()
+      line.port1.onmessage = () => done(true)
+      open.postMessage({ type: 'OPEN', url: url.pathname + url.search }, [line.port2])
+      setTimeout(() => done(false), 1200)
+    })
+    await open.focus().catch(() => {})
+    if (!(await taken)) await open.navigate(url.href).catch(() => self.clients.openWindow(url.href))
+  })())
+})
+
+// The browser gave this phone a new address
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    const old = event.oldSubscription
+    const sub = event.newSubscription || (old && await self.registration.pushManager.subscribe(old.options))
+    if (!sub) return
+    const { endpoint, keys } = sub.toJSON()
+    await fetch('/api/push/device', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint, keys }) })
+  })().catch(() => {}))
+})

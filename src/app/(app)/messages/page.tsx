@@ -3,19 +3,23 @@
 import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
 import { StreakBadge } from "@/components/ui/streak-flame"
-import { PhoneMenuButton } from "@/components/layout/viewer-context"
+import { PhoneMenuButton, useViewer } from "@/components/layout/viewer-context"
+import { loadPeople, nameRank, pickPeople, searchPeople, tidyName } from "@/lib/chat-people"
 import { layoutWidth } from "@/lib/layout-width"
 import { useCallback, useEffect, useMemo, useState, useRef, Suspense } from "react"
 import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto } from "@/lib/photo-check"
 import { blockedUsers, hideUser, onHiddenUsers, removePicture } from "@/lib/post-actions"
-import { smallImage } from "@/lib/small-image"
 import { ConfirmSheet } from "@/components/ui/ask-sheets"
 import { showToast } from "@/lib/toast"
 import { createClient } from "@/lib/supabase/client"
 import { Search, MailPlus, Loader2, Trash2, X, User, ImageIcon } from "lucide-react"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { chatRead } from "@/lib/unread-messages"
+import { checkBackup, havePhoto, openRow, openRows, prepareChat, seal, sealPhoto, useSecretChat, willLock } from "@/lib/secret-chat"
+import { tell } from "@/lib/push/client"
+import { ChatSafety, LockLine, PinCard } from "@/components/messages/chat-safety"
+import { ChatPhoto } from "@/components/messages/chat-photo"
 import { liveChannel } from "@/lib/live"
 import { NewChatCard } from "@/components/messages/new-chat-card"
 import { ChatView } from "@/components/messages/chat-view"
@@ -93,24 +97,63 @@ function cacheChat(me: string, other: string, chat: Message[]) {
   try { localStorage.setItem(cacheName(me, other), JSON.stringify(keep.slice(-CHAT_PAGE))) } catch {}
 }
 
-/** Saves a message. Before migrations/20261229_chat_reply_edit.sql has run there is no place for `reply_to`: it is sent without. */
+/** Locks a message (lib/secret-chat.ts) and saves it. Before migrations/20261229_chat_reply_edit.sql has run there is no place for `reply_to`: it is sent without. */
 async function insertMessage(supabase: ReturnType<typeof createClient>, row: { sender_id: string; receiver_id: string; content: string }, replyTo?: string | null) {
-  const add = (r: object) => supabase.from('messages').insert(r).select().single()
+  const words = row.content
+  row = { ...row, content: await seal(words, row.sender_id, row.receiver_id) }
+  const add = async (r: object) => {
+    const saved = await supabase.from('messages').insert(r).select().single()
+    return saved.data ? { ...saved, data: { ...saved.data, content: words } } : saved
+  }
   const saved = await add(replyTo ? { ...row, reply_to: replyTo } : row)
   return replyTo && saved.error && /^(PGRST204|42703)$/.test(saved.error.code) ? add(row) : saved
 }
 
+type ChatList = {
+  /** The newest message of each chat (or, from the older way of asking, of the newest ones) */
+  rows: Message[]
+  unread: { sender_id: string; created_at: string }[]
+  /** Chats that ended before this moment are not in the answer */
+  since: number
+}
+let noChatList = false
+
+/** The list of chats. One small answer from the database (`my_chats`); before migrations/20261231 has run, the newest `most` messages. */
+async function fetchChatList(supabase: ReturnType<typeof createClient>, me: string, most: number): Promise<ChatList | null> {
+  if (!noChatList) {
+    const { data, error } = await supabase.rpc('my_chats')
+    if (data?.latest) return { rows: await openRows(data.latest as Message[], me), unread: data.unread, since: -Infinity }
+    if (error && !/^(PGRST202|42883)$/.test(error.code)) return null
+    noChatList = true
+  }
+  const { data, error } = await supabase
+    .from('messages')
+    .select('*')
+    .or(`sender_id.eq.${me},receiver_id.eq.${me}`)
+    .order('created_at', { ascending: false })
+    .limit(most)
+  if (error || !data) return null
+  const rows = await openRows(data as Message[], me)
+  return { rows, unread: rows.filter(m => m.receiver_id === me && !m.is_read), since: rows.length < most ? -Infinity : Date.parse(rows[rows.length - 1].created_at) }
+}
+
 function MessagesContent() {
+  const viewer = useViewer()
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [allUsers, setUsers] = useState<Profile[]>([])
   const [blocked, setBlocked] = useState<string[]>([])
   const users = useMemo(() => allUsers.filter(u => !blocked.includes(u.id)), [allUsers, blocked])
-  const [allProfiles, setAllProfiles] = useState<Profile[]>([])
+  /** Students found by typing a name in the search above the chats */
+  const [foundStudents, setFoundStudents] = useState<{ q: string; people: Profile[] }>({ q: '', people: [] })
+  const [sayHi, setSayHi] = useState<Profile[]>([])
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [hasOlder, setHasOlder] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [isNewChatOpen, setIsNewChatOpen] = useState(false)
+  const secret = useSecretChat(currentUser?.id, selectedUser?.id)
+  const [showSafety, setShowSafety] = useState(false)
+  useEffect(() => { if (currentUser?.id) void checkBackup(currentUser.id) }, [currentUser?.id])
   const closeNewChat = useCallback(() => setIsNewChatOpen(false), [])
   const [latestMessages, setLatestMessages] = useState<Record<string, Message>>({})
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({})
@@ -172,9 +215,11 @@ function MessagesContent() {
     const missing = [...new Set(messages.map(m => m.reply_to))].filter((id): id is string => !!id && !here.has(id) && !gone.has(id) && !askedQuotes.current.has(id)).slice(0, 100)
     if (!missing.length) return
     missing.forEach(id => askedQuotes.current.add(id))
-    void supabase.from('messages').select('*').in('id', missing).then(({ data, error }) => {
-      if (error) missing.forEach(id => askedQuotes.current.delete(id))
-      else if (data?.length) setFetchedQuotes(prev => ({ ...prev, ...Object.fromEntries(data.map(m => [m.id, m])) }))
+    void supabase.from('messages').select('*').in('id', missing).then(async ({ data, error }) => {
+      if (error) return missing.forEach(id => askedQuotes.current.delete(id))
+      const me = (await supabase.auth.getSession()).data.session?.user?.id
+      const rows = me ? await openRows(data as Message[], me) : []
+      if (rows.length) setFetchedQuotes(prev => ({ ...prev, ...Object.fromEntries(rows.map(m => [m.id, m])) }))
     })
   }, [messages, gone])
   const searchParams = useSearchParams()
@@ -245,14 +290,14 @@ function MessagesContent() {
     if (openedTarget.current === targetUserId) return
     if (selectedUser?.id === targetUserId) { openedTarget.current = targetUserId; return }
 
-    const found = users.find(u => u.id === targetUserId) || allProfiles.find(u => u.id === targetUserId)
+    const found = users.find(u => u.id === targetUserId)
     if (found) {
       openedTarget.current = targetUserId
       setSelectedUser(found)
     } else {
       supabase
         .from('profiles')
-        .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
+        .select('id, full_name, username, avatar_url, college, consistency_score, last_post_date')
         .eq('id', targetUserId)
         .single()
         .then(({ data }) => {
@@ -263,7 +308,7 @@ function MessagesContent() {
           }
         })
     }
-  }, [targetUserId, users, allProfiles, selectedUser?.id])
+  }, [targetUserId, users, selectedUser?.id])
 
   // Hardware Android back button sync
   useEffect(() => {
@@ -275,13 +320,13 @@ function MessagesContent() {
         setMessages([])
         setIsLoadingMessages(false)
       } else {
-        const found = users.find(u => u.id === uId) || allProfiles.find(u => u.id === uId)
+        const found = users.find(u => u.id === uId)
         if (found) showChat(found)
       }
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [users, allProfiles])
+  }, [users])
 
   // Phones: an open chat is its own step in the history, always with the list underneath, so the phone's Back
   // button and the arrow both lead to the list. It gets there however the chat was opened (list, profile, resume).
@@ -320,28 +365,6 @@ function MessagesContent() {
     setIsLoadingMessages(!!user && !!currentUser && !kept?.length)
   }
 
-  // Fetch full student directory so user can message ANY user
-  const fetchDirectoryProfiles = async (currentUserId?: string) => {
-    try {
-      let query = supabase
-        .from('profiles')
-        .select('id, full_name, username, avatar_url, college, consistency_score, last_post_date')
-        .order('consistency_score', { ascending: false })
-        .limit(60)
-      
-      if (currentUserId) {
-        query = query.neq('id', currentUserId)
-      }
-
-      const { data, error } = await query
-      if (!error && data) {
-        setAllProfiles(data)
-      }
-    } catch (e) {
-      console.warn("Could not load full profile directory:", e)
-    }
-  }
-
   // Load previous conversations and auth state
   const loadConversations = async (user: any) => {
     if (!user) {
@@ -378,25 +401,10 @@ function MessagesContent() {
     }
 
     try {
-      // 2. The newest messages say which chats there are. Older chats are in this device's saved list; on a new
-      //    device one more step back finds them.
-      const newest = (from: number, to: number) => supabase
-        .from('messages')
-        .select('*')
-        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
-        .order('created_at', { ascending: false })
-        .range(from, to)
-      const { data: msgs, error } = await newest(0, LIST_PAGE - 1)
-      const full = msgs?.length === LIST_PAGE
+      // 2. The newest message of each chat. Chats older than the answer are in this device's saved list.
       let older: Record<string, Message> = {}
-      if (full) {
-        try { older = JSON.parse(localStorage.getItem(latestMsgsKey) || '{}') } catch {}
-        if (!Object.keys(older).length) msgs.push(...((await newest(LIST_PAGE, LIST_PAGE + 999)).data || []))
-      }
-
-      if (error) {
-        console.error("Error fetching conversations messages:", error)
-      }
+      try { older = JSON.parse(localStorage.getItem(latestMsgsKey) || '{}') } catch {}
+      const list = await fetchChatList(supabase, user.id, Object.keys(older).length ? LIST_PAGE : 1000)
 
       const activeUserIds = new Set<string>()
       if (targetUserId && targetUserId !== user.id) {
@@ -408,21 +416,16 @@ function MessagesContent() {
       const stored = typeof window !== 'undefined' ? localStorage.getItem('trackr_read_timestamps') : null
       const readTimestamps = stored ? JSON.parse(stored) : {}
 
-      if (msgs && msgs.length > 0) {
-        msgs.forEach(m => {
+      if (list && list.rows.length > 0) {
+        for (const m of list.rows) {
           const otherId = m.sender_id === user.id ? m.receiver_id : m.sender_id
           activeUserIds.add(otherId)
-          if (!latest[otherId]) {
-            latest[otherId] = m
-          }
-          if (m.sender_id !== user.id) {
-            const lastRead = readTimestamps[otherId] || 0
-            if (new Date(m.created_at).getTime() > new Date(lastRead).getTime() && !m.is_read) {
-              unreads[otherId] = (unreads[otherId] || 0) + 1
-            }
-          }
-        })
-        for (const id of Object.keys(older)) {
+          latest[otherId] ??= m
+        }
+        for (const m of list.unread) {
+          if (Date.parse(m.created_at) > new Date(readTimestamps[m.sender_id] || 0).getTime()) unreads[m.sender_id] = (unreads[m.sender_id] || 0) + 1
+        }
+        if (list.since > -Infinity) for (const id of Object.keys(older)) {
           if (latest[id]) continue
           latest[id] = older[id]
           activeUserIds.add(id)
@@ -435,7 +438,7 @@ function MessagesContent() {
       if (activeUserIds.size > 0) {
         const { data: profilesData } = await supabase
           .from('profiles')
-          .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
+          .select('id, full_name, username, avatar_url, college, consistency_score, last_post_date')
           .in('id', Array.from(activeUserIds))
         
         if (profilesData && profilesData.length > 0) {
@@ -469,7 +472,7 @@ function MessagesContent() {
         // Query target user profile directly if no previous messages exist
         const { data: targetProfile } = await supabase
           .from('profiles')
-          .select('id, full_name, avatar_url, college, consistency_score, last_post_date')
+          .select('id, full_name, username, avatar_url, college, consistency_score, last_post_date')
           .eq('id', targetUserId)
           .single()
         
@@ -498,7 +501,7 @@ function MessagesContent() {
       startedFor = user.id
       try { localStorage.setItem('trackr_last_user_id', user.id) } catch {}
       setCurrentUser(user)
-      await Promise.all([loadConversations(user), fetchDirectoryProfiles(user.id)])
+      await loadConversations(user)
     }
 
     const init = async () => {
@@ -536,30 +539,21 @@ function MessagesContent() {
   const addPeople = async (ids: string[]) => {
     const missing = ids.filter(id => !usersRef.current.some(u => u.id === id))
     if (!missing.length) return
-    const { data } = await supabase.from('profiles').select('id, full_name, avatar_url, college, consistency_score, last_post_date').in('id', missing)
+    const { data } = await supabase.from('profiles').select('id, full_name, username, avatar_url, college, consistency_score, last_post_date').in('id', missing)
     if (data?.length) setUsers(prev => [...data.filter(d => !prev.some(u => u.id === d.id)), ...prev])
   }
 
   /** The list of chats: last messages, unread numbers, new people. Also notices what was deleted meanwhile. */
   const syncList = async (me: string) => {
-    const { data: rows, error } = await supabase
-      .from('messages')
-      .select('*')
-      .or(`sender_id.eq.${me},receiver_id.eq.${me}`)
-      .order('created_at', { ascending: false })
-      .limit(LIST_SYNC)
-    if (error || !rows) return
-    const live = (rows as Message[]).filter(m => !goneIds.current.has(m.id))
-    const from = rows.length < LIST_SYNC ? -Infinity : Date.parse(rows[rows.length - 1].created_at)
+    const list = await fetchChatList(supabase, me, LIST_SYNC)
+    if (!list) return
+    const from = list.since
     const newest: Record<string, Message> = {}
     const waiting: Record<string, number> = {}
     let readAt: Record<string, string> = {}
     try { readAt = JSON.parse(localStorage.getItem('trackr_read_timestamps') || '{}') } catch {}
-    for (const m of live) {
-      const other = m.sender_id === me ? m.receiver_id : m.sender_id
-      newest[other] ??= m
-      if (m.receiver_id === me && !m.is_read && Date.parse(m.created_at) > (Date.parse(readAt[other] || '') || 0)) waiting[other] = (waiting[other] || 0) + 1
-    }
+    for (const m of list.rows) if (!goneIds.current.has(m.id)) newest[m.sender_id === me ? m.receiver_id : m.sender_id] ??= m
+    for (const m of list.unread) if (Date.parse(m.created_at) > (Date.parse(readAt[m.sender_id] || '') || 0)) waiting[m.sender_id] = (waiting[m.sender_id] || 0) + 1
     setLatestMessages(prev => {
       const next: Record<string, Message> = {}
       for (const [id, m] of Object.entries(prev)) if (m.id.startsWith('temp-') || Date.parse(m.created_at) < from) next[id] = m
@@ -594,9 +588,17 @@ function MessagesContent() {
     if (!currentUser?.id) return
 
     const me = currentUser.id as string
-    const onMessage = (payload: { new: unknown }) => {
-      const m = payload.new as Message
-      if ((m.sender_id !== me && m.receiver_id !== me) || goneIds.current.has(m.id)) return
+    // Opening a locked message takes a moment: they are handled in the order they came
+    let inTurn: Promise<unknown> = Promise.resolve()
+    const opening = (handle: (m: Message) => void) => (payload: { new: unknown }) => {
+      const row = payload.new as Message
+      if ((row.sender_id !== me && row.receiver_id !== me) || goneIds.current.has(row.id)) return
+      inTurn = inTurn.then(async () => {
+        const m = await openRow(row, me)
+        if (!goneIds.current.has(m.id)) handle(m)
+      }).catch(err => console.warn('Could not show a message:', err))
+    }
+    const onMessage = opening(m => {
       const otherId = m.sender_id === me ? m.receiver_id : m.sender_id
       setLatestMessages(prev => ({ ...prev, [otherId]: m }))
       void addPeople([otherId])
@@ -607,17 +609,16 @@ function MessagesContent() {
       // Read only when it is really in front of you
       if (open && inFront()) markAsRead(otherId, m.created_at)
       else setUnreadCounts(prev => ({ ...prev, [otherId]: (prev[otherId] || 0) + 1 }))
-    }
+    })
     // Edited, or read by the other person
-    const onChange = (payload: { new: unknown }) => {
-      const m = payload.new as Message
-      if ((m.sender_id !== me && m.receiver_id !== me) || goneIds.current.has(m.id) || savingEdits.current.has(m.id)) return
+    const onChange = opening(m => {
+      if (savingEdits.current.has(m.id)) return
       const otherId = m.sender_id === me ? m.receiver_id : m.sender_id
       const same = (x?: Message) => !x || (x.content === m.content && !!x.is_read === !!m.is_read && (x.edited_at || null) === (m.edited_at || null))
       const put = (x: Message) => (x.id === m.id ? { ...x, content: m.content, edited_at: m.edited_at, is_read: m.is_read } : x)
       changeChat(me, otherId, chat => (same(chat.find(x => x.id === m.id)) ? chat : chat.map(put)))
       setLatestMessages(prev => (prev[otherId]?.id === m.id ? { ...prev, [otherId]: put(prev[otherId]) } : prev))
-    }
+    })
     // The database only says which id is gone, to everyone who has Messages open
     let listTimer: ReturnType<typeof setTimeout> | undefined
     const onDelete = (payload: { old: unknown }) => {
@@ -674,7 +675,7 @@ function MessagesContent() {
     const every = setInterval(() => {
       if (!inFront() || !navigator.onLine) return
       if (!channel.on()) void catchUp()
-      else if (++turn % 3 === 0) void missed()
+      else if (++turn % 6 === 0) void missed()
     }, 5_000)
 
     return () => {
@@ -735,8 +736,10 @@ function MessagesContent() {
           .limit(CHAT_PAGE)
         if (isCancelled || error || !data) return
         const complete = data.length < CHAT_PAGE
+        const readable = await openRows(data as Message[], me)
+        if (isCancelled) return
         if (first) setHasOlder(!complete)
-        const rows = (data as Message[]).reverse()
+        const rows = readable.reverse()
           .filter(m => m.sender_id !== m.receiver_id && !goneIds.current.has(m.id))
           .map(m => (savingEdits.current.has(m.id) ? { ...m, content: savingEdits.current.get(m.id)! } : m))
         // Opening shows the newest part only; catching up keeps the earlier messages you scrolled to
@@ -750,6 +753,7 @@ function MessagesContent() {
         if (!isCancelled) setIsLoadingMessages(false)
       }
     }
+    void prepareChat(me, currentChatUser.id)
     void fetchMessages(true)
     syncChat.current = () => fetchMessages(false)
 
@@ -762,7 +766,7 @@ function MessagesContent() {
         const id = payload.payload?.id
         if (typeof id !== 'string') return
         const { data } = await supabase.from('messages').select('*').eq('id', id).maybeSingle()
-        const incomingMsg = data as Message | null
+        const incomingMsg = data ? await openRow(data as Message, me) : null
         if (!isCancelled && incomingMsg?.sender_id === currentChatUser.id && incomingMsg.receiver_id === currentUser.id && !goneIds.current.has(id)) {
           setMessages(prev => mergeMessage(prev, incomingMsg))
           setIsOtherUserTyping(false)
@@ -783,7 +787,8 @@ function MessagesContent() {
         const id = payload.payload?.id
         if (typeof id !== 'string' || !messagesRef.current.some(m => m.id === id)) return
         const { data } = await supabase.from('messages').select('*').eq('id', id).maybeSingle()
-        if (!isCancelled && data) putText(currentUser.id, currentChatUser.id, id, data.content, data.edited_at)
+        const m = data ? await openRow(data as Message, me) : null
+        if (!isCancelled && m) putText(me, currentChatUser.id, id, m.content, m.edited_at)
       })
       .on('broadcast', { event: 'typing' }, (payload) => {
         if (payload.payload?.senderId === currentChatUser.id) {
@@ -838,8 +843,10 @@ function MessagesContent() {
       .limit(back ? 1000 : CHAT_PAGE)
     loadingOlder.current = false
     if (error || !data || selectedUserRef.current?.id !== other) return
+    const rows = await openRows(data as Message[], currentUser.id)
+    if (selectedUserRef.current?.id !== other) return
     if (!back) setHasOlder(data.length === CHAT_PAGE)
-    setMessages(prev => [...data.reverse().filter(m => m.sender_id !== m.receiver_id && !prev.some(p => p.id === m.id)), ...prev])
+    setMessages(prev => [...rows.reverse().filter(m => m.sender_id !== m.receiver_id && !prev.some(p => p.id === m.id)), ...prev])
   }
 
   /** What the list of chats shows for one chat, here and in the copy this device opens with */
@@ -919,7 +926,7 @@ function MessagesContent() {
       // Only files that were uploaded for a chat: a message could also hold the link of one of your posts' photos
       for (const m of deleted) {
         const image = chatImage(m.content)
-        if (image?.includes(`/post_images/chat-${me}-`)) void removePicture(image)
+        if (image?.includes(`/post_images/chat-${me}-`) || image?.includes(`/chat_files/${me}-`)) void removePicture(image)
       }
     }
     const say = (ms: Message[]) => ms.length > 1 ? `${ms.length} messages` : chatImage(ms[0].content) ? 'photo' : 'message'
@@ -965,9 +972,16 @@ function MessagesContent() {
     const room = selectedUserRef.current?.id === other ? activeRoomChannelRef.current : null
     savingEdits.current.set(m.id, text)
     putText(me, other, m.id, text, new Date().toISOString())
-    void supabase.from('messages').update({ content: text }).eq('id', m.id).eq('sender_id', me).select('*').maybeSingle().then(({ data, error }) => {
+    const save = async () => {
+      try {
+        const locked = await seal(text, me, other)
+        const { data, error } = await supabase.from('messages').update({ content: locked }).eq('id', m.id).eq('sender_id', me).select('*').maybeSingle()
+        return { data, error: error ?? (data?.content === locked ? null : { message: 'not changed' }) }
+      } catch (err) { return { data: null, error: err as { message: string } } }
+    }
+    void save().then(({ data, error }) => {
       savingEdits.current.delete(m.id)
-      if (error || data?.content !== text) {
+      if (error || !data) {
         console.warn('Could not edit the message:', error?.message || 'the database did not allow it')
         putText(me, other, m.id, m.content, m.edited_at)
         const reason = moderationMessage(error)
@@ -1041,8 +1055,11 @@ function MessagesContent() {
           return failed(!navigator.onLine || /fetch|network/i.test(error?.message || ''))
         }
         saved(m.id, data)
-      } catch {
-        failed(true)
+      } catch (err) {
+        // Refused before it left this device (lib/chat-words.ts)
+        const refused = !!moderationMessage(err)
+        if (refused) explain(err)
+        failed(!refused)
       }
     }
     lastSend.current = lastSend.current.then(run, run)
@@ -1054,6 +1071,7 @@ function MessagesContent() {
     const other = row.receiver_id
     // Deleted while it was being sent
     if (goneIds.current.has(tempId)) return void deleteMessages([row])
+    tell('message', row.id, other)
     if (selectedUserRef.current?.id === other) {
       deliver(row)
       setMessages(prev => confirmMessage(prev, tempId, row))
@@ -1112,7 +1130,13 @@ function MessagesContent() {
 
     try {
       await checkPhoto(file)
-      const publicUrl = await uploadFile(supabase, 'post_images', currentUser.id, await shrinkImage(file), true)
+      const small = await shrinkImage(file)
+      let publicUrl: string
+      if (await willLock(currentUser.id, selectedUser.id)) {
+        const { file: locked, tail } = await sealPhoto(small)
+        publicUrl = await uploadFile(supabase, 'chat_files', currentUser.id, locked) + tail
+        havePhoto(publicUrl, tempUrl)
+      } else publicUrl = await uploadFile(supabase, 'post_images', currentUser.id, small, true)
       const finalContent = `[IMAGE]: ${publicUrl}`
 
       const { data: dbMsg, error: insertError } = await insertMessage(supabase, { sender_id: currentUser.id, receiver_id: selectedUser.id, content: finalContent }, replyTo)
@@ -1193,12 +1217,30 @@ function MessagesContent() {
     return [...users].sort((a, b) => at(b.id) - at(a.id))
   }, [users, latestMessages])
 
-  // Directory users matching search query (not already in active conversations)
-  const directoryMatches = searchQuery.trim() ? allProfiles.filter(p => 
-    p.id !== currentUser?.id &&
-    !users.some(u => u.id === p.id) &&
-    (p.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) || p.college?.toLowerCase().includes(searchQuery.toLowerCase()))
-  ) : []
+  // Students who match the search and have no chat yet
+  const nameTyped = tidyName(searchQuery)
+  useEffect(() => {
+    if (nameTyped.length < 2) return
+    let live = true
+    const t = setTimeout(async () => {
+      const people = await searchPeople(nameTyped, currentUser?.id).catch(() => null)
+      if (live && people) setFoundStudents({ q: nameTyped, people: people as Profile[] })
+    }, 300)
+    return () => { live = false; clearTimeout(t) }
+  }, [nameTyped, currentUser?.id])
+  const directoryMatches = nameTyped.length < 2 ? [] : foundStudents.people.filter(p =>
+    nameRank(p, nameTyped) < 9 && p.id !== currentUser?.id && !blocked.includes(p.id) && !users.some(u => u.id === p.id))
+
+  // Nobody to talk to yet: a few people to start with
+  const noChats = !isLoadingConvos && !!currentUser?.id && users.length === 0
+  useEffect(() => {
+    if (!noChats) return
+    let live = true
+    void loadPeople(currentUser.id, viewer?.college || '').then(p => {
+      if (live) setSayHi(pickPeople(currentUser.id, [], p).flatMap(g => g.people).slice(0, 5) as Profile[])
+    }, () => {})
+    return () => { live = false }
+  }, [noChats, currentUser?.id, viewer?.college])
 
   // The rows you can see without scrolling
   const onlineUsers = usePresence([
@@ -1258,6 +1300,8 @@ function MessagesContent() {
             )}
           </div>
         </div>
+
+        <PinCard uid={currentUser?.id} chats={users.length} onOpen={() => setShowSafety(true)} />
 
         {/* Continuous Conversation Stream & Directory Matches */}
         <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar pb-24 md:pb-4">
@@ -1333,6 +1377,10 @@ function MessagesContent() {
             </div>
           ) : null}
 
+          {secret.ready && !searchQuery.trim() && !isLoadingConvos && filteredUsers.length > 0 && (
+            <div className="px-4 py-4"><LockLine onClick={() => setShowSafety(true)}>How your messages are protected</LockLine></div>
+          )}
+
           {/* Directory Search Matches: Click to message any student */}
           {directoryMatches.length > 0 && (
             <div>
@@ -1367,7 +1415,12 @@ function MessagesContent() {
           )}
 
           {/* Empty Conversation State: Suggest popular students to message */}
-          {!isLoadingConvos && filteredUsers.length === 0 && directoryMatches.length === 0 && (
+          {!isLoadingConvos && !!searchQuery.trim() && filteredUsers.length === 0 && directoryMatches.length === 0 && (nameTyped.length < 2 || foundStudents.q === nameTyped) && (
+            <p className="px-8 py-14 text-center text-[15px] leading-5 text-[#536471] dark:text-[#8b98a5]">
+              {nameTyped.length < 2 ? 'Type at least two letters of a name.' : `No one called “${searchQuery.trim()}”. Check the spelling, or try their username.`}
+            </p>
+          )}
+          {!isLoadingConvos && !searchQuery.trim() && filteredUsers.length === 0 && (
             <div className="px-6 pt-10 pb-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
               {/* Floating chat bubbles */}
               <div className="relative w-[184px] h-[128px]" aria-hidden="true">
@@ -1395,10 +1448,10 @@ function MessagesContent() {
                 Write a message
               </button>
 
-              {allProfiles.length > 0 && (
+              {sayHi.length > 0 && (
                 <div className="mt-9 -mx-6">
                   <div className="px-6 pb-2 text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Students to say hi to</div>
-                  {allProfiles.slice(0, 5).map(profile => (
+                  {sayHi.map(profile => (
                     <button
                       key={profile.id}
                       onClick={() => startConversationWith(profile)}
@@ -1453,6 +1506,8 @@ function MessagesContent() {
             onRetry={retryMessage}
             onOpenImage={setSelectedImageModal}
             onDelete={askToDelete}
+            safe={secret.safe}
+            onSafety={() => setShowSafety(true)}
             onBlock={() => {
               if (!currentUser) return
               void hideUser('blocked', currentUser.id, selectedUser.id, selectedUser.full_name)
@@ -1481,8 +1536,8 @@ function MessagesContent() {
         open={isNewChatOpen}
         onClose={closeNewChat}
         viewerId={currentUser?.id}
+        college={viewer?.college || ''}
         recent={recentPeople}
-        students={allProfiles}
         onPick={startConversationWith}
       />
 
@@ -1492,7 +1547,7 @@ function MessagesContent() {
           onClick={() => setSelectedImageModal(null)}
           className="fixed inset-0 z-[205] bg-black/90 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
         >
-          <img src={smallImage(selectedImageModal, 2048)} alt="Shared photo" onClick={e => e.stopPropagation()} className="max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl" />
+          <ChatPhoto url={selectedImageModal} width={2048} waiting={<Loader2 className="w-7 h-7 animate-spin text-white" aria-label="Opening photo" />} alt="Shared photo" onClick={e => e.stopPropagation()} className="max-w-full max-h-[80vh] rounded-2xl object-contain shadow-2xl" />
           <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top,0px))] flex gap-2">
             {shownPhoto && (
               <button
@@ -1515,6 +1570,13 @@ function MessagesContent() {
           </div>
         </div>
       )}
+
+      <ChatSafety
+        uid={currentUser?.id}
+        open={showSafety}
+        onClose={() => setShowSafety(false)}
+        onOpened={() => { if (currentUser) { void syncList(currentUser.id); void syncChat.current?.() } }}
+      />
 
       <ConfirmSheet
         open={askingDelete}
