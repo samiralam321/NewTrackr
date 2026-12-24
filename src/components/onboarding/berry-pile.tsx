@@ -13,10 +13,12 @@ import { atRest, newBall, step, type World } from "@/components/onboarding/berry
 const CAST = ["grape", "ninja", "lemon", "astro", "cherry", "mint", "party", "kitty", "mango", "wizard", "peach", "sky", "blossom", "lime", "royal", "bubblegum", "blueberry", "dapper", "cozy", "luna", "pixel", "rosie"]
 
 export type PileHandle = {
-  /** Everyone jumps */
+  /** Everyone jumps, and goes on jumping until `gather` or `rest` */
   hop: () => void
-  /** Everyone is pulled into one point */
-  gather: (x: number, y: number) => void
+  /** Everyone flies into one point */
+  gather: (x: number, y: number, ms: number) => void
+  /** Back to lying around */
+  rest: () => void
 }
 
 /** Same pile every time for the same size: no surprises, no two alike next to each other */
@@ -27,7 +29,7 @@ function random(seed: number) {
 export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLElement | null>; top: RefObject<HTMLElement | null>; tag: string; ref?: Ref<PileHandle> }) {
   const layer = useRef<HTMLDivElement>(null)
   const [cast, setCast] = useState<{ name: string; r: number }[]>([])
-  const world = useRef<{ now: World | null; wake: () => void }>({ now: null, wake: () => {} })
+  const world = useRef<{ wake: () => void } & Partial<PileHandle>>({ wake: () => {} })
 
   // As many as fit in the space between the words and the floor
   useEffect(() => {
@@ -44,11 +46,9 @@ export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLEleme
   }, [floor, top])
 
   useImperativeHandle(ref, () => ({
-    hop: () => {
-      world.current.now?.balls.forEach((b, i) => { b.vy -= 520 + (i % 4) * 110; b.vx += ((i % 5) - 2) * 50 })
-      world.current.wake()
-    },
-    gather: (x, y) => { if (world.current.now) world.current.now.goal = { x, y }; world.current.wake() },
+    hop: () => world.current.hop?.(),
+    gather: (x, y, ms) => world.current.gather?.(x, y, ms),
+    rest: () => world.current.rest?.(),
   }), [])
 
   useEffect(() => {
@@ -66,14 +66,13 @@ export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLEleme
     const tagX = Math.max(tr, W / 2 - tw / 2), tagY = -tr - 40 - Math.floor(cast.length * 0.7) * 78
     const stick = Array.from({ length: n }, (_, i) => newBall(tagX + tr + i * gap, tagY - i * 9, tr, { tag: true }))
     balls.push(...stick)
-    const w: World = { balls, stick, gap, width: W, ground: 0, lean: 0, goal: null, held: null }
+    const w: World = { balls, stick, gap, width: W, ground: 0, lean: 0, held: null }
     const measure = () => {
       w.width = box.clientWidth
       w.ground = floor.current ? (floor.current.getBoundingClientRect().top - box.getBoundingClientRect().top) / pageZoom() - (w.width < 768 ? 10 : 0) : box.clientHeight
     }
     measure()
     const me = world.current
-    me.now = w
     let finger = { id: -1, moved: 0 }
 
     const draw = () => {
@@ -108,6 +107,40 @@ export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLEleme
       }
       box.style.opacity = "1"
     }
+    // On the way to the profile page the browser itself moves them, on the graphics chip: the page is being built
+    // at that moment, and anything drawn from here would stand still meanwhile
+    let moves: Animation[] = []
+    const everyone = [...nodes, label]
+    me.hop = () => {
+      if (!ready || moves.length) return
+      cancelAnimationFrame(raf)
+      raf = 1 // the pile stays as it is
+      w.held = null
+      // Tapped while they were still falling in: they land first
+      const air = everyone.map(el => el.style.transform), falling = !atRest(w)
+      for (let i = 0; i < 300 && !atRest(w); i++) step(w, 1 / 60)
+      draw()
+      const land = falling ? 360 : 0
+      const falls = falling ? everyone.map((el, i) => el.animate([{ transform: air[i] }, { transform: el.style.transform }], { duration: land, easing: "cubic-bezier(0.5,0,0.9,0.6)", fill: "forwards" })) : []
+      const hops = everyone.map((el, i) => {
+        const at = el.style.transform, up = `translate3d(0,${-(46 + (i % 4) * 22)}px,0) `
+        return el.animate([{ transform: at, easing: "cubic-bezier(0.2,0.7,0.4,1)" }, { transform: up + at, offset: 0.42, easing: "cubic-bezier(0.6,0,0.85,0.4)" }, { transform: at, offset: 0.84 }, { transform: at }], { duration: 620 + (i % 5) * 55, delay: land + (i % 3) * 35, iterations: Infinity })
+      })
+      moves = [...falls, ...hops]
+    }
+    me.gather = (x, y, ms) => {
+      const now = everyone.map(el => getComputedStyle(el).transform)
+      const was = moves
+      moves = everyone.map((el, i) => el.animate([{ transform: now[i], opacity: 1 }, { opacity: 1, offset: 0.75 }, { transform: `translate3d(${x - el.offsetWidth / 2}px,${y - el.offsetHeight / 2}px,0) scale(0.12)`, opacity: 0 }], { duration: ms * (0.8 + (i % 4) * 0.066), easing: "cubic-bezier(0.55,0,0.4,1)", fill: "forwards" }))
+      was.forEach(m => m.cancel())
+    }
+    me.rest = () => {
+      moves.forEach(m => m.cancel())
+      moves = []
+      raf = 0
+      me.wake()
+    }
+
     // Nobody falls in before all the pictures are there. Those still missing after a while show up when they arrive.
     Promise.all(nodes.map(el => (el as HTMLImageElement).decode().catch(() => {}))).then(start)
     const late = setTimeout(() => {
@@ -123,7 +156,7 @@ export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLEleme
     const point = (e: PointerEvent) => { const r = box.getBoundingClientRect(); return { x: (e.clientX - r.x) / z, y: (e.clientY - r.y) / z } }
     const down = (e: PointerEvent) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>("[data-ball],[data-tag]")
-      if (!el || w.goal) return
+      if (!el || moves.length) return
       e.preventDefault()
       const p = point(e)
       const b = el.hasAttribute("data-tag") ? stick.reduce((a, c) => (Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? c : a)) : balls[nodes.indexOf(el)]
@@ -162,6 +195,8 @@ export function BerryPile({ floor, top, tag, ref }: { floor: RefObject<HTMLEleme
     box.addEventListener("pointercancel", up)
     window.addEventListener("deviceorientation", tilt)
     return () => {
+      moves.forEach(m => m.cancel())
+      me.hop = me.gather = me.rest = undefined
       cancelAnimationFrame(raf)
       raf = 1 // nothing starts it again
       clearTimeout(late)

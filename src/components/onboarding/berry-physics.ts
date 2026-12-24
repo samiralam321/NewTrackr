@@ -12,22 +12,21 @@ export type World = {
   ground: number
   /** Sideways pull while the phone is tilted, as a share of the weight */
   lean: number
-  goal: { x: number; y: number } | null
   held: { b: Ball; x: number; y: number } | null
 }
 
 export const newBall = (x: number, y: number, r: number, more: Partial<Ball> = {}): Ball => ({ x, y, px: x, py: y, vx: 0, vy: 0, r, a: 0, spin: 0, tag: false, ...more })
 
-export const atRest = (w: World) => !w.held && !w.goal && w.balls.every(b => Math.abs(b.vx) + Math.abs(b.vy) < 14 && Math.abs(b.spin) < 0.12)
+export const atRest = (w: World) => !w.held && w.balls.every(b => Math.abs(b.vx) + Math.abs(b.vy) < 14 && Math.abs(b.spin) < 0.12)
 
 export function step(w: World, dt: number) {
-  const { balls, stick, gap, goal, held, lean, ground } = w, W = w.width, n = stick.length
+  const { balls, stick, gap, held, lean, ground } = w, W = w.width, n = stick.length
   // Always about 1/360 of a second, also when the phone draws slowly
   const STEPS = Math.max(1, Math.ceil(dt * 360))
   const h = dt / STEPS
   for (let s = 0; s < STEPS; s++) {
     // A name should be readable: a pill that leans too far tips over, towards the side it already leans to
-    if (!goal && n > 1) {
+    if (n > 1) {
       const dx = stick[n - 1].x - stick[0].x, dy = stick[n - 1].y - stick[0].y, l = Math.hypot(dx, dy) || 1
       const steep = Math.abs(dy / l) - 0.42
       if (steep > 0) {
@@ -36,14 +35,8 @@ export function step(w: World, dt: number) {
       }
     }
     for (const b of balls) {
-      if (goal) {
-        const dx = goal.x - b.x, dy = goal.y - b.y
-        b.vx += (dx * 70 - b.vx * 9) * h
-        b.vy += (dy * 70 - b.vy * 9) * h
-      } else {
-        b.vy += 2300 * h
-        b.vx += lean * 2300 * h
-      }
+      b.vy += 2300 * h
+      b.vx += lean * 2300 * h
       if (held?.b === b) { b.vx = (held.x - b.x) * 22; b.vy = (held.y - b.y) * 22 }
       const v = Math.hypot(b.vx, b.vy)
       if (v > 2600) { b.vx *= 2600 / v; b.vy *= 2600 / v }
@@ -52,32 +45,30 @@ export function step(w: World, dt: number) {
     }
     type Hit = { a: Ball; b: Ball | null; nx: number; ny: number; speed: number }
     const hits: Hit[] = []
-    if (!goal) {
-      for (let i = 0; i < balls.length; i++) {
-        const a = balls[i]
-        for (let j = i + 1; j < balls.length; j++) {
-          const b = balls[j]
-          if (a.tag && b.tag) continue
-          const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r
-          if (Math.abs(dx) > min || Math.abs(dy) > min) continue
-          const d = Math.hypot(dx, dy) || 0.01
-          if (d >= min) continue
-          const nx = dx / d, ny = dy / d, wa = b.r * b.r, wb = a.r * a.r, push = (min - d) / (wa + wb)
-          hits.push({ a, b, nx, ny, speed: (b.vx - a.vx) * nx + (b.vy - a.vy) * ny })
-          a.x -= nx * push * wa; a.y -= ny * push * wa
-          b.x += nx * push * wb; b.y += ny * push * wb
-        }
-        if (a.y + a.r > ground) { hits.push({ a, b: null, nx: 0, ny: -1, speed: -a.vy }); a.y = ground - a.r }
-        if (a.x < a.r) { hits.push({ a, b: null, nx: 1, ny: 0, speed: a.vx }); a.x = a.r }
-        if (a.x > W - a.r) { hits.push({ a, b: null, nx: -1, ny: 0, speed: -a.vx }); a.x = W - a.r }
+    for (let i = 0; i < balls.length; i++) {
+      const a = balls[i]
+      for (let j = i + 1; j < balls.length; j++) {
+        const b = balls[j]
+        if (a.tag && b.tag) continue
+        const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r
+        if (Math.abs(dx) > min || Math.abs(dy) > min) continue
+        const d = Math.hypot(dx, dy) || 0.01
+        if (d >= min) continue
+        const nx = dx / d, ny = dy / d, wa = b.r * b.r, wb = a.r * a.r, push = (min - d) / (wa + wb)
+        hits.push({ a, b, nx, ny, speed: (b.vx - a.vx) * nx + (b.vy - a.vy) * ny })
+        a.x -= nx * push * wa; a.y -= ny * push * wa
+        b.x += nx * push * wb; b.y += ny * push * wb
       }
-      // The pill stays straight: the line that fits its circles best, with the circles put back on it
-      let cx = 0, cy = 0, lx = 0, ly = 0
-      for (const b of stick) { cx += b.x / n; cy += b.y / n }
-      stick.forEach((b, i) => { const k = i - (n - 1) / 2; lx += (b.x - cx) * k; ly += (b.y - cy) * k })
-      const l = Math.hypot(lx, ly) || 1
-      stick.forEach((b, i) => { const k = (i - (n - 1) / 2) * gap; b.x = cx + (lx / l) * k; b.y = cy + (ly / l) * k })
+      if (a.y + a.r > ground) { hits.push({ a, b: null, nx: 0, ny: -1, speed: -a.vy }); a.y = ground - a.r }
+      if (a.x < a.r) { hits.push({ a, b: null, nx: 1, ny: 0, speed: a.vx }); a.x = a.r }
+      if (a.x > W - a.r) { hits.push({ a, b: null, nx: -1, ny: 0, speed: -a.vx }); a.x = W - a.r }
     }
+    // The pill stays straight: the line that fits its circles best, with the circles put back on it
+    let cx = 0, cy = 0, lx = 0, ly = 0
+    for (const b of stick) { cx += b.x / n; cy += b.y / n }
+    stick.forEach((b, i) => { const k = i - (n - 1) / 2; lx += (b.x - cx) * k; ly += (b.y - cy) * k })
+    const l = Math.hypot(lx, ly) || 1
+    stick.forEach((b, i) => { const k = (i - (n - 1) / 2) * gap; b.x = cx + (lx / l) * k; b.y = cy + (ly / l) * k })
     for (const b of balls) { b.vx = (b.x - b.px) / h; b.vy = (b.y - b.py) / h }
     for (const c of hits) {
       const { a, b, nx, ny } = c

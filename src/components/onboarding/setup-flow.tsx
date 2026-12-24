@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { usePathname, useRouter } from "next/navigation"
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types"
 import { Check, Loader2 } from "lucide-react"
 import { BerryPile, type PileHandle } from "@/components/onboarding/berry-pile"
 import { ProfilePass } from "@/components/onboarding/profile-pass"
@@ -20,12 +21,13 @@ import { FirstPost } from "@/components/onboarding/first-post"
 import { GuideBerry, ProgressGlyph } from "@/components/onboarding/setup-parts"
 import { callName, calm, findSpot, Headline, Leaves, PRIMARY, QUIET, Stage } from "@/components/onboarding/setup-stage"
 import { pageZoom } from "@/lib/layout-width"
+import { smallImage } from "@/lib/small-image"
 import { closeSetup, enterTour, hasOwnPhoto, nextStep, skipSetup, startSetup, useSetup, type Person, type SetupStep } from "@/lib/onboarding"
 import { onOverlayEntry, useBackToClose } from "@/lib/overlay-history"
 import { getUserHandle } from "@/lib/utils/user"
 
 /** How long the welcome takes to close around the photo */
-const IRIS_MS = 900
+const IRIS_MS = 720
 
 type Box = { x: number; y: number; w: number; h: number; r: number }
 export function SetupFlow() {
@@ -33,18 +35,22 @@ export function SetupFlow() {
   const [from, setFrom] = useState<Box | null>(null)
   const [leaving, setLeaving] = useState(false)
 
-  const arrive = useCallback((start: Box | null) => {
+  const [hold, setHold] = useState(false)
+
+  const arrive = useCallback((start: Box) => {
     setFrom(start)
+    setHold(true)
     setLeaving(true)
     enterTour()
-    setTimeout(() => setLeaving(false), IRIS_MS + 20)
   }, [])
+  const uncover = useCallback(() => setHold(false), [])
+  const gone = useCallback(() => { setHold(false); setLeaving(false) }, [])
 
   if (!person) return null
   return createPortal(
     <>
-      {stage === "tour" && <Tour from={from} />}
-      {(stage === "welcome" || leaving) && <Welcome key="welcome" person={person} leaving={leaving} onArrive={arrive} />}
+      {stage === "tour" && <Tour from={from} hold={hold} />}
+      {(stage === "welcome" || leaving) && <Welcome key="welcome" person={person} leaving={leaving} onArrive={arrive} onUncover={uncover} onGone={gone} />}
       {stage === "finish" && <Finish person={person} />}
     </>,
     document.body,
@@ -53,7 +59,13 @@ export function SetupFlow() {
 
 // Full screens -----------------------------------------------------------------------------------------------
 
-function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boolean; onArrive: (from: Box | null) => void }) {
+/** Runs `then` when what was just changed is really on the screen */
+function afterPaint(then: () => void) {
+  let id = requestAnimationFrame(() => { id = requestAnimationFrame(then) })
+  return () => cancelAnimationFrame(id)
+}
+
+function Welcome({ person, leaving, onArrive, onUncover, onGone }: { person: Person; leaving: boolean; onArrive: (from: Box) => void; /** The circle has nearly closed */ onUncover: () => void; onGone: () => void }) {
   const { setup } = useSetup()
   const [going, setGoing] = useState(false)
   const [late, setLate] = useState(false)
@@ -63,50 +75,84 @@ function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boole
   const top = useRef<HTMLDivElement>(null)
   const floor = useRef<HTMLDivElement>(null)
   const pile = useRef<PileHandle>(null)
+  const disc = useRef<HTMLDivElement>(null)
+  const spot = useRef<Box | null>(null)
   const again = !!setup?.did.length
   const name = callName(person)
+
+  // The profile page is fetched while the welcome is being read, so that it's there at the tap
+  const photo = person.avatar_url
+  useEffect(() => {
+    if (window.location.pathname === "/profile") return
+    router.prefetch("/profile", { kind: PrefetchKind.FULL })
+    const src = smallImage(photo, 384)
+    if (src) new Image().src = src
+  }, [router, photo])
 
   const go = () => {
     setLate(false)
     setGoing(true)
     pile.current?.hop()
-    startSetup()
-    if (pathname !== "/profile") {
+    // The hop is on screen first. It runs on the graphics chip, so building the page doesn't hold it up.
+    afterPaint(() => {
+      if (!root.current) return // Back was pressed in the same moment
+      startSetup()
+      if (pathname === "/profile") return
       // The step in the history that was made for this screen becomes the profile page
       if (onOverlayEntry()) router.replace("/profile")
       else router.push("/profile")
-    }
+    })
   }
 
-  // The profile page is on its way. As soon as the real photo is there, the whole stage closes around it.
+  // As soon as the real photo is there, the first step is put up behind this screen
   const step = setup?.step ?? "photo"
   useEffect(() => {
     if (!going || leaving) return
     const since = Date.now()
     const t = setInterval(() => {
-      if (Date.now() - since < 450) return // the jump is seen
+      if (Date.now() - since < 340) return // the jump is seen
       const el = window.location.pathname === "/profile" ? findSpot(step) : undefined
       if (el) {
         clearInterval(t)
         const b = el.getBoundingClientRect(), z = pageZoom()
-        const box = { x: b.x / z, y: b.y / z, w: b.width / z, h: b.height / z, r: b.height / z / 2 }
-        const cx = box.x + box.w / 2, cy = box.y + box.h / 2, stage = root.current
-        if (stage && !calm()) {
-          pile.current?.gather(cx, cy + stage.scrollTop)
-          const at = `${cx}px ${cy}px`, small = `circle(${Math.min(box.w, box.h) / 2}px at ${at})`
-          stage.animate([{ clipPath: `circle(140% at ${at})`, opacity: 1 }, { clipPath: small, opacity: 1, offset: 0.8 }, { clipPath: small, opacity: 0 }], { duration: IRIS_MS, easing: "cubic-bezier(0.65,0,0.25,1)", fill: "forwards" })
-        } else if (stage) stage.style.opacity = "0"
-        onArrive(box)
+        spot.current = { x: b.x / z, y: b.y / z, w: b.width / z, h: b.height / z, r: b.height / z / 2 }
+        onArrive(spot.current)
       } else if (Date.now() - since > 12000) {
+        pile.current?.rest()
         setGoing(false)
         setLate(true)
       }
-    }, 60)
+    }, 40)
     return () => clearInterval(t)
   }, [going, leaving, step, onArrive])
 
+  // Then the colour closes around it. A disc that only gets smaller: cutting the whole screen to a circle
+  // had to be painted again for every frame, which a cheap phone can't keep up with.
+  useEffect(() => {
+    const stage = root.current, round = disc.current, box = spot.current
+    if (!leaving || !stage || !round || !box) return
+    let over = false
+    const end = () => { if (!over) { over = true; onGone() } }
+    const late = setTimeout(end, 2600)
+    let near: ReturnType<typeof setTimeout> | undefined
+    const stop = afterPaint(() => {
+      if (calm()) { stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).finished.then(end, end); return }
+      const z = pageZoom(), W = window.innerWidth / z, H = window.innerHeight / z
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2
+      const size = 2 * Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 8, base = size / 4, small = Math.min(box.w, box.h) / base
+      Object.assign(round.style, { display: "block", width: `${base}px`, height: `${base}px`, left: `${cx - base / 2}px`, top: `${cy - base / 2}px` })
+      stage.style.backgroundColor = "transparent"
+      near = setTimeout(onUncover, IRIS_MS * 0.6)
+      pile.current?.gather(cx, cy + stage.scrollTop, IRIS_MS * 0.72)
+      round.animate([{ transform: "scale(4)", opacity: 1, easing: "cubic-bezier(0.6,0,0.2,1)" }, { transform: `scale(${small})`, opacity: 1, offset: 0.8 }, { transform: `scale(${small})`, opacity: 0 }], { duration: IRIS_MS, fill: "forwards" }).finished.then(end, end)
+    })
+    return () => { clearTimeout(late); clearTimeout(near); stop() }
+  }, [leaving, onUncover, onGone])
+
   return (
-    <Stage ref={root} leaving={leaving} onClose={skipSetup} className="is-welcome">
+    <Stage ref={root} leaving={leaving} onClose={skipSetup} className={`is-welcome ${going ? "is-going" : ""}`}>
+      <div ref={disc} aria-hidden="true" className="setup-disc fixed rounded-full pointer-events-none" />
+      {going && !leaving && <p role="status" className="setup-wait fixed inset-x-6 top-[30%] text-center text-[19px] font-semibold text-white">Opening your profile</p>}
       <div className="relative min-h-full flex flex-col md:items-center">
         <BerryPile ref={pile} top={top} floor={floor} tag={getUserHandle(person)} />
         <div className="setup-words relative pointer-events-none px-6 md:text-center pt-[max(3.25rem,calc(env(safe-area-inset-top)+2rem))] md:pt-[9svh]">
@@ -119,10 +165,7 @@ function Welcome({ person, leaving, onArrive }: { person: Person; leaving: boole
         <div className="flex-1 min-h-[132px] md:min-h-[210px] md:order-3" />
         <div ref={floor} className="w-full md:order-4" />
         <div className="setup-words setup-rise relative md:order-1 px-6 md:pt-9 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0 flex flex-col md:flex-row md:justify-center gap-1 md:gap-3" style={{ animationDelay: "560ms" }}>
-          <button type="button" onClick={go} disabled={going} className={PRIMARY}>
-            <span className={going ? "invisible" : ""}>{again ? "Continue" : "Let's get started"}</span>
-            {going && <Loader2 className="absolute inset-0 m-auto w-6 h-6 animate-spin" aria-label="Opening your profile" />}
-          </button>
+          <button type="button" onClick={go} disabled={going} className={PRIMARY}>{again ? "Continue" : "Let's get started"}</button>
           <button type="button" data-offline-ok onClick={skipSetup} className={QUIET}>Skip for now</button>
           {late && <p role="alert" className="text-center text-[15px] leading-5 font-semibold text-white">Your profile didn&apos;t load. Check your connection and try again.</p>}
         </div>
@@ -226,7 +269,7 @@ function outline({ x, y, w, h, r }: Box) {
   return all
 }
 
-function Tour({ from }: { from: Box | null }) {
+function Tour({ from, hold }: { from: Box | null; /** Still covered: its entrance waits */ hold: boolean }) {
   const { setup, person, cheer } = useSetup()
   const step = setup!.step
   const won = cheer === step
@@ -398,7 +441,7 @@ function Tour({ from }: { from: Box | null }) {
   const copy = copyFor(step, person!)
   const says = won ? CHEERS[step] : copy
   return (
-    <div ref={layer} role="dialog" aria-labelledby="setup-tip-title" aria-describedby="setup-tip-text" className="setup-tour fixed inset-0 z-[900] pointer-events-none overflow-hidden" style={{ opacity: from ? 1 : 0 }}>
+    <div ref={layer} data-hold={hold || undefined} role="dialog" aria-labelledby="setup-tip-title" aria-describedby="setup-tip-text" className="setup-tour fixed inset-0 z-[900] pointer-events-none overflow-hidden" style={{ opacity: from ? 1 : 0 }}>
       <div ref={hole} className="setup-hole absolute left-0 top-0">
         <span className={`absolute inset-0 rounded-[inherit] border-2 border-white ${won ? "" : "setup-ring"}`} />
         {won && (

@@ -22,6 +22,7 @@ let pendingHref: string | null = null
 let navigate: ((href: string) => void) | null = null
 let seq = 0
 let installed = false
+let listening = false
 
 const MARK = "__trackrOverlay"
 
@@ -88,7 +89,10 @@ export function installOverlayHistory(nav: (href: string) => void) {
   navigate = nav
   if (installed) return () => {}
   installed = true
-  window.addEventListener("popstate", onPopState)
+  // Added once and never taken off: the router redraws in the middle of a Back press, and a listener that was swapped
+  // at that moment would miss it. It does nothing while no overlay is open.
+  if (!listening) window.addEventListener("popstate", onPopState)
+  listening = true
   // Refreshing the page's data rewrites the current entry. With something open, it must still be known as the guard,
   // or it would be left behind as an empty step.
   const { history } = window
@@ -103,7 +107,6 @@ export function installOverlayHistory(nav: (href: string) => void) {
   return () => {
     installed = false
     if (history.replaceState === keepMark) history.replaceState = replace
-    window.removeEventListener("popstate", onPopState)
     document.removeEventListener("click", onClickCapture, true)
   }
 }

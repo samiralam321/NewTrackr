@@ -1101,7 +1101,11 @@ html.dim .tab-page { background: #15202b; }
 @media (max-width:767px) and (max-height:705px){.setup-passbox{zoom:0.57}}
 @media (max-width:767px) and (max-height:655px){.setup-screen{--cap2:37px}.setup-passbox{zoom:0.47}}
 .setup-words{transition:opacity 160ms ease}
-[data-leaving] .setup-words{opacity:0;animation:none}
+[data-leaving] .setup-words,.is-going .setup-words{opacity:0;animation:none;pointer-events:none}
+.setup-disc{display:none;background-color:color-mix(in oklab,var(--color-violet-600,#7c3aed) 88%,#12063a);will-change:transform}
+.setup-wait{animation:setup-rise 400ms ease-out 1100ms both}
+.setup-tour[data-hold] *{animation-play-state:paused!important}
+.setup-tour[data-hold] .setup-guide{visibility:hidden}
 @media (min-width:1024px) and (min-height:760px){:where(html:not(.phone-desktop-mode)) .setup-passbox{zoom:1.16}}
 html.phone-desktop-mode .setup-passbox{zoom:0.67}
 @keyframes setup-in{from{opacity:0}}
