@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
-import { CommentComposer, type ComposerHandle, type Me, type Target } from "@/components/comments/comment-composer"
+import { CommentComposer, draftKey, type ComposerHandle, type Me, type Target } from "@/components/comments/comment-composer"
 import { CommentList } from "@/components/comments/comment-list"
 import { EmbeddedQuoteCard } from "@/components/dashboard/embedded-quote-card"
 import { ImagePreviewModal } from "@/components/ui/image-preview-modal"
@@ -34,6 +34,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState<Target>(null)
   const [picture, setPicture] = useState<string | null>(null)
+  const [filled, setFilled] = useState(0) // the box reads its words when it is made
   const areaRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const composer = useRef<ComposerHandle>(null)
@@ -60,10 +61,11 @@ export function CommentsScreen({ me }: { me: Me | null }) {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const { post: p, replyTo, edit, write: typing } = (e as CustomEvent<OpenComments>).detail
+      const { post: p, replyTo, edit, write: typing, say } = (e as CustomEvent<OpenComments>).detail
       const id = typeof p === "string" ? p : p.id
       const known = (p as Post & { comments_count?: number }).comments_count
       wanted.current = id
+      if (say) try { if (!localStorage.getItem(draftKey(id))) { localStorage.setItem(draftKey(id), say); setFilled(n => n + 1) } } catch {}
       if (typeof p !== "string" && known !== undefined) seedCount(id, known)
       flushSync(() => {
         setPost(old => (typeof p !== "string" ? p : old?.id === id ? old : null))
@@ -207,7 +209,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
           {post && !missing && me && (
             <div className="pb-[env(safe-area-inset-bottom,0px)]">
               <CommentComposer
-                key={post.id}
+                key={`${post.id}${filled}`}
                 ref={composer}
                 post={post}
                 me={me}

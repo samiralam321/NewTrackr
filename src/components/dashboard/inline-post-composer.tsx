@@ -9,6 +9,7 @@ import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
+import { firstTag } from "@/lib/first-post"
 import { notifyMentions } from "@/lib/utils/mentions"
 import { useState, useRef, useEffect } from "react"
 import { 
@@ -472,7 +473,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
           content: finalContent,
           type: null,
           image_url: imageUrl,
-          tags: extractedTags,
+          tags: streakBefore && !streakBefore.last_post_date ? [firstTag(), ...extractedTags] : extractedTags,
           time_spent: null
         })
         .select(`

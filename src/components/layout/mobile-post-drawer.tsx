@@ -9,6 +9,7 @@ import { isPhoneLayout, pageZoom, layoutWidth } from "@/lib/layout-width"
 import { stillAvatar } from "@/lib/still-avatar"
 import { useBackToClose } from "@/lib/overlay-history"
 import { extractHashtags } from "@/lib/explore/trending"
+import { firstTag } from "@/lib/first-post"
 import { useState, useRef, useEffect, useMemo, useCallback } from "react"
 import { flushSync } from "react-dom"
 import Link from "next/link"
@@ -399,7 +400,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       const { data: insertedPost, error } = await supabase.from('posts').insert({
         user_id: user.id,
         content: finalPostContent,
-        tags: extractHashtags(finalPostContent),
+        tags: [...(streakBefore && !streakBefore.last_post_date ? [firstTag()] : []), ...extractHashtags(finalPostContent)],
         type: null,
         image_url: imageUrl
       }).select(`

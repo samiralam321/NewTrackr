@@ -1152,6 +1152,26 @@ html[data-setup] [data-profile-menu]{visibility:hidden}
 .setup-glyph{transition:fill-opacity 400ms ease}
 .setup-glyph.is-now{animation:setup-now 1.8s ease-in-out infinite}
 @keyframes setup-now{0%,100%{fill-opacity:0.28}50%{fill-opacity:0.7}}
+/* The first post, after the setup */
+.fp{--fp-cap:44px;--fp-top:7.25rem;--fp-gap:1.5rem}
+@media (max-width:767px) and (max-height:740px){.fp{--fp-cap:36px;--fp-top:5.6rem;--fp-gap:1.1rem}.fp-berry{width:46px;top:-41px}.fp-choices{gap:7px;margin-top:14px}.fp-choices>button{height:42px;padding-inline:14px;font-size:15px}}
+@media (max-width:767px) and (max-height:600px){.fp{--fp-cap:32px;--fp-top:3.6rem;--fp-gap:0.9rem}.fp-berry{display:none}.fp-choices>button{height:40px;padding-inline:12px}}
+@media (min-width:768px) and (max-height:480px){.fp>div:nth-child(2){padding-block:4rem 1rem}.fp>div:nth-child(3){padding-top:56px}.fp-berry{display:none}.fp-choices,.fp #setup-text{margin-top:10px}.fp-choices>button{height:40px}}
+@media (min-width:768px){:where(html:not(.phone-desktop-mode)) .fp{--fp-cap:58px}}
+@media (min-width:1024px){:where(html:not(.phone-desktop-mode)) .fp{--fp-cap:76px}}
+.fp h1{text-wrap:balance;word-spacing:0.07em}
+.fp-card{box-shadow:0 24px 44px -16px rgba(10,2,40,0.55)}
+.fp-under{opacity:0;transition:transform 480ms cubic-bezier(0.2,1.4,0.4,1),opacity 200ms ease}
+.fp-under.is-out{opacity:1;transform:translate3d(0,var(--down),0) rotate(var(--turn))}
+.fp-deal{animation:fp-deal 380ms cubic-bezier(0.16,1,0.3,1) both}
+@keyframes fp-deal{from{opacity:0.4;transform:translate3d(0,8px,0) scale(0.955) rotate(-1.6deg)}}
+.fp-live{animation:fp-live 760ms cubic-bezier(0.3,0,0.3,1) both}
+@keyframes fp-live{0%,100%{transform:none}18%{transform:scale(1.03,0.95)}52%{transform:translate3d(0,-20px,0) scale(0.985,1.02) rotate(-1.4deg)}80%{transform:scale(1.015,0.985)}}
+.fp-say{animation:fp-say 420ms ease-out both}
+@keyframes fp-say{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -8px 0 0)}}
+.fp-caret{display:inline-block;width:2px;height:1.15em;margin-left:2px;vertical-align:-0.2em;border-radius:2px;background:var(--color-violet-600,#7c3aed);animation:fp-caret 1.1s steps(1) infinite}
+@keyframes fp-caret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.fp-deal,.fp-live,.fp-say,.fp-caret{animation:none}.fp-under{transition:none}}
 @media (prefers-reduced-motion:reduce){.setup-screen,.setup-rise,.setup-letter,.setup-crew,.setup-swap,.setup-check,.setup-leap,.setup-beam,.setup-burst{animation-duration:1ms!important;animation-delay:0s!important}.setup-guide{transition:none}.setup-hop,.setup-cheer,.setup-leaf,.setup-ring::after,.setup-ring-violet::after,.setup-glyph.is-now{animation:none}}
 .zoom-slider{appearance:none;-webkit-appearance:none;height:40px;background:transparent;cursor:pointer;outline:none}
 .zoom-slider::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--color-violet-600,#7c3aed) var(--at),#cfd9de var(--at))}

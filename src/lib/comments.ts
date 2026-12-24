@@ -14,6 +14,7 @@ import { useSyncExternalStore } from "react"
 import type { Comment, Post, Profile } from "@/lib/supabase/types"
 import { createClient } from "@/lib/supabase/client"
 import { expireCache, mutateAllFeedCaches } from "@/lib/cache/client-cache"
+import { isFirstPost, markGreeted } from "@/lib/first-post"
 import { extractMentionHandles, notifyMentions } from "@/lib/utils/mentions"
 import { getUserHandle } from "@/lib/utils/user"
 
@@ -321,6 +322,7 @@ export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Pr
     parent_id: root ? parent!.id : null, root_id: root, profiles: me as Profile, sending: true,
   }))
   if (root) write(post.id, t => ({ expanded: { ...t.expanded, [root]: true } }))
+  if (isFirstPost(post as Post)) markGreeted(post.id)
   announce({ postId: post.id, delta: 1 })
 
   const row = { id, post_id: post.id, user_id: me.id, content: body, ...(root ? { parent_id: parent!.id } : {}) }
@@ -458,7 +460,7 @@ export function reveal(root: ParentNode | null, commentId?: string) {
 
 // ---- The comments screen, mounted once in the app layout ----
 
-export type OpenComments = { post: Post | string; replyTo?: ThreadComment; edit?: ThreadComment; write?: boolean }
+export type OpenComments = { post: Post | string; replyTo?: ThreadComment; edit?: ThreadComment; write?: boolean; /** Words to start with, unless something was typed before */ say?: string }
 
 /** Opens the conversation of a post (or of a post id) over whatever is on screen */
 export function openComments(post: Post | string, options: Omit<OpenComments, "post"> = {}) {

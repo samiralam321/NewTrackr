@@ -3,7 +3,7 @@ import { getCacheEntry, setCacheEntry } from '@/lib/cache/client-cache'
 
 export type TrendingTag = { tag: string; count: number }
 
-const INTERNAL_TAG = /^(quote|repost|pinned):/i
+const INTERNAL_TAG = /^(quote|repost|pinned|first):/i
 
 /** Normalises "#dsa", "DSA" or "#DSA" to "DSA" */
 export function normaliseTag(raw: string): string {

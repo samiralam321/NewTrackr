@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { CommentComposer, type ComposerHandle, type Target } from '@/components/comments/comment-composer'
 import { CommentList } from '@/components/comments/comment-list'
+import { FirstPostLine } from '@/components/dashboard/first-post-parts'
 import { openComments, reveal, seedCount, useThread, type ThreadComment } from '@/lib/comments'
 import { layoutWidth } from '@/lib/layout-width'
 import { stillAvatar } from '@/lib/still-avatar'
@@ -170,6 +171,7 @@ export function PostDetailClient({
 
       {/* Main Post Section */}
       <article className="px-4 py-4 border-b border-[#eff3f4] dark:border-[#2f3336]">
+        <FirstPostLine post={post} className="mb-2.5" />
         {/* Author Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3 min-w-0">

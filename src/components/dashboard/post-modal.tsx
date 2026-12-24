@@ -8,6 +8,7 @@ import { moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
+import { firstTag } from "@/lib/first-post"
 import { useState, useRef, useEffect } from "react"
 import { 
   X, 
@@ -541,7 +542,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
           content: finalContent,
           type: null,
           image_url: imageUrl,
-          tags: extractedTags,
+          tags: streakBefore && !streakBefore.last_post_date ? [firstTag(), ...extractedTags] : extractedTags,
           time_spent: null
         })
         .select(`

@@ -11,7 +11,7 @@ import { layoutWidth } from "@/lib/layout-width"
 import { getUserHandle } from "@/lib/utils/user"
 
 const EMOJIS = ["🔥", "💯", "👏", "😂", "❤️", "🙌", "💡", "🚀", "🎯", "🧠", "👀", "🤝", "📚", "💻", "🏆", "😅", "🤔", "✨", "💪", "🎉"]
-const draftKey = (postId: string) => `trackr_comment_draft:${postId}`
+export const draftKey = (postId: string) => `trackr_comment_draft:${postId}`
 type Person = Pick<Profile, "id" | "full_name" | "avatar_url" | "college"> & { username: string | null }
 export type Me = Pick<Profile, "id" | "full_name" | "avatar_url">
 
