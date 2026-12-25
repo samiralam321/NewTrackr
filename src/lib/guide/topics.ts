@@ -53,7 +53,7 @@ export const TOPICS: Topic[] = [
   {
     id: "post", q: "How do I write a post?",
     ask: ["write post", "create post", "make post", "new post", "how post", "add post", "share post", "post something", "post", "first post", "publish", "tweet"],
-    a: "Tap the pencil next to me. On a computer, use the Post button on the left or press C.\nYou can add a photo, a piece of code, emoji and people. If you close it halfway on your phone, the text is kept.",
+    a: "Tap the pencil next to me. On a computer, use the Post button on the left or press C.\nYou can add a photo, a piece of code, emoji and people. On your phone, the cross clears what you wrote. Going back keeps it for later.",
     go: [{ label: "Write a post", run: "compose" }],
     next: ["ideas", "photo", "code"],
   },

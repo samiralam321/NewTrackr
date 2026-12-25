@@ -10,7 +10,7 @@ import { AtSign, Image as ImageIcon, Repeat2, Smile, X } from 'lucide-react'
 import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
 import { createClient } from '@/lib/supabase/client'
 import type { Post, Profile } from '@/lib/supabase/types'
-import { announceRepostChange, setRepost } from '@/lib/reposts'
+import { announceRepostChange, openQuote, setRepost } from '@/lib/reposts'
 import { showToast } from '@/lib/toast'
 import { shrinkImage } from '@/lib/shrink-image'
 import { stillAvatar } from '@/lib/still-avatar'
@@ -106,7 +106,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
     box.style.height = `${box.scrollHeight}px`
   }, [text, open])
 
-  // What you typed is kept per post, so closing by accident loses nothing
+  // Kept per post while you write, so leaving with Back loses nothing. The cross clears it (`discard`)
   useEffect(() => {
     if (!open || !post) return
     const t = setTimeout(() => {
@@ -127,6 +127,19 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
     setOpen(false)
   }, [sending])
   useBackToClose(open, close)
+  // The cross means "I don't want this": the next quote starts empty. A wrong tap can be taken back
+  const discard = () => {
+    if (sending || !post) return
+    const was = { post, text, image }
+    close()
+    try { localStorage.removeItem(draftKey(post.id)) } catch {}
+    if (!text.trim() && !image) return
+    showToast({ text: 'Quote cleared', tone: 'plain', action: { label: 'Undo', onClick: () => {
+      try { localStorage.setItem(draftKey(was.post.id), was.text) } catch {}
+      openQuote(was.post)
+      setImage(was.image)
+    } } })
+  }
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
@@ -268,7 +281,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
       >
         <div ref={areaRef} className="absolute inset-x-0 top-0 h-full md:relative md:h-auto md:max-h-[86vh] flex flex-col">
           <div className="relative flex items-center justify-between pl-2 pr-4 h-14 shrink-0">
-            <button type="button" onClick={close} aria-label="Close (your text is kept as a draft)" className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
+            <button type="button" onClick={discard} aria-label="Close and clear" className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
               <X className="w-[22px] h-[22px]" />
             </button>
             <button

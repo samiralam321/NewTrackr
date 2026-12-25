@@ -218,7 +218,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const previewUrl = useMemo(() => (imageFile ? URL.createObjectURL(imageFile) : null), [imageFile])
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
 
-  // Keep a draft, like X: closing the composer never loses what you typed
+  // Kept while you write, so leaving with Back or closing the app loses nothing. The cross clears it (`discard`)
   useEffect(() => {
     if (!isOpen) return
     const t = setTimeout(() => {
@@ -304,7 +304,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
 
 
-  // Closing keeps the text as a draft; only the attachments are dropped
+  // Back closes it and keeps the text; only the attachments are dropped
   const handleClose = () => {
     if (isSubmitting) return
     getEditor()?.blur()
@@ -312,6 +312,22 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setHelping(false)
     setMentionQuery(null)
     setIsOpen(false)
+  }
+
+  // The cross means "I don't want this": the next post starts empty. A wrong tap can be taken back
+  const discard = () => {
+    if (isSubmitting) return
+    const was = { content, imageFile, attachedSnippet }
+    handleClose()
+    try { localStorage.removeItem(DRAFT_KEY) } catch {}
+    if (!plainText.trim() && !imageFile && !attachedSnippet) return
+    showToast({ text: "Post cleared", tone: "plain", action: { label: "Undo", onClick: () => {
+      resetForm()
+      setContent(was.content)
+      setImageFile(was.imageFile)
+      setAttachedSnippet(was.attachedSnippet)
+      show()
+    } } })
   }
 
   // Phone Back closes the code editor first, then the composer (the draft is kept)
@@ -553,9 +569,9 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
           {/* Top bar: close, then Post */}
           <div className="relative flex items-center justify-between pl-2 pr-4 h-14 shrink-0">
             <button
-              onClick={handleClose}
+              onClick={discard}
               className="w-11 h-11 rounded-full flex items-center justify-center text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/5 dark:active:bg-white/10 transition-colors"
-              aria-label="Close (your text is kept as a draft)"
+              aria-label="Close and clear"
             >
               <X className="w-[23px] h-[23px]" strokeWidth={2} />
             </button>
