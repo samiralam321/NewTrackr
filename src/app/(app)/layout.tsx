@@ -19,6 +19,8 @@ import { AfterOpen } from "@/components/layout/after-open"
 import { OfflineStatus } from "@/components/pwa/offline-status"
 import { Snowfall } from "@/components/settings/snowfall"
 import { SetupRoot } from "@/components/onboarding/setup-root"
+import { GuideRoot } from "@/components/guide/guide-root"
+import { aiReady } from "@/lib/ai/model"
 import { TabKeeper } from "@/components/layout/tab-keeper"
 import { Suspense } from "react"
 
@@ -38,7 +40,7 @@ export default async function AppLayout({
   return (
     <div data-app-shell="" className="w-full h-screen h-[100dvh] overflow-hidden bg-white dark:bg-[#000000] text-[#0f1419] dark:text-[#e7e9ea] transition-colors duration-300 pb-16 md:pb-0 flex justify-center">
       <PresenceProvider userId={user?.id}>
-      <ViewerProvider profile={profile}>
+      <ViewerProvider profile={profile} ai={aiReady()}>
         <div className="w-full max-w-[1300px] xl:max-w-[1375px] flex h-full mx-auto justify-center">
           <div className="hidden md:block shrink-0">
             <Sidebar profile={profile} />
@@ -63,6 +65,7 @@ export default async function AppLayout({
         <OfflineStatus />
         <Snowfall />
         <SetupRoot />
+        <GuideRoot />
       </ViewerProvider>
       </PresenceProvider>
     </div>

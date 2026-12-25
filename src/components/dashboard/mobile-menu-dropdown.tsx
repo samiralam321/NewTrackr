@@ -12,6 +12,8 @@ import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { turnOffPush } from "@/lib/push/client"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
+import { JamunIcon } from "@/components/guide/jamun"
+import { askJamun } from "@/lib/guide/open"
 import { LogoutModal } from "@/components/auth/logout-modal"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel, getCurrentStreak } from "@/lib/utils/streak"
@@ -116,6 +118,14 @@ export function MobileMenuDropdown({ profile }: { profile?: any }) {
 
                   <div className="mx-5 my-2 border-t border-[#eff3f4] dark:border-[#2f3336]" />
 
+                  <button
+                    data-offline-ok
+                    onClick={() => { setIsOpen(false); askJamun() }}
+                    className="w-full flex items-center gap-4 px-5 h-12 text-[16px] font-semibold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+                  >
+                    <JamunIcon className="w-5 h-5" />
+                    Ask Jamun
+                  </button>
                   <button
                     onClick={() => { setIsContactOpen(true); setIsOpen(false) }}
                     className="w-full flex items-center gap-4 px-5 h-12 text-[16px] font-semibold text-[#0f1419] dark:text-[#e7e9ea] active:bg-black/[0.04] dark:active:bg-white/[0.06]"

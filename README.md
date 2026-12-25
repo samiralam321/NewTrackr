@@ -66,6 +66,11 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 - A short setup for your photo, banner, bio and college
 - Help with your first post: three taps, then edit it as you like
 
+**Jamun, the guide**
+- A small berry on the post button who answers questions about Trackr and takes you to the right screen
+- Knows the app by heart, also offline. With an AI key, other questions work too
+- Writes along in the post box: from a few words to a post, or fix, shorten, clear up and translate your own text. You always see it first
+
 **Streaks and badges**
 - Post every day to grow your streak
 - 5 days earns the Blue Tick, 30 days the Golden Tick, 100 days the Diamond Tick
@@ -167,6 +172,7 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Admin jobs. Keep it on the server only |
 | `ADMIN_SECRET_KEY`, `CRON_SECRET` | Optional | Protect the admin and sync endpoints |
 | `FEED_SOURCES` | Optional | Extra public feeds for Opportunities, comma separated. Keep it on the server only |
+| `GROQ_API_KEY` | Optional | Turns on writing help and AI answers. A free key from console.groq.com. Keep it on the server only |
 | `PUSH_SECRET` | Optional | Turns on phone notifications. Any random text of 24 characters or more. Keep it on the server only |
 | `RESEND_API_KEY`, `CONTACT_CREATOR_EMAIL` | Optional | Send contact form messages by email |
 

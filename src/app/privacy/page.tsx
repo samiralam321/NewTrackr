@@ -4,7 +4,7 @@ export const metadata = { title: "Privacy Policy" }
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 24, 2026">
+    <LegalPage title="Privacy Policy" updated="December 25, 2026">
       <p>
         Trackr is a community where students share their learning progress. This page explains what we
         collect, why, and the choices you have.
@@ -18,6 +18,7 @@ export default function PrivacyPage() {
         <li><strong>Messages</strong>: direct messages are visible only to you and the person you message. Once you have both opened the current version of Trackr, texts and photos are end-to-end encrypted: we store only the locked version. Older messages are not. We can still see who wrote to whom and when.</li>
         <li><strong>Phone notifications</strong>: if you turn them on, an address for your device, used only to send them. Turning them off deletes it.</li>
         <li><strong>Daily Arena</strong>: your answers, score and time for each challenge. Scores appear on the leaderboard.</li>
+        <li><strong>Writing help and Jamun</strong>: when you ask for help with a post, or ask Jamun something he has no ready answer for, that text is sent to Groq, a company that runs open AI models, to write the answer. Your name and account are not sent with it. Common answers are kept for a week, without a name.</li>
         <li><strong>Usage analytics</strong>: anonymous page-view statistics (no advertising trackers).</li>
       </ul>
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useRef } from "react"
+import { useEffect, useLayoutEffect, useMemo, useState, useRef, useSyncExternalStore } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { 
   Bell, 
@@ -47,15 +47,21 @@ const TABS: { id: FilterTab; label: string }[] = [
   { id: 'mentions', label: 'Mentions' },
 ]
 
+const noChange = () => () => {}
+
 export default function NotificationsPage() {
   const router = useRouter()
-  const [notifications, setNotifications] = useState<GroupedNotification[]>(() => {
-    return getCachedNotifications() || []
-  })
-  const [loading, setLoading] = useState(() => {
-    const cached = getCachedNotifications()
-    return !cached || cached.length === 0
-  })
+  // Coming from another page, the list saved on this device is there in the first picture. When the page itself is
+  // loaded, the server has drawn it without that list, so it follows right after.
+  const live = useSyncExternalStore(noChange, () => true, () => false)
+  const [notifications, setNotifications] = useState<GroupedNotification[]>(() => (live && getCachedNotifications()) || [])
+  const [loading, setLoading] = useState(() => !notifications.length)
+  useLayoutEffect(() => {
+    const saved = getCachedNotifications()
+    if (!saved?.length) return
+    setNotifications(prev => (prev.length ? prev : saved)) // eslint-disable-line react-hooks/set-state-in-effect -- only readable in the browser
+    setLoading(false)
+  }, [])
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const barRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()

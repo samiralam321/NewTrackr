@@ -24,10 +24,13 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
+import { JamunIcon } from "@/components/guide/jamun"
+import { WriteHelp } from "@/components/guide/write-help"
+import { useAi } from "@/components/layout/viewer-context"
+import { showToast } from "@/lib/toast"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
-import { showToast } from "@/lib/toast"
 import { getBadgeLevel, postedNote } from "@/lib/utils/streak"
 
 interface PostModalProps {
@@ -95,6 +98,15 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
   imagePreviewRef.current = imagePreview
 
   const supabase = createClient()
+  const ai = useAi()
+  const [helping, setHelping] = useState(false) // Jamun writes along
+  const useIdea = (text: string) => {
+    const was = content
+    setContent(text)
+    setHelping(false)
+    textareaRef.current?.focus()
+    if (was.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => setContent(was) } })
+  }
 
   // Reset all temporary composer form state and revoke preview URLs
   const resetForm = () => {
@@ -742,6 +754,8 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
               {attachedSnippet && (
                 <SnippetAttachment snippet={attachedSnippet} onEdit={() => setIsCodeModalOpen(true)} onRemove={() => setAttachedSnippet(null)} className="mt-2.5 mb-1.5" />
               )}
+
+              {helping && <WriteHelp text={content} onUse={useIdea} onClose={() => { setHelping(false); textareaRef.current?.focus() }} className="mt-11" />}
             </div>
           </div>
 
@@ -839,6 +853,19 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
               >
                 <Code2 className="w-[19px] h-[19px]" />
               </button>
+
+              {ai && (
+                <button
+                  type="button"
+                  onClick={() => setHelping(v => !v)}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${helping ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
+                  title="Writing help"
+                  aria-label="Writing help"
+                  aria-expanded={helping}
+                >
+                  <JamunIcon className="w-[21px] h-[21px]" />
+                </button>
+              )}
             </div>
 
             {/* Right: Submit Button */}

@@ -66,6 +66,7 @@ function decode(s: string): string {
 
 function htmlToLines(html: string): string[] {
   return decode(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""))
+    .replace(/[\u{1D400}-\u{1D7FF}]+/gu, t => t.normalize("NFKC")) // letters made to look bold: "𝗥𝗼𝗹𝗲: Intern"
     .split("\n")
     .flatMap(l => l.split(/\s+\|\s+(?=[A-Z][a-z]+\s*:)/)) // "Salary: ... | Location: Remote"
     .map(l => l.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").replace(/\s+/g, " ").trim())
@@ -114,7 +115,7 @@ function parsePage(html: string, handle: string): Post[] {
 const CHATTER = /^#|^only \d+ days? left|^last \d+ days?|join (our|my|the)|communit(y|ies)|do share|please share|share (this|with)|linktr\.ee|t\.me\/|whatsapp|telegram|instagram|youtube|subscribe|follow (us|me)|few (hours|days) left|https?:\/\//i
 
 // Not a job but a referral business: hourly "AI trainer" gigs shared for the bonus, paid courses, resume services
-const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate|mass hiring|groimon)\b/i
+const GIG = /\b(micro ?1|mercor|outlier|alignerr|data ?annotation)\b|referral link|my referrals|\$\s?\d+[^\n]{0,24}(\/|per)\s*(hour|hr)\b|\b(enroll now|course fee|placement guarantee|resume review|1:1 (session|mentorship)|topmate|mass hiring|groimon|free webinar|complete (your|ur) profile)\b/i
 const NOT_ENTRY_LEVEL = /\b(senior|sr|staff|principal|lead|manager|director|architect|ph\.? ?d|post-?doc)\b/i
 
 const TITLE_KEYS = ["role", "position", "job title", "program", "programme", "program name", "challenge", "challenge name", "hackathon", "hackathon name", "contest", "contest name", "competition", "competition name", "quiz", "quiz name", "event", "event name", "scholarship", "scholarship name", "fellowship", "internship"]
@@ -147,7 +148,7 @@ function splitJobs(post: Post): Post[] {
     const url = raw.match(HAS_LINK)?.[0]
     const label = raw.slice(0, url ? raw.indexOf(url) : undefined).replace(/[\s:–-]+$/, "")
     if (!url || NOT_APPLY.test(url)) return void rest.push(raw)
-    const own = /^\W*(apply|registration|register|job|direct)?\s*(here|now|link)?\W*(link)?$/i.test(label) || /\b(apply|link)\b/i.test(label)
+    const own = /^\W*(join|click|visit)\b/i.test(label) || /^\W*(apply|registration|register|job|direct)?\s*(here|now|link)?\W*(link)?$/i.test(label) || /\b(apply|link)\b/i.test(label)
     const title = own ? (post.lines[i - 1]?.match(/^\d+[.)]\s*(.{4,90})$/)?.[1] ?? "") : label.replace(/^\d+[.)]\s*/, "")
     if (title.length >= 4) jobs.push({ title, url })
     else rest.push(raw)
@@ -184,6 +185,8 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
     post.links.find(l => /^https?:\/\//.test(l) && !NOT_APPLY.test(l))
   if (!found || NOT_APPLY.test(found)) return null
   const applyUrl = withoutTracking(found)
+  // The post says "Software Engineer", the address says for whom: .../software-engineer-phd-early-career
+  if (/[-_/]ph-?d[-_/]/i.test(applyUrl)) return null
 
   const company = spelled(get("company", "company name", "organisation", "organization", "organizer") || "")
   const role = get(...TITLE_KEYS)
@@ -229,6 +232,7 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
   const remote = /remote|online|work from home|wfh/i.test(location || "")
   const mode: OpportunityMode = remote || !location ? (category === "Internships" || category === "Jobs" ? "Hybrid" : "Online") : "Offline"
   const batches = get(...WHO_KEYS)
+  const degree = get("qualification", "qualifications", "education")
   let rewards = get("rewards", "prizes", "prize", "prize pool")
   const perks = rewards ? [] : lines.filter(l => /^[•▪●*-]\s*\S/.test(l) && !CHATTER.test(l)).map(l => l.replace(/^[•▪●*-]\s*/, ""))
   if (!rewards && perks.length) rewards = perks.find(l => /₹|\$|inr|cash|lakh/i.test(l)) || perks[0]
@@ -238,9 +242,10 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
   const ageDays = (Date.now() - posted.getTime()) / DAY
   const id = publicId(handle, post.id.split("/")[1])
   const who = batches?.replace(/\s*Graduates?\b/i, " graduates").replace(/^Open for /i, "").trim()
-  const summary = [who && `For ${who.replace(/^All\b/, "all")}`, duration && `Duration: ${duration}`, location && `Location: ${location}`].filter(Boolean)
+  const summary = [who && `For ${who.replace(/^All\b/, "all")}`, !who && degree && `Needs: ${degree}`, duration && `Duration: ${duration}`, location && `Location: ${location}`].filter(Boolean)
   const details = [
     who && `Who can apply: ${who}`,
+    degree && `Qualification: ${degree}`,
     location && `Location: ${location}`,
     duration && `Duration: ${duration}`,
     pay && `Pay: ${pay}`,
@@ -261,7 +266,7 @@ function toOpportunity(post: Post, handle: string): Opportunity | null {
     application_url: applyUrl,
     location: location || (category === "Internships" || category === "Jobs" ? "India" : "Online"),
     mode,
-    eligibility: batches || "Check the listing for eligibility.",
+    eligibility: batches || degree || "Check the listing for eligibility.",
     skills: [],
     prize_pool: rewards || null,
     stipend: pay || null,

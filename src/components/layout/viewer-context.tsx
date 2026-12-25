@@ -7,11 +7,15 @@ import { MobileMenuDropdown } from "@/components/dashboard/mobile-menu-dropdown"
 type ViewerProfile = any
 
 const ViewerContext = createContext<ViewerProfile>(null)
+const AiContext = createContext(false)
 
 /** The signed-in person's profile, available to every page inside the app layout. */
-export function ViewerProvider({ profile, children }: { profile: ViewerProfile; children: React.ReactNode }) {
-  return <ViewerContext.Provider value={profile}>{children}</ViewerContext.Provider>
+export function ViewerProvider({ profile, ai = false, children }: { profile: ViewerProfile; ai?: boolean; children: React.ReactNode }) {
+  return <ViewerContext.Provider value={profile}><AiContext.Provider value={ai}>{children}</AiContext.Provider></ViewerContext.Provider>
 }
+
+/** Is there an AI on the server (lib/ai/model.ts)? Without one, writing help is not offered. */
+export const useAi = () => useContext(AiContext)
 
 export function useViewer() {
   return useContext(ViewerContext)

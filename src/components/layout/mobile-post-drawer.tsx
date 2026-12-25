@@ -23,6 +23,11 @@ import { useShownPath } from "@/lib/nav/tabs"
 import { updateUserStreakAndBadge, getStreakSnapshot, getStreakStatus, plural, postedNote } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
+import { JamunPerch } from "@/components/guide/jamun-perch"
+import { JamunIcon } from "@/components/guide/jamun"
+import { WriteHelp } from "@/components/guide/write-help"
+import { useAi } from "@/components/layout/viewer-context"
+import { showToast } from "@/lib/toast"
 import { shrinkImage } from "@/lib/shrink-image"
 
 const PROMPTS = [
@@ -44,6 +49,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [showEmojis, setShowEmojis] = useState(false)
+  const ai = useAi()
+  const [helping, setHelping] = useState(false) // Jamun writes along
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false)
   const [attachedSnippet, setAttachedSnippet] = useState<CodeSnippetData | null>(null)
   // Built in a quiet moment after the page has loaded, then kept: a tap only has to slide it in
@@ -228,6 +235,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setImageFile(null)
     setAttachedSnippet(null)
     setShowEmojis(false)
+    setHelping(false)
     setError(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -261,7 +269,12 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // "Post to feed" from elsewhere in the app (e.g. Daily Arena results) opens this composer pre-filled
   const openWithRef = useRef<(text: string) => void>(() => {})
   useEffect(() => {
-    openWithRef.current = (text: string) => { resetForm(); setContent(text); show() }
+    openWithRef.current = (text: string) => {
+      if (!text) return openComposer() // just the composer, with the draft that was left in it
+      resetForm()
+      setContent(text)
+      show()
+    }
   })
   useEffect(() => {
     const onCompose = (e: Event) => {
@@ -296,6 +309,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     if (isSubmitting) return
     getEditor()?.blur()
     setShowEmojis(false)
+    setHelping(false)
     setMentionQuery(null)
     setIsOpen(false)
   }
@@ -303,6 +317,24 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   // Phone Back closes the code editor first, then the composer (the draft is kept)
   useBackToClose(isOpen && !isCodeModalOpen, handleClose)
   useBackToClose(isCodeModalOpen, () => setIsCodeModalOpen(false))
+
+  useBackToClose(helping && isOpen, () => setHelping(false))
+
+  // His suggestion takes the place of the text, and can be taken back
+  const caretToEnd = () => requestAnimationFrame(() => {
+    const editor = getEditor()
+    if (!editor) return
+    editor.focus({ preventScroll: true })
+    window.getSelection()?.selectAllChildren(editor)
+    window.getSelection()?.collapseToEnd()
+  })
+  const useIdea = (text: string) => {
+    const was = content
+    setContent(text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
+    setHelping(false)
+    caretToEnd()
+    if (plainText.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => { setContent(was); caretToEnd() } } })
+  }
 
   const handlePasteImage = (file: File) => {
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg', 'image/gif']
@@ -474,7 +506,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
   return (
     <>
-      {/* Floating compose button, like X */}
+      {/* Floating compose button, like X, with Jamun sitting on it: ask him anything about Trackr */}
+      {!hideFab && <JamunPerch phone place="md:hidden fixed right-3 bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))]" back="z-[39]" front="z-[41]" />}
       {!hideFab && <button
         onClick={openComposer}
         data-compose-fab=""
@@ -531,7 +564,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
           {/* Writing area */}
           <div
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 flex flex-col"
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 flex flex-col ${helping ? 'pb-14' : 'pb-4'}`}
             onClick={e => { if (e.target === e.currentTarget) getEditor()?.focus() }}
           >
             <div className="composer-rise flex items-center gap-3 pt-1">
@@ -647,9 +680,17 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             </div>
           )}
 
+          {helping && <WriteHelp text={plainText} onUse={useIdea} onClose={() => { setHelping(false); caretToEnd() }} className="shrink-0 px-3 pb-3" />}
+
           {/* Starters, within reach of the thumb, while the box is empty */}
-          {!plainText.trim() && !imageFile && !attachedSnippet && !showEmojis && mentionQuery === null && (
+          {!plainText.trim() && !imageFile && !attachedSnippet && !showEmojis && !helping && mentionQuery === null && (
             <div className="composer-rise composer-chips shrink-0 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3" style={{ '--i': 2 } as React.CSSProperties}>
+              {ai && (
+                <button type="button" onMouseDown={keepFocus} onClick={() => setHelping(true)} className="shrink-0 h-9 pl-2.5 pr-3.5 rounded-full bg-violet-600 flex items-center gap-1.5 text-[14px] font-semibold text-white active:bg-violet-700 transition-colors">
+                  <JamunIcon className="w-[18px] h-[18px]" />
+                  Write it for me
+                </button>
+              )}
               {PROMPTS.map(({ text, icon: Icon }) => (
                 <button
                   key={text}
@@ -681,7 +722,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               <button type="button" onPointerDown={keepFocus} onClick={() => setIsCodeModalOpen(true)} className={tool(!!attachedSnippet)} aria-label="Add code snippet">
                 <Code2 className="w-5 h-5" strokeWidth={2} />
               </button>
-              <button type="button" onPointerDown={keepFocus} onClick={() => setShowEmojis(v => !v)} className={tool(showEmojis)} aria-label="Emoji" aria-expanded={showEmojis}>
+              <button type="button" onPointerDown={keepFocus} onClick={() => { setShowEmojis(v => !v); setHelping(false) }} className={tool(showEmojis)} aria-label="Emoji" aria-expanded={showEmojis}>
                 <Smile className="w-5 h-5" strokeWidth={2} />
               </button>
               <button type="button" onPointerDown={keepFocus} onClick={startMention} className={tool(mentionQuery !== null)} aria-label="Mention someone">
@@ -690,6 +731,11 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               <button type="button" onPointerDown={keepFocus} onClick={toggleBold} className={tool(false)} aria-label="Bold">
                 <Bold className="w-5 h-5" strokeWidth={2.4} />
               </button>
+              {ai && (
+                <button type="button" onPointerDown={keepFocus} onClick={() => { setShowEmojis(false); setHelping(v => !v) }} className={tool(helping)} aria-label="Writing help" aria-expanded={helping}>
+                  <JamunIcon className="w-[22px] h-[22px]" />
+                </button>
+              )}
             </div>
 
             {/* Character ring, like X: the number only shows near the limit */}

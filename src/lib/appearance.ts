@@ -31,6 +31,11 @@ export function readSnow(): boolean {
   return get("trackr-snow") === "1"
 }
 
+/** Jamun, the berry on the pencil (components/guide). He is there unless someone sent him away. */
+export function readJamun(): boolean {
+  return get("trackr-jamun") !== "0"
+}
+
 /** Put the saved accent and Dim on <html>. Marketing and auth pages keep the brand look. */
 export function applyAppearanceClasses(lightOnly: boolean) {
   const root = document.documentElement
@@ -54,6 +59,11 @@ export function saveBackground(bg: Background) {
 }
 export function saveSnow(on: boolean) {
   set("trackr-snow", on ? "1" : "0")
+  window.dispatchEvent(new Event("trackr:appearance"))
+}
+
+export function saveJamun(on: boolean) {
+  set("trackr-jamun", on ? "1" : "0")
   window.dispatchEvent(new Event("trackr:appearance"))
 }
 

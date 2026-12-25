@@ -50,10 +50,20 @@ const SITES: Record<string, string> = {
   "zebra technologies": "zebra.com", zebra: "zebra.com", flywire: "flywire.com", nasdaq: "nasdaq.com", truefoundry: "truefoundry.com", "hevo data": "hevodata.com",
   kodo: "kodo.com", temple: "temple.com", coaldev: "coaldev.com", maplecare: "maplecare.ai", rapidclaims: "rapidclaims.ai", isro: "isro.gov.in", drdo: "drdo.gov.in", gitlab: "gitlab.com", codechef: "codechef.com",
   codeforces: "codeforces.com", leetcode: "leetcode.com",
+  flex: "flex.com", flextronics: "flex.com", oaknorth: "oaknorth.co.uk", "vistance networks": "vistancenetworks.com", teleperformance: "tp.com", genpact: "genpact.com", exl: "exlservice.com",
+  mphasis: "mphasis.com", coforge: "coforge.com", virtusa: "virtusa.com", ust: "ust.com", birlasoft: "birlasoft.com", "standard chartered": "sc.com", "ntt data": "nttdata.com", dxc: "dxc.com",
+  kyndryl: "kyndryl.com", unisys: "unisys.com", "syneos health": "syneoshealth.com", gsk: "gsk.com", unilever: "unilever.com", "hindustan unilever": "unilever.com", nestle: "nestle.com", pepsico: "pepsico.com",
+  "procter gamble": "pg.com", "p g": "pg.com", ajio: "ajio.com", "tata motors": "tatamotors.com", mahindra: "mahindra.com", "mahindra mahindra": "mahindra.com", "l t": "larsentoubro.com", "larsen toubro": "larsentoubro.com",
+  vodafone: "vodafone.com", "bajaj finserv": "bajajfinserv.in", maersk: "maersk.com", fedex: "fedex.com", ups: "ups.com", shell: "shell.com", schlumberger: "slb.com", slb: "slb.com", "thomson reuters": "thomsonreuters.com",
+  "s p global": "spglobal.com", moodys: "moodys.com", factset: "factset.com", "northern trust": "northerntrust.com", medtronic: "medtronic.com", stryker: "stryker.com", "eli lilly": "lilly.com", ecolab: "ecolab.com",
+  emerson: "emerson.com", cummins: "cummins.com", hitachi: "hitachi.com", panasonic: "panasonic.com", sony: "sony.com", lg: "lg.com", xiaomi: "mi.com", pharmeasy: "pharmeasy.in", practo: "practo.com", upgrad: "upgrad.com",
+  "physics wallah": "pw.live", physicswallah: "pw.live", unacademy: "unacademy.com", byjus: "byjus.com", tide: "tide.co", wise: "wise.com", revolut: "revolut.com", highlevel: "gohighlevel.com", turing: "turing.com",
+  globallogic: "globallogic.com", "tata elxsi": "tataelxsi.com", "ather energy": "atherenergy.com", natwest: "natwest.com", "bnp paribas": "bnpparibas.com", "r1 rcm": "r1rcm.com", gartner: "gartner.com",
+  nielseniq: "nielseniq.com", kantar: "kantar.com", lowes: "lowes.com", ikea: "ikea.com", "h m": "hm.com", decathlon: "decathlon.com",
 }
 
 /** Names that are also the start of other companies' names: only the full name counts */
-const FULL_NAME_ONLY = new Set(["apple", "meta", "visa", "target", "ola", "arm", "ge", "hp", "citi", "fam", "fidelity", "reliance", "workday", "cadence", "intel", "jio", "tata", "zs", "bain", "abb", "ey", "scaler", "weekday", "publicis", "convin", "graviton", "ea", "zebra", "kodo", "temple"])
+const FULL_NAME_ONLY = new Set(["apple", "meta", "visa", "target", "ola", "arm", "ge", "hp", "citi", "fam", "fidelity", "reliance", "workday", "cadence", "intel", "jio", "tata", "zs", "bain", "abb", "ey", "scaler", "weekday", "publicis", "convin", "graviton", "ea", "zebra", "kodo", "temple", "flex", "tide", "wise", "turing", "shell", "ust", "exl", "lg", "ups", "mahindra", "emerson", "l t", "p g", "h m"])
 /** What a company adds to its name */
 const EXTRA = /\b(india|pvt|private|ltd|limited|llp|inc|corp|corporation|co|company|technologies|technology|group|labs|solutions|services|software|global|careers?)\b/g
 
@@ -95,6 +105,8 @@ export const LOGO_FROM: Record<string, string> = {
   "qualcomm.com": github("qualcomm"), "cadence.com": github("cadence"), "hp.com": github("HPInc"), "lenovo.com": github("lenovo"), "workday.com": github("workday"),
   "autodesk.com": github("autodesk"), "se.com": github("schneider-electric"), "boeing.com": github("boeing"), "deere.com": github("JohnDeere"),
   "zs.com": github("zs"), "meesho.com": github("meesho"), "amgen.com": github("amgen"),
+  "vodafone.com": github("vodafone"), "ups.com": github("UPS-API"), "lowes.com": github("lowes"), "tatamotors.com": github("tatamotors"),
+  "atherenergy.com": github("atherenergy"), "larsentoubro.com": github("larsentoubro"), "factset.com": github("factset"),
   "iqvia.com": "https://www.iqvia.com/Content/Shotgun/img/favicon/apple-icon-precomposed.png?v=4",
   "ltimindtree.com": "https://www.ltm.com/refresh-images/icons/LTM_favicon.png",
   "gravitontrading.com": "https://www.gravitontrading.com/assets/images/favicon.png",

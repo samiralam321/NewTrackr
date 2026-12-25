@@ -1258,3 +1258,106 @@ input[type="search"]::-webkit-search-cancel-button{display:none}
 @media (prefers-reduced-motion: reduce) {
   .share-screen, .share-panel, .share-wait { animation: none !important; }
 }
+
+/* ---------- Jamun, the berry guide (components/guide) ----------
+   Coordinates are those of the drawing: his shoulders are at 31,9 and -31,9. Only transforms and opacity move. */
+.jm, .jm-perch { --jm-ease: cubic-bezier(0.34, 1.4, 0.5, 1); }
+.jm-arm-r, .jm-arm-l { transition: transform 0.36s var(--jm-ease); }
+.jm-arm-r { transform-origin: 31px 9px; }
+.jm-arm-l { transform-origin: -31px 9px; }
+.jm-body { transform-origin: 0 34px; transition: transform 0.36s var(--jm-ease); }
+.jm-leaves { transform-origin: 0 -45px; animation: jm-sway 3.6s ease-in-out infinite; }
+.jm-eyes { transform-origin: 0 -2px; animation: jm-blink 5.2s infinite; }
+.jm-look { transition: transform 0.3s ease-out; }
+.jm-whole, .jm-shadow { transform-origin: 0 60px; }
+.jm-whole { animation: jm-breathe 3.4s ease-in-out infinite; }
+.jm-happy-eyes, .jm-m-open, .jm-m-flat { opacity: 0; }
+.jm-m-open { transform-origin: 0 10px; }
+@keyframes jm-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes jm-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes jm-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.985, 1.02); } }
+@keyframes jm-wave { 0%, 100% { transform: rotate(-108deg); } 50% { transform: rotate(-142deg); } }
+@keyframes jm-talk { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+@keyframes jm-nod { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes jm-point { 0%, 100% { transform: rotate(-44deg); } 50% { transform: rotate(-70deg); } }
+@keyframes jm-hop { 0%, 100% { transform: translateY(0) scale(1.05, 0.93); } 45% { transform: translateY(-15px) scale(0.96, 1.05); } }
+@keyframes jm-hop-shadow { 0%, 100% { transform: scale(1.05); } 45% { transform: scale(0.72); } }
+@keyframes jm-in { from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.7); } to { opacity: 1; transform: none; } }
+
+[data-pose="wave"] .jm-arm-r { animation: jm-wave 0.46s ease-in-out infinite; }
+[data-pose="wave"] .jm-body { transform: rotate(-4deg); }
+:is([data-pose="wave"], [data-pose="talk"], [data-pose="happy"]) .jm-m-smile { opacity: 0; }
+:is([data-pose="wave"], [data-pose="talk"], [data-pose="happy"]) .jm-m-open { opacity: 1; }
+[data-pose="talk"] .jm-m-open { animation: jm-talk 0.24s ease-in-out infinite; }
+[data-pose="talk"] .jm-arm-r { animation: jm-point 0.9s ease-in-out infinite; }
+[data-pose="talk"] .jm-body { animation: jm-nod 0.9s ease-in-out infinite; }
+[data-pose="think"] .jm-arm-r { transform: rotate(94deg); }
+[data-pose="think"] .jm-body { animation: jm-nod 1.6s ease-in-out infinite; }
+[data-pose="think"] .jm-look { transform: translate(3px, -5px); }
+:is([data-pose="think"], [data-pose="shrug"]) .jm-m-smile { opacity: 0; }
+:is([data-pose="think"], [data-pose="shrug"]) .jm-m-flat { opacity: 1; }
+[data-pose="shrug"] .jm-arm-r { transform: rotate(-66deg); }
+[data-pose="shrug"] .jm-arm-l { transform: rotate(66deg); }
+[data-pose="shrug"] .jm-body { transform: rotate(5deg); }
+[data-pose="happy"] .jm-arm-r { transform: rotate(-132deg); }
+[data-pose="happy"] .jm-arm-l { transform: rotate(132deg); }
+[data-pose="happy"] .jm-eyes { display: none; }
+[data-pose="happy"] .jm-happy-eyes { opacity: 1; }
+.jm[data-pose="happy"] .jm-whole { animation: jm-hop 0.5s ease-in-out infinite; }
+.jm[data-pose="happy"] .jm-shadow { animation: jm-hop-shadow 0.5s ease-in-out infinite; }
+.jm-in { animation: jm-in 0.5s cubic-bezier(0.34, 1.3, 0.5, 1) both; }
+
+/* Sitting on an edge. He slides down behind it to get out of the way. */
+.jm-perch { width: 64px; height: 67px; pointer-events: none; }
+.jm-perch svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.jm-perch-back { transition: transform 0.34s var(--jm-ease); }
+.jm-perch-front { transform-origin: 50% 60%; transition: transform 0.24s var(--jm-ease), opacity 0.12s linear; }
+.jm-perch .jm-leg { animation: jm-swing 2.6s ease-in-out infinite; }
+.jm-perch .jm-leg-l { transform-origin: -11px 24px; animation-delay: -1.3s; }
+.jm-perch .jm-leg-r { transform-origin: 11px 24px; }
+@keyframes jm-swing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+.jm-perch[data-away] { transition: none; }
+.jm-perch-back[data-away] { transform: translate3d(0, 44px, 0) scale(0.86); transition: transform 0.22s cubic-bezier(0.5, 0, 0.8, 0.4); }
+.jm-perch-front[data-away] { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.5); transition: transform 0.16s ease-in, opacity 0.1s linear 0.05s; }
+.jm-perch-back[data-pose="happy"] { animation: jm-perch-hop 0.5s ease-in-out infinite; }
+@keyframes jm-perch-hop { 0%, 100% { transform: none; } 45% { transform: translate3d(0, -7px, 0); } }
+
+/* On the button he is there all day, so he lives in short moments and costs nothing in between */
+.jm-lazy[data-pose="idle"] :is(.jm-leaves, .jm-eyes, .jm-leg) { animation: none; }
+.jm-lazy[data-pose="idle"][data-live] .jm-leaves { animation: jm-live-sway 2.4s ease-in-out; }
+.jm-lazy[data-pose="idle"][data-live] .jm-eyes { animation: jm-live-blink 2.4s linear; }
+.jm-lazy[data-pose="idle"][data-live] .jm-look { animation: jm-live-look 2.4s ease-in-out; }
+.jm-lazy[data-pose="idle"][data-live] .jm-leg-l { animation: jm-live-swing 2.4s ease-in-out; }
+.jm-lazy[data-pose="idle"][data-live] .jm-leg-r { animation: jm-live-swing 2.4s ease-in-out reverse; }
+@keyframes jm-live-sway { 0%, 100% { transform: none; } 25% { transform: rotate(-8deg); } 60% { transform: rotate(7deg); } }
+@keyframes jm-live-blink { 0%, 4%, 12%, 80%, 88%, 100% { transform: scaleY(1); } 8%, 84% { transform: scaleY(0.08); } }
+@keyframes jm-live-look { 0%, 14%, 82%, 100% { transform: none; } 24%, 46% { transform: translate(-4px, 0); } 56%, 74% { transform: translate(4px, 1px); } }
+@keyframes jm-live-swing { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(13deg); } 40%, 80% { transform: rotate(-10deg); } }
+
+/* His dark outline would vanish on black: thin parts get a light one there */
+.dark .jm-line { stroke: #A78BFA; }
+.dark .jm-limb { stroke: #6D3FD6; }
+
+.jm-bubble { animation: jm-bubble 0.42s cubic-bezier(0.34, 1.3, 0.5, 1) both; }
+@keyframes jm-bubble { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* His words come one after the other */
+.jm-word { animation: jm-word 0.26s ease-out both; }
+@keyframes jm-word { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: none; } }
+.jm-rise { animation: jm-rise 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes jm-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: none; } }
+
+/* The chat: a sheet on phones, a card next to the menu on computers */
+.jm-shade { opacity: 0; visibility: hidden; transition: opacity 0.24s linear, visibility 0s linear 0.24s; }
+.jm-chat[data-state="open"] .jm-shade { opacity: 1; visibility: visible; transition: opacity 0.2s linear; }
+.jm-panel { visibility: hidden; transform: translate3d(0, 100%, 0); transition: transform 0.24s cubic-bezier(0.4, 0, 0.9, 0.5), visibility 0s linear 0.24s; }
+.jm-chat[data-state="open"] .jm-panel { visibility: visible; transform: none; transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1); }
+.jm-chat[data-wide] .jm-panel { transform: translate3d(-10px, 14px, 0) scale(0.94); opacity: 0; transform-origin: 0 100%; transition: transform 0.16s ease-in, opacity 0.14s linear, visibility 0s linear 0.16s; }
+.jm-chat[data-wide][data-state="open"] .jm-panel { transform: none; opacity: 1; transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s linear; }
+.jm-chat[data-state="closed"] :is(.jm-body, .jm-arm-r, .jm-eyes, .jm-leaves, .jm-whole, .jm-leg) { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.jm, .jm-perch) :is(.jm-leaves, .jm-eyes, .jm-look, .jm-whole, .jm-shadow, .jm-leg, .jm-body, .jm-arm-r, .jm-m-open), .jm-perch, .jm-in, .jm-bubble, .jm-word, .jm-rise { animation: none !important; }
+  [data-pose="wave"] .jm-arm-r { transform: rotate(-125deg); }
+  .jm-panel, .jm-shade, .jm-perch-back, .jm-perch-front { transition-duration: 0.01ms !important; }
+}

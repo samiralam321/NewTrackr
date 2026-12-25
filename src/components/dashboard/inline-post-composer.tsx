@@ -26,6 +26,10 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
+import { JamunIcon } from "@/components/guide/jamun"
+import { WriteHelp } from "@/components/guide/write-help"
+import { useAi } from "@/components/layout/viewer-context"
+import { showToast } from "@/lib/toast"
 import { getUserHandle } from "@/lib/utils/user"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { getBadgeLevel, liveStreak, postedNote } from "@/lib/utils/streak"
@@ -86,6 +90,15 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
   const mentionDropdownRef = useRef<HTMLDivElement>(null)
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null)
   const supabase = createClient()
+  const ai = useAi()
+  const [helping, setHelping] = useState(false) // Jamun writes along
+  const useIdea = (text: string) => {
+    const was = content
+    setContent(text)
+    setHelping(false)
+    textareaRef.current?.focus()
+    if (was.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => setContent(was) } })
+  }
 
   // Close emoji picker on outside click
   useEffect(() => {
@@ -514,6 +527,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
       setAttachedSnippet(null)
       setTrackedMentions([])
       setIsFocused(false)
+      setHelping(false)
       setShowEmojiPicker(false)
       setMentionQuery(null)
       setStatusMessage({ text: streakResult && "isNewDay" in streakResult && streakResult.isNewDay ? `Posted. ${postedNote(streakResult.streak, streakResult.badgeLevel)}` : "Posted", type: 'success' })
@@ -652,6 +666,8 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
             className="hidden"
           />
 
+          {helping && <WriteHelp text={content} onUse={useIdea} onClose={() => { setHelping(false); textareaRef.current?.focus() }} className="mt-11 mb-2" />}
+
           {/* Bottom Action Bar: Image, Tag People, Emoji, Code Snippet */}
           <div className="flex items-center justify-between pt-2.5 border-t border-[#eff3f4] dark:border-[#2f3336] mt-2 md:mt-1.5 md:pt-0 md:border-t-0 md:-ml-2 relative">
             {/* Quick Action Icons: Image Upload, Tag People (@Mention), Emoji Picker, Code Snippet */}
@@ -730,6 +746,19 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
               >
                 <Code2 className="w-[19px] h-[19px] md:w-[21px] md:h-[21px]" />
               </button>
+
+              {ai && (
+                <button
+                  type="button"
+                  onClick={() => setHelping(v => !v)}
+                  title="Writing help"
+                  aria-label="Writing help"
+                  aria-expanded={helping}
+                  className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${helping ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
+                >
+                  <JamunIcon className="w-[21px] h-[21px] md:w-[23px] md:h-[23px]" />
+                </button>
+              )}
             </div>
 
             {/* Right side: Status message, Uploading indicator & Post Button */}
