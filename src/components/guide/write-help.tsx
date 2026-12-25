@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from "react"
-import { ArrowUp, X } from "lucide-react"
+import { ArrowUp, ChevronLeft, X } from "lucide-react"
 import { TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
 
 const ACTIONS = [
@@ -32,19 +32,20 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
   const [notes, setNotes] = useState("")
   const [pose, setPose] = useState<Pose>("wave")
   const [busy, setBusy] = useState(false)
-  const [made, setMade] = useState<{ text: string; from: string; action: Action; notes: boolean } | null>(null)
+  const [made, setMade] = useState<{ all: string[]; at: number; from: string; action: Action; notes: boolean } | null>(null)
   const [error, setError] = useState("")
   const box = useRef<HTMLTextAreaElement>(null)
   const call = useRef<AbortController | null>(null)
   const empty = !draft
   // Whoever writes on in the meantime doesn't lose it: the suggestion belongs to the text it was made from
-  const idea = made && (made.notes ? empty : made.from === draft) ? made : null
+  const idea = made && (made.notes ? empty : made.from === draft) ? { ...made, text: made.all[made.at] } : null
+  const shown = idea?.text
 
   useEffect(() => {
     if (pose !== "wave" && pose !== "talk") return
     const t = setTimeout(() => setPose("idle"), 1600)
     return () => clearTimeout(t)
-  }, [pose, idea])
+  }, [pose, shown])
   useEffect(() => () => call.current?.abort(), [])
   // The keyboard is already up: it moves over to this box
   const asksForNotes = empty && !busy && !idea
@@ -55,7 +56,7 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
     el.style.height = `${Math.min(el.scrollHeight, 100)}px`
   }, [asksForNotes])
 
-  const ask = async (action: Action, from: string, before?: string) => {
+  const ask = async (action: Action, from: string, before: string[] = []) => {
     if (busy || from.trim().length < 2) return
     if (!navigator.onLine) { setError("You're offline. I need a connection for this."); setPose("shrug"); return }
     if (from.length > 2000) { setError("That's a bit long for me. I can work with up to 2,000 letters."); setPose("shrug"); return }
@@ -69,12 +70,12 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
       const res = await fetch("/api/ai/write", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, text: from, before: before?.slice(0, 2000) }),
+        body: JSON.stringify({ action, text: from, before: before.slice(-9) }),
         signal: mine.signal,
       })
       const data = await res.json().catch(() => ({}))
       if (mine.signal.aborted) return
-      if (res.ok && data.text) { setMade({ text: data.text, from, action, notes: empty }); setPose("talk") }
+      if (res.ok && data.text) { setMade({ all: [...before, data.text, ...(Array.isArray(data.more) ? data.more : [])], at: before.length, from, action, notes: empty }); setPose("talk") }
       else { setError(data.error || "That didn't work. Try again."); setPose("shrug") }
     } catch {
       if (mine.signal.aborted && mine.signal.reason !== "late") return
@@ -83,6 +84,15 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
     }
     clearTimeout(tooLong)
     setBusy(false)
+  }
+
+  // The next version is mostly here already. After the last one he writes new ones, knowing all that was shown.
+  const turn = (by: 1 | -1) => {
+    if (!made) return
+    setError("")
+    if (made.all[made.at + by] === undefined) { if (by > 0) void ask(made.action, made.from, made.all); return }
+    setMade({ ...made, at: made.at + by })
+    setPose("talk")
   }
 
   const same = !!idea && idea.text === draft
@@ -99,12 +109,13 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
           <p role="status" className={`pr-28 text-[16px] leading-[23px] ${MUTED}`}>Writing…</p>
         ) : idea ? (
           <>
-            <div aria-live="polite" tabIndex={0} className={`max-h-[min(30vh,220px)] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-9 pt-1 text-[16px] leading-[23px] outline-none [overflow-wrap:anywhere] ${INK}`}>{same ? "Nothing to change. It reads well as it is." : idea.text}</div>
+            <div aria-live="polite" tabIndex={0} className={`max-h-[min(30vh,220px)] overflow-y-auto overscroll-contain whitespace-pre-wrap min-h-[50px] pr-9 pt-1 text-[16px] leading-[23px] outline-none [overflow-wrap:anywhere] ${INK}`}>{same ? "Nothing to change. It reads well as it is." : idea.text}</div>
             {!same && idea.text.includes("___") && <p className={`mt-2 text-[14px] leading-[19px] ${MUTED}`}>Fill in ___ with your own words before you post.</p>}
+            {idea.at > 0 && <button type="button" onMouseDown={keep} onClick={() => turn(-1)} aria-label="Previous version" title="Previous version" className={`absolute right-1.5 top-[46px] grid h-10 w-10 cursor-pointer place-items-center rounded-full ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}><ChevronLeft className="h-5 w-5" /></button>}
             <div className="mt-3.5 flex flex-wrap gap-2">
               {!same && <button type="button" onMouseDown={keep} onClick={() => onUse(idea.text)} className={`${CHIP} bg-violet-600 text-white hover:bg-violet-700`}>Use this</button>}
               {/* There is only one right spelling */}
-              {idea.action !== "fix" && <button type="button" onMouseDown={keep} onClick={() => void ask(idea.action, idea.from, idea.text)} className={plain}>Try another</button>}
+              {idea.action !== "fix" && <button type="button" onMouseDown={keep} onClick={() => turn(1)} className={plain}>Try another</button>}
               <button type="button" onMouseDown={keep} onClick={() => { setMade(null); setError("") }} className={`${CHIP} px-3 ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>Back</button>
             </div>
           </>
