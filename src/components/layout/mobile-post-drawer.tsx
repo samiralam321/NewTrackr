@@ -314,20 +314,11 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setIsOpen(false)
   }
 
-  // The cross means "I don't want this": the next post starts empty. A wrong tap can be taken back
+  // The cross means "I don't want this": the next post starts empty
   const discard = () => {
     if (isSubmitting) return
-    const was = { content, imageFile, attachedSnippet }
     handleClose()
     try { localStorage.removeItem(DRAFT_KEY) } catch {}
-    if (!plainText.trim() && !imageFile && !attachedSnippet) return
-    showToast({ text: "Post cleared", tone: "plain", action: { label: "Undo", onClick: () => {
-      resetForm()
-      setContent(was.content)
-      setImageFile(was.imageFile)
-      setAttachedSnippet(was.attachedSnippet)
-      show()
-    } } })
   }
 
   // Phone Back closes the code editor first, then the composer (the draft is kept)

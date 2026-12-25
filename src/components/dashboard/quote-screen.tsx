@@ -10,7 +10,7 @@ import { AtSign, Image as ImageIcon, Repeat2, Smile, X } from 'lucide-react'
 import { EmbeddedQuoteCard } from '@/components/dashboard/embedded-quote-card'
 import { createClient } from '@/lib/supabase/client'
 import type { Post, Profile } from '@/lib/supabase/types'
-import { announceRepostChange, openQuote, setRepost } from '@/lib/reposts'
+import { announceRepostChange, setRepost } from '@/lib/reposts'
 import { showToast } from '@/lib/toast'
 import { shrinkImage } from '@/lib/shrink-image'
 import { stillAvatar } from '@/lib/still-avatar'
@@ -127,18 +127,11 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
     setOpen(false)
   }, [sending])
   useBackToClose(open, close)
-  // The cross means "I don't want this": the next quote starts empty. A wrong tap can be taken back
+  // The cross means "I don't want this": the next quote starts empty
   const discard = () => {
     if (sending || !post) return
-    const was = { post, text, image }
     close()
     try { localStorage.removeItem(draftKey(post.id)) } catch {}
-    if (!text.trim() && !image) return
-    showToast({ text: 'Quote cleared', tone: 'plain', action: { label: 'Undo', onClick: () => {
-      try { localStorage.setItem(draftKey(was.post.id), was.text) } catch {}
-      openQuote(was.post)
-      setImage(was.image)
-    } } })
   }
   useEffect(() => {
     if (!open) return
