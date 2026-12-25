@@ -511,7 +511,7 @@ function refresh(name: string, run: () => Promise<Opportunity[]>): Promise<Oppor
 }
 
 /** Live opportunities from every source that answered in time. */
-export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sources: SourceReport[]; fetchedAt: number }> {
+export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; all: Opportunity[]; sources: SourceReport[]; fetchedAt: number }> {
   const results = await Promise.all(
     SOURCES.map(async ({ name, run, ttl = MEMORY_TTL_MS }) => {
       const cached = sourceMemo.get(name)
@@ -534,9 +534,11 @@ export async function getLiveOpportunities(): Promise<{ data: Opportunity[]; sou
   // The same Unstop event found twice: keep the channel's copy
   const picked = new Set(results.flatMap(r => r.data).filter(o => o.is_curated).map(o => o.official_url.match(/unstop\.com\/.*-(\d{5,})/)?.[1]).filter(Boolean))
   const kept = results.map(r => ({ ...r, data: keepWorthwhile(r.data).filter(o => o.is_curated || !picked.has(o.id.replace("unstop-", ""))) }))
+  // A channel's copy first, then the company's own, so what stays is the one with the most to say
+  const all = withoutRepeats(kept.flatMap(r => r.data).sort((a, b) => Number(!!b.is_curated) - Number(!!a.is_curated)))
   return {
-    // A channel's copy first, then the company's own, so what stays is the one with the most to say
-    data: capPerOrganizer(withoutRepeats(kept.flatMap(r => r.data).sort((a, b) => Number(!!b.is_curated) - Number(!!a.is_curated)))),
+    data: capPerOrganizer(all),
+    all, // before the limit per company: something that was saved can have dropped out of the list since
     sources: kept.map(r => ({ name: r.name, count: r.data.length, ok: r.ok })),
     fetchedAt: Math.min(...results.map(r => r.at)),
   }

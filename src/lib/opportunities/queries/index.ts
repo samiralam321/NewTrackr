@@ -1,10 +1,9 @@
 import { Opportunity, OpportunityFilterParams, OpportunityStats } from "../types"
 import { VERIFIED_OPPORTUNITIES } from "../data/verified-opportunities"
+import { byClosingDate, matchesFilters } from "../filter"
 import { computeDaysRemaining, computeDynamicStatus } from "../validators"
 import { deduplicateOpportunities } from "../deduplication"
 import { getLiveOpportunities, picksVersion, type SourceReport } from "../live"
-
-const INDIAN_PLACES = /india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|nationwide/i
 
 export type OpportunitiesResult = {
   opportunities: Opportunity[]
@@ -29,18 +28,32 @@ function relevance(o: Opportunity): number {
   return pop + urgency + paid + (o.is_featured ? 0.8 : 0)
 }
 
-async function loadDataset(): Promise<{ data: Opportunity[]; sources: SourceReport[]; fetchedAt: number }> {
-  const live = await getLiveOpportunities().catch(() => ({ data: [] as Opportunity[], sources: [] as SourceReport[], fetchedAt: Date.now() }))
-  // Hand-curated list only fills in when every live source is down
-  const base = live.data.length > 0 ? live.data : VERIFIED_OPPORTUNITIES
-  const data = deduplicateOpportunities(base)
+/** Without repeats, and only what is still open */
+function openOnly(list: Opportunity[]): Opportunity[] {
+  return deduplicateOpportunities(list)
     .map(o => {
       const status = computeDynamicStatus(o.registration_deadline)
       // A guessed cut-off can hide an old post, but never marks it "closing soon"
       return { ...o, status: o.deadline_estimated && status !== "Expired" ? "Active" as const : status }
     })
     .filter(o => o.status !== "Expired" && Date.parse(o.registration_deadline) > Date.now())
-  return { data, sources: live.sources, fetchedAt: live.fetchedAt }
+}
+
+const loadLive = () => getLiveOpportunities().catch(() => ({ data: [] as Opportunity[], all: [] as Opportunity[], sources: [] as SourceReport[], fetchedAt: Date.now() }))
+
+async function loadDataset(): Promise<{ data: Opportunity[]; sources: SourceReport[]; fetchedAt: number }> {
+  const live = await loadLive()
+  // Hand-curated list only fills in when every live source is down
+  return { data: openOnly(live.data.length > 0 ? live.data : VERIFIED_OPPORTUNITIES), sources: live.sources, fetchedAt: live.fetchedAt }
+}
+
+/** `complete`: every source answered, so an id that is missing here is really gone */
+export async function getOpportunitiesByIds(ids: string[]): Promise<{ opportunities: Opportunity[]; complete: boolean }> {
+  if (!ids.length) return { opportunities: [], complete: true }
+  const live = await loadLive()
+  const wanted = new Set(ids)
+  const saved = [...live.all, ...VERIFIED_OPPORTUNITIES].filter(o => wanted.has(o.id) || o.copies?.some(id => wanted.has(id)))
+  return { opportunities: openOnly(saved), complete: live.sources.length > 0 && live.sources.every(s => s.ok) }
 }
 
 export async function getOpportunities(params: OpportunityFilterParams = {}): Promise<OpportunitiesResult> {
@@ -69,30 +82,13 @@ export async function getOpportunities(params: OpportunityFilterParams = {}): Pr
 
   let filtered = data
   if (category !== "All") filtered = filtered.filter(o => o.category === category)
-  if (mode !== "All") filtered = filtered.filter(o => o.mode === mode)
-  if (location !== "All") {
-    filtered = filtered.filter(o => {
-      const loc = o.location || ""
-      if (location === "Remote") return o.mode === "Online"
-      if (location === "India") return INDIAN_PLACES.test(loc)
-      if (location === "International") return !INDIAN_PLACES.test(loc)
-      return true
-    })
-  }
-  if (isPaidOnly) filtered = filtered.filter(o => o.is_paid || !!o.stipend || !!o.prize_pool)
+  filtered = filtered.filter(o => matchesFilters(o, { search, mode, location, isPaidOnly }))
   if (closingSoonOnly) filtered = filtered.filter(o => !o.deadline_estimated && computeDaysRemaining(o.registration_deadline) <= 7)
 
   const q = search.trim().toLowerCase()
-  if (q) {
-    filtered = filtered.filter(o =>
-      [o.title, o.organizer, o.category, o.description, o.eligibility, o.location, ...o.skills].some(f => (f || "").toLowerCase().includes(q))
-    )
-  }
-
   const sorted = [...filtered]
   if (sort === "closing-soon") {
-    // Listings without a real deadline go after the ones that have one
-    sorted.sort((a, b) => Number(!!a.deadline_estimated) - Number(!!b.deadline_estimated) || new Date(a.registration_deadline).getTime() - new Date(b.registration_deadline).getTime())
+    sorted.sort(byClosingDate)
   } else if (sort === "latest") {
     sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
   } else {

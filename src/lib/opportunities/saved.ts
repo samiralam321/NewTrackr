@@ -2,8 +2,11 @@
  * Saved opportunities. The device answers at once and keeps its own copy; the account gets every change as soon as it
  * can. What the account has not taken yet (offline, or the server said no) is remembered and sent again next time.
  */
+import type { Opportunity } from "./types"
+
 const LIST = "trackr_opp_bookmarks"
-const UNSENT = "trackr_opp_bookmarks_unsent" // both are cleared when someone logs out (clearTrackrClientCaches)
+const UNSENT = "trackr_opp_bookmarks_unsent" 
+const CARDS = "trackr_opp_bookmarks_cards" // all three are cleared when someone logs out (clearTrackrClientCaches)
 const PART = 200
 
 type Change = "add" | "remove"
@@ -76,4 +79,40 @@ export async function syncSaved(): Promise<string[] | null> {
   } catch {
     return null
   }
+}
+
+/** Whether a listing is among these ids, itself or as a copy from another source */
+const isAmong = (ids: Set<string>) => (o: Opportunity) => ids.has(o.id) || !!o.copies?.some(id => ids.has(id))
+const isOpen = (o: Opportunity) => Date.parse(o.registration_deadline) > Date.now()
+
+/** Saved listings as this device last saw them: they show at once, also offline */
+export function savedCards(): Opportunity[] {
+  const cards = read(CARDS)
+  return Array.isArray(cards) ? (cards as Opportunity[]).filter(o => o?.id && Array.isArray(o.skills) && isOpen(o)) : []
+}
+
+function keepCards(cards: Opportunity[]) {
+  write(CARDS, cards.slice(0, 100).map(o => ({ ...o, full_description: o.full_description?.slice(0, 1500) })))
+}
+
+export function keepCard(card: Opportunity) {
+  keepCards([card, ...savedCards().filter(o => o.id !== card.id)])
+}
+
+/** The saved listings as they are now. `gone`: saved ids that nobody lists any more. `partly`: a source didn't answer, so some may be missing. */
+export async function loadSavedCards(ids: string[]): Promise<{ cards: Opportunity[]; gone: string[]; partly: boolean }> {
+  const res = await fetch("/api/opportunities/saved", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids: ids.slice(0, 500) }),
+  })
+  if (!res.ok) throw new Error(String(res.status))
+  const { opportunities, complete } = await res.json() as { opportunities: Opportunity[]; complete: boolean }
+  const known = new Set(opportunities.flatMap(o => [o.id, ...(o.copies ?? [])]))
+  // What the list doesn't have right now but this device still knows
+  const cards = [...opportunities, ...savedCards().filter(o => !known.has(o.id))].filter(isAmong(new Set(ids)))
+  keepCards(cards)
+  const found = new Set(cards.flatMap(o => [o.id, ...(o.copies ?? [])]))
+  const missing = ids.filter(id => !found.has(id))
+  return { cards, gone: complete ? missing : [], partly: !complete && missing.length > 0 }
 }

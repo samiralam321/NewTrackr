@@ -6,7 +6,9 @@ import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Aw
 import type { Opportunity, OpportunityCategory, OpportunityMode, OpportunityStats } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
 import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
-import { changeSaved, savedOnDevice, syncSaved } from "@/lib/opportunities/saved"
+import { changeSaved, keepCard, loadSavedCards, savedCards, savedOnDevice, syncSaved } from "@/lib/opportunities/saved"
+import { byClosingDate, matchesFilters } from "@/lib/opportunities/filter"
+import { showToast } from "@/lib/toast"
 import { OpportunityDetailModal } from "./opportunity-detail-modal"
 import { OpportunityLogo } from "./opportunity-logo"
 import { FlagshipPrograms } from "./flagship-programs"
@@ -190,36 +192,84 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   }
 
   // Bookmarks: local first, then the account copy
+  const savedIds = useRef(bookmarkedIds)
+  const showSaved = (ids: Iterable<string>) => { savedIds.current = new Set(ids); setBookmarkedIds(savedIds.current) }
   useEffect(() => {
     let gone = false
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore saved items after mount
-    setBookmarkedIds(new Set(savedOnDevice()))
-    syncSaved().then(ids => { if (ids && !gone) setBookmarkedIds(new Set(ids)) })
+    showSaved(savedOnDevice())
+    syncSaved().then(ids => { if (ids && !gone) showSaved(ids) })
     return () => { gone = true }
   }, [currentUserId])
+
+  // The Saved view: what this device remembers at once, then the listings as they are now
+  const [savedOnly, setSavedOnly] = useState(false)
+  const [savedList, setSavedList] = useState<{ cards: Opportunity[]; gone: string[]; state: 'loading' | 'ready' | 'failed' }>({ cards: [], gone: [], state: 'loading' })
+  useEffect(() => {
+    if (!savedOnly) return
+    let left = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the device's copy shows without waiting
+    setSavedList({ cards: savedCards(), gone: [], state: 'loading' })
+    const load = async () => {
+      const fromAccount = await syncSaved()
+      if (left) return
+      if (fromAccount) showSaved(fromAccount)
+      try {
+        const fresh = await loadSavedCards([...savedIds.current])
+        // Keep a card that was just removed: Undo brings it back
+        if (!left) setSavedList(s => ({
+          cards: [...fresh.cards, ...s.cards.filter(o => !fresh.cards.some(f => f.id === o.id))],
+          gone: fresh.gone,
+          state: fresh.partly ? 'failed' : 'ready',
+        }))
+      } catch {
+        if (!left) setSavedList(s => ({ ...s, state: 'failed' }))
+      }
+    }
+    void load()
+    return () => { left = true }
+  }, [savedOnly, reloadTick])
 
   // Saved under this id, or under the id of a copy from another source
   const savedAs = (o: Opportunity) => [o.id, ...(o.copies ?? [])].filter(id => bookmarkedIds.has(id))
 
+  const changeBookmarks = (ids: string[], change: 'add' | 'remove') => {
+    const next = new Set(savedIds.current)
+    ids.forEach(id => (change === 'add' ? next.add(id) : next.delete(id)))
+    showSaved(next)
+    changeSaved(ids, change, [...next])
+  }
+
   const toggleBookmark = (id: string) => {
-    const opp = selected?.id === id ? selected : result?.data?.opportunities.find(o => o.id === id)
+    const opp = [selected, ...savedList.cards, ...(result?.data.opportunities ?? [])].find(o => o?.id === id)
     const saved = opp ? savedAs(opp) : [id].filter(i => bookmarkedIds.has(i))
-    const had = saved.length > 0
-    const next = new Set(bookmarkedIds)
-    if (had) saved.forEach(i => next.delete(i))
-    else next.add(id)
-    setBookmarkedIds(next)
-    changeSaved(had ? saved : [id], had ? 'remove' : 'add', [...next])
+    if (saved.length === 0) {
+      if (opp) {
+        keepCard(opp)
+        setSavedList(s => (s.cards.some(o => o.id === id) ? s : { ...s, cards: [opp, ...s.cards] }))
+      }
+      return changeBookmarks([id], 'add')
+    }
+    changeBookmarks(saved, 'remove')
+    // It leaves the list under your finger there, so a slip can be taken back
+    if (savedOnly) showToast({ text: 'Removed from saved', tone: 'plain', over: !!selected, action: { label: 'Undo', onClick: () => changeBookmarks(saved, 'add') } })
   }
 
   const data = result?.data
-  const loading = !data || (result?.key !== query && !error)
+  const shown = savedOnly
+    ? savedList.cards.filter(o => savedAs(o).length > 0 && matchesFilters(o, { search: debouncedSearch, mode, location, isPaidOnly: paidOnly })).sort(byClosingDate)
+    : data?.opportunities ?? []
   // Anything whose closing time passes while the page is open disappears too
-  const list = (data?.opportunities ?? []).filter(o => new Date(o.registration_deadline).getTime() > now)
+  const list = shown.filter(o => new Date(o.registration_deadline).getTime() > now)
+  const gone = savedList.gone.filter(id => bookmarkedIds.has(id))
+  const loading = savedOnly
+    ? savedList.state === 'loading' && list.length === 0 && bookmarkedIds.size > 0
+    : !data || (result?.key !== query && !error)
+  const failed = savedOnly ? savedList.state === 'failed' && list.length === 0 && bookmarkedIds.size > 0 : !!error && !data
   const activeFilters = (mode !== 'All' ? 1 : 0) + (location !== 'All' ? 1 : 0) + (paidOnly ? 1 : 0)
 
   const resetAll = () => {
-    setCategory('All'); setMode('All'); setLocation('All'); setPaidOnly(false); setSearchQuery('')
+    if (!savedOnly) setCategory('All')
+    setMode('All'); setLocation('All'); setPaidOnly(false); setSearchQuery('')
   }
 
   return (
@@ -284,20 +334,20 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       </div>
 
       {/* Top companies: the big names first */}
-      {activeFilters === 0 && (category === 'All' || category === 'Internships') && <TopCompanies query={debouncedSearch} />}
+      {!savedOnly && activeFilters === 0 && (category === 'All' || category === 'Internships') && <TopCompanies query={debouncedSearch} />}
 
       {/* Category chips */}
       <div className="flex gap-2 overflow-x-auto overscroll-x-contain no-scrollbar px-4 pb-3" role="tablist" aria-label="Category">
-        {CATEGORIES.map(c => {
-          const on = category === c.id
+        {CATEGORIES.flatMap(c => {
+          const on = !savedOnly && category === c.id
           const count = c.stat && data?.stats ? data.stats[c.stat] : undefined
-          return (
+          const chip = (
             <button
               key={c.id}
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={() => setCategory(c.id)}
+              onClick={() => { setSavedOnly(false); setCategory(c.id) }}
               className={`shrink-0 h-9 px-4 rounded-full text-[14px] font-semibold border transition-colors cursor-pointer ${
                 on
                   ? 'bg-[#0f1419] text-white border-[#0f1419] dark:bg-[#e7e9ea] dark:text-[#0f1419] dark:border-[#e7e9ea]'
@@ -308,20 +358,39 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               {typeof count === 'number' && count > 0 && <span className={`ml-1.5 tabular-nums ${on ? 'opacity-70' : 'text-[#536471]'}`}>{count}</span>}
             </button>
           )
+          // Second in the row, where a phone shows it without scrolling
+          return c.id !== 'All' ? [chip] : [chip, (
+            <button
+              key="saved"
+              type="button"
+              role="tab"
+              aria-selected={savedOnly}
+              onClick={() => setSavedOnly(true)}
+              className={`shrink-0 inline-flex items-center gap-1.5 h-9 pl-3 pr-4 rounded-full text-[14px] font-semibold border transition-colors cursor-pointer ${
+                savedOnly
+                  ? 'bg-[#0f1419] text-white border-[#0f1419] dark:bg-[#e7e9ea] dark:text-[#0f1419] dark:border-[#e7e9ea]'
+                  : 'bg-transparent text-[#0f1419] dark:text-[#e7e9ea] border-[#cfd9de] dark:border-[#333639] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <Bookmark className={`w-4 h-4 ${savedOnly ? 'fill-current' : ''}`} aria-hidden="true" /> Saved
+            </button>
+          )]
         })}
       </div>
 
-      {activeFilters === 0 && <FlagshipPrograms category={category} query={debouncedSearch} />}
+      {!savedOnly && activeFilters === 0 && <FlagshipPrograms category={category} query={debouncedSearch} />}
 
       {/* Live listings */}
       <div className="px-4 pt-4">
-        <h3 className="text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">Open now</h3>
-        <p className="text-[13.5px] text-[#536471] dark:text-[#71767b]">New jobs, internships, quizzes and challenges, added as soon as they open.</p>
+        <h3 className="text-[17px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">{savedOnly ? 'Saved' : 'Open now'}</h3>
+        <p className="text-[13.5px] text-[#536471] dark:text-[#71767b]">
+          {savedOnly ? 'The ones closing first are on top.' : 'New jobs, internships, quizzes and challenges, added as soon as they open.'}
+        </p>
       </div>
 
       {/* Sort tabs, X-style underline */}
-      <div className="flex border-b border-[#eff3f4] dark:border-[#2f3336]" role="tablist" aria-label="Sort">
-        {SORTS.map(s => {
+      <div className={savedOnly ? 'h-3 border-b border-[#eff3f4] dark:border-[#2f3336]' : 'flex border-b border-[#eff3f4] dark:border-[#2f3336]'} role={savedOnly ? undefined : 'tablist'} aria-label={savedOnly ? undefined : 'Sort'}>
+        {!savedOnly && SORTS.map(s => {
           const on = sort === s.id
           return (
             <button
@@ -340,9 +409,9 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       </div>
 
       {/* List */}
-      {error && !data ? (
+      {failed ? (
         <div className="px-6 py-14 text-center">
-          <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{error}</p>
+          <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">{savedOnly ? "Couldn't load what you saved." : error}</p>
           <p className="mt-1 text-[14px] text-[#536471]">Check your connection and try again.</p>
           <button type="button" onClick={() => setReloadTick(t => t + 1)} className="mt-4 inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#0f1419] dark:bg-[#e7e9ea] text-white dark:text-[#0f1419] text-[14px] font-bold cursor-pointer">
             <RefreshCw className="w-4 h-4" /> Retry
@@ -363,14 +432,23 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
         </ul>
       ) : list.length === 0 ? (
         <div className="px-6 py-14 text-center">
-          {activeFilters === 0 && !debouncedSearch ? (
+          {savedOnly && (bookmarkedIds.size === gone.length || (activeFilters === 0 && !debouncedSearch)) ? (
+            <>
+              <Bookmark className="mx-auto w-8 h-8 text-violet-600" aria-hidden="true" />
+              <p className="mt-3 text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">{bookmarkedIds.size ? 'Nothing you saved is open now' : 'Nothing saved yet'}</p>
+              <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Tap the bookmark on a listing to find it here later.</p>
+              <button type="button" onClick={() => setSavedOnly(false)} className="mt-5 h-10 px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold hover:bg-violet-700 cursor-pointer">
+                See what&apos;s open
+              </button>
+            </>
+          ) : activeFilters === 0 && !debouncedSearch ? (
             <>
               <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Nothing open in this category right now</p>
               <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Keep an eye on the flagship programs above.</p>
             </>
           ) : (
             <>
-              <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">No live listings match</p>
+              <p className="text-[20px] font-extrabold text-[#0f1419] dark:text-[#e7e9ea]">{savedOnly ? 'No saved listings match' : 'No live listings match'}</p>
               <p className="mt-1 text-[15px] text-[#536471] dark:text-[#71767b]">Try a broader search or clear your filters.</p>
               <button type="button" onClick={resetAll} className="mt-5 h-10 px-5 rounded-full bg-violet-600 text-white text-[14px] font-bold hover:bg-violet-700 cursor-pointer">
                 Clear filters
@@ -442,7 +520,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
             })}
           </ul>
 
-          {data && data.opportunities.length < data.total && (
+          {!savedOnly && data && data.opportunities.length < data.total && (
             <button
               type="button"
               onClick={loadMore}
@@ -453,6 +531,21 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
             </button>
           )}
         </>
+      )}
+
+      {savedOnly && savedList.state === 'failed' && list.length > 0 && (
+        <p className="px-4 py-4 text-[14px] text-[#536471] dark:text-[#71767b]">
+          Some of what you saved couldn&apos;t be loaded.{' '}
+          <button type="button" onClick={() => setReloadTick(t => t + 1)} className="font-semibold text-violet-600 dark:text-violet-300 hover:underline cursor-pointer">Try again</button>
+        </p>
+      )}
+      {savedOnly && gone.length > 0 && (
+        <p className="px-4 py-4 text-[14px] text-[#536471] dark:text-[#71767b]">
+          {gone.length === 1 ? '1 listing you saved is' : `${gone.length} listings you saved are`} no longer open.{' '}
+          <button type="button" onClick={() => changeBookmarks(gone, 'remove')} className="font-semibold text-violet-600 dark:text-violet-300 hover:underline cursor-pointer">
+            Clear {gone.length === 1 ? 'it' : 'them'}
+          </button>
+        </p>
       )}
 
       <OpportunityDetailModal
