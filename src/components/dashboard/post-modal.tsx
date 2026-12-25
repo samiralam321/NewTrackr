@@ -27,6 +27,7 @@ import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
+import { markGap } from "@/lib/guide/gap"
 import { showToast } from "@/lib/toast"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
@@ -105,6 +106,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
     setContent(text)
     setHelping(false)
     textareaRef.current?.focus()
+    markGap(textareaRef.current)
     if (was.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => setContent(was) } })
   }
 
@@ -872,9 +874,9 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
             <div className="flex items-center gap-3">
               {content.length > 0 && (
                 <span className={`text-[12px] font-medium ${
-                  content.length > 280 ? 'text-rose-500' : 'text-[#536471] dark:text-[#71767b]'
+                  content.length > 500 ? 'text-rose-500' : 'text-[#536471] dark:text-[#71767b]'
                 }`}>
-                  {280 - content.length}
+                  {500 - content.length}
                 </span>
               )}
 

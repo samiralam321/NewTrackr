@@ -29,6 +29,7 @@ import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
 import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
+import { markGap } from "@/lib/guide/gap"
 import { showToast } from "@/lib/toast"
 import { getUserHandle } from "@/lib/utils/user"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
@@ -97,6 +98,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
     setContent(text)
     setHelping(false)
     textareaRef.current?.focus()
+    markGap(textareaRef.current)
     if (was.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => setContent(was) } })
   }
 

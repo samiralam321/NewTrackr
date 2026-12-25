@@ -71,5 +71,17 @@ export function smallTalk(question: string, name: string): string | null {
   return null
 }
 
-/** Sure enough to answer without asking further? One word in common is not much: "binary search" is not about finding people. */
-export const isSure = (m: Match | undefined) => !!m && (m.covers > 0.5 || (m.covers === 0.5 && !m.weak))
+/** "What is encryption" can be homework. For these words the AI answers, with our notes next to it. */
+const DEFINE = /^\s*(what('?s| is| are| does)|define|explain|meaning of|difference between|types? of|tell me about)\b|\b(kya (hai|hota hai|hote hain|h)|matlab|mean(s|ing)?)\s*\??\s*$/i
+const GENERAL = new Set("encryption password theme code resume opportunities opp-apply opp-save message offline free help-writing data problem mention install report avatar photo profile events save comment contact shortcuts".split(" "))
+
+/**
+ * Sure enough to answer without asking further? One word in common is not much: "binary search" is not about finding
+ * people. When an AI can be asked, half a question in common is not enough either ("message queue").
+ */
+export function isSure(m: Match | undefined, question = "", ai = false): boolean {
+  if (!m) return false
+  if (!ai) return m.covers > 0.5 || (m.covers === 0.5 && !m.weak)
+  if (m.score >= 20) return true
+  return m.covers > 0.5 && !(GENERAL.has(m.topic.id) && DEFINE.test(question) && !/\b(trackr|my|mera|meri|mere|here|app)\b/i.test(question))
+}

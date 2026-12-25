@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { ArrowRight, ArrowUp, RotateCcw, X } from "lucide-react"
+import { ArrowRight, ArrowUp, Check, Copy, RotateCcw, X } from "lucide-react"
 import { Tracky, TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
 import { useAi, useViewer } from "@/components/layout/viewer-context"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { findTopics, isSure, smallTalk } from "@/lib/guide/match"
 import { startersFor, topic, type Run, type Step } from "@/lib/guide/topics"
 import { pageZoom } from "@/lib/layout-width"
+import { splitCode } from "@/lib/ai/tidy"
 import { useBackToClose } from "@/lib/overlay-history"
 import { TICKS, dayEndsAt, getStreakStatus, mergeStreak, plural, type StreakFields } from "@/lib/utils/streak"
 
@@ -34,6 +35,30 @@ const WORD_MS = 26
 function Words({ text, from, live }: { text: string; from: number; live: boolean }) {
   if (!live) return <>{text}</>
   return <>{text.split(/(\s+)/).map((w, i) => (/\S/.test(w) ? <span key={i} className="jm-word inline-block" style={{ animationDelay: `${(from + i / 2) * WORD_MS}ms` }}>{w}</span> : w))}</>
+}
+/** A line of an answer, with `code` in it shown as code */
+function Line({ text, from, live }: { text: string; from: number; live: boolean }) {
+  if (!text.includes("`")) return <Words text={text} from={from} live={live} />
+  return <>{text.split(/(`[^`\n]+`)/).map((part, i) => (i % 2
+    ? <code key={i} className="rounded-[6px] bg-white dark:bg-black px-1.5 py-0.5 font-mono text-[14px]">{part.slice(1, -1)}</code>
+    : <Words key={i} text={part} from={from} live={live} />))}</>
+}
+
+/** Code in an answer: scrolls sideways, and can be copied */
+function CodeBlock({ block }: { block: string }) {
+  const [copied, setCopied] = useState(false)
+  const code = block.replace(/^```[^\n]*\n?/, "").replace(/\n?```\s*$/, "")
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(code) } catch { return }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  }
+  return (
+    <div className="relative mt-3 overflow-hidden rounded-2xl bg-white dark:bg-black">
+      <button type="button" data-offline-ok onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy code"} className={`absolute right-1 top-1 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white dark:bg-black ${MUTED} hover:bg-[#eff3f4] dark:hover:bg-[#16181c]`}>{copied ? <Check className="h-[17px] w-[17px] text-violet-600 dark:text-violet-400" /> : <Copy className="h-[17px] w-[17px]" />}</button>
+      <pre tabIndex={0} className={`overflow-x-auto overscroll-x-contain py-3 pl-3.5 pr-12 font-mono text-[13.5px] leading-[20px] outline-none ${INK}`}><code>{code}</code></pre>
+    </div>
+  )
 }
 const count = (t: string) => t.split(/\s+/).length
 
@@ -191,7 +216,7 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
     if (hello) { await pause; return finish({ a: hello, next: before.length ? undefined : startersFor(window.location.pathname).slice(0, 3), pose: /joke|ladder/i.test(q + hello) ? "happy" : "talk" }) }
 
     const found = findTopics(q)
-    if (isSure(found[0])) { await pause; return finish(fromTopic(found[0].topic.id)) }
+    if (isSure(found[0], q, ai && navigator.onLine)) { await pause; return finish(fromTopic(found[0].topic.id)) }
 
     const near = found.slice(0, 3).map(m => m.topic.id)
     let why = navigator.onLine ? "none" : "offline"
@@ -215,7 +240,9 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
     // No answer from there: what he knows himself, if it is close
     if (found[0] && !found[0].weak && found[0].covers >= 0.3) return finish(fromTopic(found[0].topic.id))
     finish({
-      a: why === "limit" ? "You've asked me a lot today, and I need a rest from the hard ones. About Trackr itself I can still answer."
+      a: why === "day" ? "You've asked me a lot today, and I need a rest from the hard ones until tomorrow. About Trackr itself I can still answer."
+        : why === "minute" ? "That was quick! Give me a minute, then ask me that again."
+        : why === "used-up" ? "Everyone together has worn me out for now, so the hard ones have to wait a few hours. About Trackr itself I can still answer."
         : why === "busy" ? "I can't think that one through right now. Try again in a minute, or ask me something about Trackr."
         : why === "offline" ? "You're offline, so I only have what I know by heart. That one isn't in there."
         : "I don't know that one. If it's about Trackr, the creator does.",
@@ -316,12 +343,16 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
                         <p className={`text-[16px] leading-[23px] ${MUTED}`}>Let me think…</p>
                       ) : (
                         <>
-                          {t.a.split("\n").filter(l => l.trim()).map((l, i, all) => {
-                            const item = l.match(/^\s*[-•]\s+(.*)/)
-                            const from = count(all.slice(0, i).join(" "))
-                            return item
-                              ? <p key={i} className={`mt-1.5 flex gap-2.5 text-[16px] leading-[23px] ${INK}`}><span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" /><span className="min-w-0 [overflow-wrap:anywhere]"><Words text={item[1]} from={from} live={now} /></span></p>
-                              : <p key={i} className={`${i ? "mt-2" : ""} text-[16px] leading-[23px] [overflow-wrap:anywhere] ${INK}`}><Words text={l} from={from} live={now} /></p>
+                          {splitCode(t.a).map((part, n, parts) => {
+                            if (n % 2) return <CodeBlock key={n} block={part} />
+                            const before = count(parts.slice(0, n).filter((_, k) => k % 2 === 0).join(" "))
+                            return part.split("\n").filter(l => l.trim()).map((l, i, all) => {
+                              const item = l.match(/^\s*[-•]\s+(.*)/)
+                              const from = before + count(all.slice(0, i).join(" "))
+                              return item
+                                ? <p key={`${n}-${i}`} className={`mt-1.5 flex gap-2.5 text-[16px] leading-[23px] ${INK}`}><span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" /><span className="min-w-0 [overflow-wrap:anywhere]"><Line text={item[1]} from={from} live={now} /></span></p>
+                                : <p key={`${n}-${i}`} className={`${n || i ? "mt-2" : ""} text-[16px] leading-[23px] [overflow-wrap:anywhere] ${INK}`}><Line text={l} from={from} live={now} /></p>
+                            })
                           })}
                           {t.steps && (
                             <ul className="mt-2 space-y-1.5">

@@ -32,11 +32,13 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
   const [notes, setNotes] = useState("")
   const [pose, setPose] = useState<Pose>("wave")
   const [busy, setBusy] = useState(false)
-  const [idea, setIdea] = useState<{ text: string; from: string; action: Action } | null>(null)
+  const [made, setMade] = useState<{ text: string; from: string; action: Action; notes: boolean } | null>(null)
   const [error, setError] = useState("")
   const box = useRef<HTMLTextAreaElement>(null)
   const call = useRef<AbortController | null>(null)
   const empty = !draft
+  // Whoever writes on in the meantime doesn't lose it: the suggestion belongs to the text it was made from
+  const idea = made && (made.notes ? empty : made.from === draft) ? made : null
 
   useEffect(() => {
     if (pose !== "wave" && pose !== "talk") return
@@ -45,32 +47,41 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
   }, [pose, idea])
   useEffect(() => () => call.current?.abort(), [])
   // The keyboard is already up: it moves over to this box
-  useEffect(() => { if (empty) box.current?.focus({ preventScroll: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- only when he comes
+  const asksForNotes = empty && !busy && !idea
+  useEffect(() => {
+    const el = box.current
+    if (!asksForNotes || !el) return
+    el.focus({ preventScroll: true })
+    el.style.height = `${Math.min(el.scrollHeight, 100)}px`
+  }, [asksForNotes])
 
   const ask = async (action: Action, from: string, before?: string) => {
     if (busy || from.trim().length < 2) return
     if (!navigator.onLine) { setError("You're offline. I need a connection for this."); setPose("shrug"); return }
+    if (from.length > 2000) { setError("That's a bit long for me. I can work with up to 2,000 letters."); setPose("shrug"); return }
     setError("")
     setBusy(true)
     setPose("think")
     call.current?.abort()
     const mine = (call.current = new AbortController())
+    const tooLong = setTimeout(() => mine.abort("late"), 28_000)
     try {
       const res = await fetch("/api/ai/write", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, text: from.slice(0, 2000), before: before?.slice(0, 2000) }),
+        body: JSON.stringify({ action, text: from, before: before?.slice(0, 2000) }),
         signal: mine.signal,
       })
       const data = await res.json().catch(() => ({}))
       if (mine.signal.aborted) return
-      if (res.ok && data.text) { setIdea({ text: data.text, from, action }); setPose("talk") }
+      if (res.ok && data.text) { setMade({ text: data.text, from, action, notes: empty }); setPose("talk") }
       else { setError(data.error || "That didn't work. Try again."); setPose("shrug") }
     } catch {
-      if (mine.signal.aborted) return
+      if (mine.signal.aborted && mine.signal.reason !== "late") return
       setError("That didn't work. Check your connection and try again.")
       setPose("shrug")
     }
+    clearTimeout(tooLong)
     setBusy(false)
   }
 
@@ -89,10 +100,12 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
         ) : idea ? (
           <>
             <div aria-live="polite" tabIndex={0} className={`max-h-[min(30vh,220px)] overflow-y-auto overscroll-contain whitespace-pre-wrap pr-9 pt-1 text-[16px] leading-[23px] outline-none [overflow-wrap:anywhere] ${INK}`}>{same ? "Nothing to change. It reads well as it is." : idea.text}</div>
+            {!same && idea.text.includes("___") && <p className={`mt-2 text-[14px] leading-[19px] ${MUTED}`}>Fill in ___ with your own words before you post.</p>}
             <div className="mt-3.5 flex flex-wrap gap-2">
               {!same && <button type="button" onMouseDown={keep} onClick={() => onUse(idea.text)} className={`${CHIP} bg-violet-600 text-white hover:bg-violet-700`}>Use this</button>}
-              <button type="button" onMouseDown={keep} onClick={() => void ask(idea.action, idea.from, idea.text)} className={plain}>Try another</button>
-              {!empty && <button type="button" onMouseDown={keep} onClick={() => { setIdea(null); setError("") }} className={`${CHIP} px-3 ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>Back</button>}
+              {/* There is only one right spelling */}
+              {idea.action !== "fix" && <button type="button" onMouseDown={keep} onClick={() => void ask(idea.action, idea.from, idea.text)} className={plain}>Try another</button>}
+              <button type="button" onMouseDown={keep} onClick={() => { setMade(null); setError("") }} className={`${CHIP} px-3 ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}>Back</button>
             </div>
           </>
         ) : empty ? (

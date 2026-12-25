@@ -18,7 +18,10 @@ const TOTAL_MS = 20_000
 
 export const aiReady = () => !!process.env.GROQ_API_KEY
 
-export class AiBusy extends Error {}
+export class AiBusy extends Error {
+  /** How long until a model is free again */
+  constructor(readonly waitMs = 60_000) { super("busy") }
+}
 
 type Message = { role: "system" | "user" | "assistant"; content: string }
 
@@ -33,8 +36,8 @@ function wait(text: string | null): number {
   return (Number(h || 0) * 3600 + Number(m || 0) * 60 + Number(s || 0)) * 1000
 }
 
-/** The answer in plain text. Throws AiBusy when no model can answer right now. */
-export async function askModel(messages: Message[], { maxTokens = 500, temperature = 0.6 } = {}): Promise<string> {
+/** The answer in plain text, and whether it was cut off for want of room. Throws AiBusy when no model can answer right now. */
+export async function askModel(messages: Message[], { maxTokens = 500, temperature = 0.6 } = {}): Promise<{ text: string; cut: boolean }> {
   const until = Date.now() + TOTAL_MS
   for (const { id, extra } of MODELS) {
     if ((restUntil.get(id) ?? 0) > Date.now()) continue
@@ -59,15 +62,17 @@ export async function askModel(messages: Message[], { maxTokens = 500, temperatu
       }
       const data = await res.json()
       const text = String(data?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim()
-      if (text) return text
+      if (text) return { text, cut: data?.choices?.[0]?.finish_reason === "length" }
     } catch (err) {
       console.warn(`AI ${id}:`, err instanceof Error ? err.name : "failed")
     }
   }
-  throw new AiBusy()
+  const free = Math.min(...MODELS.map(m => restUntil.get(m.id) ?? 0)) - Date.now()
+  throw new AiBusy(free > 0 ? free : undefined)
 }
 
 /** A fair share for everyone: some requests a minute, and some a day */
-export function allowed(kind: "write" | "ask", userId: string): boolean {
-  return checkRateLimit(`ai:${kind}:m:${userId}`, 6, 60_000).allowed && checkRateLimit(`ai:${kind}:d:${userId}`, 25, 24 * 3600_000).allowed
+export function overLimit(kind: "write" | "ask", userId: string): "minute" | "day" | null {
+  if (!checkRateLimit(`ai:${kind}:m:${userId}`, 6, 60_000).allowed) return "minute"
+  return checkRateLimit(`ai:${kind}:d:${userId}`, 25, 24 * 3600_000).allowed ? null : "day"
 }

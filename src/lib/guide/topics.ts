@@ -196,7 +196,7 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "encryption", q: "Are my chats private?",
-    ask: ["chat private", "chats private", "chat safe", "message safe", "messages private", "read my chat", "read my messages", "encrypted", "encryption", "end to end", "chat secure"],
+    ask: ["chat private", "chats private", "chat safe", "message safe", "messages private", "read my chat", "read my messages", "encrypted", "chat encrypted", "message encrypted", "encryption", "end to end", "chat secure"],
     a: "Yes. Once you and the other person have both opened the current Trackr, texts and photos are locked on your device and only you two can open them. We can't read them.\nOlder messages aren't locked, and we can still see who wrote to whom and when.",
     go: [{ label: "Open Messages", href: "/messages" }],
     next: ["pin", "chat-actions"],
@@ -301,8 +301,8 @@ export const TOPICS: Topic[] = [
   },
   {
     id: "theme", q: "How do I change the colours?",
-    ask: ["change color", "dark mode", "light mode", "theme", "change theme", "colour", "color", "black background", "dim", "snow", "snowfall", "display", "appearance"],
-    a: "In Display you choose a light, dim or black background and one of six colours. You can even let it snow. It's saved on this device.",
+    ask: ["change color", "dark mode", "light mode", "theme", "change theme", "colour", "color", "black background", "dim", "dark", "change dark", "make dark", "night mode", "dark theme", "snow", "snowfall", "display", "appearance"],
+    a: "In Display you choose a light, dim or black background and one of six colours. You can even let it snow. It's saved on this device.\nOn a phone, tap your photo at the top left, then Display & theme. On a computer it's in the menu on the left.",
     go: [{ label: "Open Display", run: "display" }],
     next: ["install", "profile"],
   },

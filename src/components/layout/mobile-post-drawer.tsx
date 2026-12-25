@@ -328,11 +328,23 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     window.getSelection()?.selectAllChildren(editor)
     window.getSelection()?.collapseToEnd()
   })
+  // A suggestion with gaps (___): the first one is marked, so typing fills it
+  const markFirstGap = () => {
+    const editor = getEditor()
+    const walk = editor && document.createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+    while (walk?.nextNode()) {
+      const node = walk.currentNode, gap = node.textContent?.match(/_{3,}/)
+      if (gap?.index === undefined) continue
+      window.getSelection()?.setBaseAndExtent(node, gap.index, node, gap.index + gap[0].length)
+      return
+    }
+  }
   const useIdea = (text: string) => {
     const was = content
     setContent(text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
     setHelping(false)
     caretToEnd()
+    if (text.includes("___")) requestAnimationFrame(() => requestAnimationFrame(markFirstGap))
     if (plainText.trim()) showToast({ text: "Text replaced", tone: "plain", over: true, action: { label: "Undo", onClick: () => { setContent(was); caretToEnd() } } })
   }
 
@@ -732,7 +744,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
                 <Bold className="w-5 h-5" strokeWidth={2.4} />
               </button>
               {ai && (
-                <button type="button" onPointerDown={keepFocus} onClick={() => { setShowEmojis(false); setHelping(v => !v) }} className={tool(helping)} aria-label="Writing help" aria-expanded={helping}>
+                <button type="button" onPointerDown={keepFocus} onClick={() => { setShowEmojis(false); setMentionQuery(null); setHelping(v => !v) }} className={tool(helping)} aria-label="Writing help" aria-expanded={helping}>
                   <TrackyIcon className="w-[22px] h-[22px]" />
                 </button>
               )}
