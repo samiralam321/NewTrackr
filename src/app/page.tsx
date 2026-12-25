@@ -5,7 +5,8 @@ import { InstallButton } from "@/components/pwa/InstallPWA"
 import { getCommunityStats, formatStat } from "@/lib/stats/community-stats"
 import { LandingSections } from "@/components/landing/landing-sections"
 import { PaperPlane } from "@/components/landing/paper-plane"
-import { Flame, Code2, Trophy, Users, UsersRound, BookOpen, Zap, TrendingUp, ArrowRight } from "lucide-react"
+import { FilmButton } from "@/components/landing/film"
+import { Flame, Code2, Trophy, Users, UsersRound, BookOpen, Zap, TrendingUp, ArrowRight, Play } from "lucide-react"
 
 // Only this page uses it, so no other page has to load it
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], display: "swap", style: ["normal", "italic"] })
@@ -70,7 +71,7 @@ export default async function LandingPage() {
               {/* Navigation Links */}
               <nav className="hidden md:flex items-center gap-5 lg:gap-6 text-xs sm:text-sm font-medium text-gray-600">
                 <a href="#features" className="hover:text-[#6B46C1] transition-colors">Features</a>
-                <a href="#how-it-works" className="hover:text-[#6B46C1] transition-colors">How it Works</a>
+                <FilmButton className="hover:text-[#6B46C1] transition-colors">How it Works</FilmButton>
                 <a href="#why-trackr" className="hover:text-[#6B46C1] transition-colors">Why Trackr?</a>
                 <a href="#community" className="hover:text-[#6B46C1] transition-colors">Community</a>
               </nav>
@@ -122,13 +123,12 @@ export default async function LandingPage() {
                 <span>Start Your Journey</span>
                 <ArrowRight className="w-4 h-4 text-white" />
               </Link>
-              <a
-                href="#how-it-works"
-                className="w-full sm:w-auto inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm sm:text-base font-semibold border border-[#E2D9F3] bg-white hover:bg-violet-50 text-[#6B46C1] shadow-sm hover:shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              <FilmButton
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full px-8 py-3.5 text-sm sm:text-base font-semibold border border-[#E2D9F3] bg-white hover:bg-violet-50 text-[#6B46C1] shadow-sm hover:shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
               >
+                <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                 <span>See How It Works</span>
-                <span className="ml-2 text-xs text-[#6B46C1]">▶</span>
-              </a>
+              </FilmButton>
             </div>
 
             {/* Social Proof & Value Props Bar Below Buttons */}
@@ -159,28 +159,12 @@ export default async function LandingPage() {
           {/* ── Main two-column layout: Left = Character | Right = Content ── */}
           <div className="relative z-10 max-w-[1360px] mx-auto flex flex-col lg:flex-row lg:items-stretch min-h-[520px] lg:min-h-[580px]">
 
-            {/* ═══ LEFT COLUMN — 3D Character (35% on desktop) ═══ */}
-            <div className="relative flex-shrink-0 w-full lg:w-[35%] xl:w-[34%] flex items-end justify-center pt-10 pb-0 lg:pt-0 lg:pb-0 overflow-visible">
-              {/* Lavender circular aura behind character */}
-              <div
-                className="absolute left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:-left-4 xl:-left-8 bottom-0 rounded-full pointer-events-none z-0"
-                style={{
-                  width: "clamp(320px, 36vw, 560px)",
-                  height: "clamp(320px, 36vw, 560px)",
-                  background: "radial-gradient(circle at 50% 55%, rgba(216,195,252,0.85) 0%, rgba(232,218,254,0.55) 42%, rgba(243,237,254,0.20) 65%, rgba(250,249,254,0) 80%)"
-                }}
-                aria-hidden="true"
-              />
-              {/* Character image — bottom-aligned */}
-              <img
-                src="/cheerful-student.webp"
-                alt="Cheerful student with laptop and backpack"
-                width={520}
-                height={570}
-                loading="lazy"
-                decoding="async"
-                className="relative z-10 w-[260px] sm:w-[300px] md:w-[340px] lg:w-full lg:max-w-[420px] xl:max-w-[460px] h-auto object-contain drop-shadow-xl select-none pointer-events-none"
-              />
+            {/* ═══ LEFT COLUMN: the film (35% on desktop) ═══ */}
+            <div className="relative flex-shrink-0 w-full lg:w-[35%] xl:w-[34%] flex items-center justify-center pt-12 pb-2 lg:pt-14 lg:pb-32">
+              <FilmButton className="film-card" label="Watch how Trackr works, 41 seconds">
+                <img src="/film/v2/card.webp" alt="" width={540} height={840} loading="lazy" decoding="async" />
+                <span><Play className="w-4 h-4 fill-current" aria-hidden="true" /> Watch one day on Trackr</span>
+              </FilmButton>
             </div>
 
             {/* ═══ RIGHT COLUMN — Heading + Subtitle + 4 Steps (65% on desktop) ═══ */}

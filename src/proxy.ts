@@ -19,8 +19,9 @@ export const config = {
      * - favicon.ico (favicon file)
      * - PWA files: sw.js, manifest.json, manifest.webmanifest, offline
      * - photo-check: the files of the photo check
+     * - film: the landing page film (visitors are signed out)
      * - static image/font/pdf extensions
      */
-    '/((?!_next/static|_next/image|_vercel|favicon.ico|sw.js|photo-check/|manifest.json|manifest.webmanifest|offline|icon-.*|apple-touch-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|pdf)$).*)',
+    '/((?!_next/static|_next/image|_vercel|favicon.ico|sw.js|photo-check/|film/|manifest.json|manifest.webmanifest|offline|icon-.*|apple-touch-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|pdf)$).*)',
   ],
 }

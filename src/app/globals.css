@@ -1388,3 +1388,45 @@ input[type="search"]::-webkit-search-cancel-button{display:none}
   [data-pose="wave"] .jm-arm-r { transform: rotate(-125deg); }
   .jm-panel, .jm-shade, .jm-perch-back, .jm-perch-front { transition-duration: 0.01ms !important; }
 }
+
+/* The "How it works" film on the landing page (src/components/landing/film.tsx) */
+.film { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #0d091e; color: #fff; outline: none; animation: film-in 0.2s linear; }
+.film-screen { position: relative; aspect-ratio: 16 / 9; width: min(100vw, calc(100dvh * 16 / 9)); overflow: hidden; background: #cfc4ee; animation: film-rise 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+.film-screen video { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.film[data-kind="tall"] .film-screen { aspect-ratio: 9 / 16; width: min(100vw, calc(100dvh * 9 / 16)); }
+.film-x { position: absolute; z-index: 2; top: max(14px, env(safe-area-inset-top)); right: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: rgba(13, 9, 30, 0.55); cursor: pointer; }
+/* Out of the way while the film plays */
+:is(.film-x, .film-bar) { transition: opacity 0.25s linear, background-color 0.15s; }
+.film[data-idle] { cursor: none; }
+.film[data-idle] :is(.film-x, .film-bar):not(:focus-visible, :has(:focus-visible)) { opacity: 0; }
+.film[data-idle] video { cursor: none; }
+.film-play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 999px; background: #fff; color: #6B46C1; box-shadow: 0 10px 34px rgba(30, 14, 80, 0.35); cursor: pointer; animation: film-in 0.15s linear; }
+.film-end { position: absolute; inset: auto 0 14%; display: flex; justify-content: center; animation: film-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.film[data-kind="tall"] .film-end { bottom: 22%; }
+.film-start { display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 30px; border-radius: 999px; background: #6B46C1; font-size: 16px; font-weight: 600; box-shadow: 0 10px 28px rgba(76, 29, 149, 0.32); transition: background-color 0.15s, transform 0.15s; }
+.film-start:active { transform: scale(0.96); }
+.film-bar { position: absolute; z-index: 2; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 12px; width: min(calc(100vw - 28px), 620px); height: 44px; padding: 0 6px; transform: translateX(-50%); border-radius: 999px; background: rgba(13, 9, 30, 0.55); }
+.film-bar button { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 999px; cursor: pointer; }
+.film-bar input { --p: 0%; flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: transparent; cursor: pointer; touch-action: none; }
+.film-bar input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #fff var(--p), rgba(255, 255, 255, 0.28) var(--p)); }
+.film-bar input::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #fff var(--p), rgba(255, 255, 255, 0.28) var(--p)); }
+.film-bar input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
+.film-bar input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.film-time { flex: none; min-width: 30px; margin-right: 8px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.film :is(button, input, a):focus-visible { outline: 2px solid #C4B5FD; outline-offset: 2px; }
+.film-wait { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border: 3px solid rgba(255, 255, 255, 0.45); border-top-color: #fff; border-radius: 50%; opacity: 0; pointer-events: none; animation: film-in 0.2s linear 0.4s forwards, film-spin 0.8s linear infinite; }
+.film-fail { position: absolute; inset: 0; margin: auto; width: min(80%, 320px); height: fit-content; padding: 16px 20px; border-radius: 16px; background: #fff; color: #1E1738; font-size: 15px; text-align: center; }
+@media (hover: hover) { .film-x:hover { background: rgba(255, 255, 255, 0.16); } .film-bar button:hover { background: rgba(255, 255, 255, 0.14); } .film-start:hover { background: #5835A8; } }
+html.film-open { background: #0d091e !important; }
+html.film-open body > :not(.film) { visibility: hidden; }
+/* The film's card in the "How Trackr Works" section */
+.film-card { position: relative; display: block; width: min(76vw, 292px); aspect-ratio: 9 / 14; overflow: hidden; border-radius: 28px; box-shadow: 0 24px 60px -18px rgba(76, 29, 149, 0.4); cursor: pointer; }
+.film-card img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.film-card span { position: absolute; right: 16px; bottom: 16px; left: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 999px; background: #fff; color: #6B46C1; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(30, 14, 80, 0.22); }
+.film-card:focus-visible { outline: 3px solid #8B5CF6; outline-offset: 4px; }
+@media (hover: hover) { .film-card:hover img { transform: scale(1.035); } }
+@media (min-width: 1024px) { .film-card { width: 318px; } }
+@keyframes film-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes film-rise { from { opacity: 0; transform: translateY(18px) scale(0.975) } }
+@keyframes film-spin { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { .film, .film-screen, .film-end, .film-play { animation: none; } .film-card img { transition: none; } }
