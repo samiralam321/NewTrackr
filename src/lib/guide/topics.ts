@@ -237,6 +237,20 @@ export const TOPICS: Topic[] = [
     next: ["profile", "share-profile", "avatar"],
   },
   {
+    id: "views", q: "Can I see who viewed my profile?",
+    ask: ["who viewed", "who view profile", "profile views", "who visit profile", "who visited", "who saw profile", "see viewers", "profile visitors", "stalk"],
+    a: "No. Trackr doesn't note who looks at a profile, so nobody sees when you look at theirs either.\nYou do get a notification when someone follows you, likes your post or comments.",
+    go: [{ label: "Open notifications", href: "/notifications" }],
+    next: ["notifications", "data", "follow"],
+  },
+  {
+    id: "calls", q: "Can I call someone?",
+    ask: ["video call", "voice call", "call someone", "audio call", "phone call", "group call", "voice message", "group chat", "make group chat", "make group", "create group"],
+    a: "Not in Trackr. Chats are between two people, with text and photos.",
+    go: [{ label: "Open messages", href: "/messages" }],
+    next: ["message", "encryption"],
+  },
+  {
     id: "avatar", q: "How do I change my photo or banner?",
     ask: ["change photo", "change dp", "profile photo", "profile picture", "dp", "avatar", "avatars", "banner", "change banner", "cover photo", "animated avatar"],
     a: "On your own profile, tap your photo or the banner. Use a picture of yours, or pick one of our moving berries and scenes.",

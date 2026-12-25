@@ -15,11 +15,24 @@ const Body = z.object({
 })
 
 const TASK: Record<z.infer<typeof Body>["action"], string> = {
-  write: "Turn these rough notes into a finished post.",
+  write: "These are rough notes. Write the post they would type from them: full, natural sentences instead of keywords, with who did what and when. Do not hand the notes back unchanged. Same language as the notes, so Hinglish notes become a Hinglish post.",
   fix: "Correct only the spelling, grammar and punctuation. Keep every sentence, the order and the way they talk. If it is Hinglish, it stays Hinglish.",
   clearer: "Rewrite it so that it is easy to follow: one idea per sentence, the most interesting part first. Same language, same facts, about the same length.",
   shorter: "Make it about half as long. Keep the most concrete detail and drop the filler.",
-  english: "Write it in simple, natural English, the way a student would say it to a friend. Same facts and same feeling.",
+  english: "Translate it into simple, natural English, the way a student would say it to a friend. Hindi or Hinglish written in English letters counts as Hindi: translate every word of it. Same facts and same feeling.",
+}
+
+/** Shown to the model as if it had answered these before. It follows examples better than rules. */
+const EXAMPLES: Partial<Record<keyof typeof TASK, [string, string][]>> = {
+  write: [
+    ["dbms normalization 2 hrs, 3nf confusing", "Spent 2 hours on normalization for DBMS today. 3NF still confuses me."],
+    ["login page with node, jwt not working, fix tmrw", "Built a login page with Node today. JWT isn't working yet, so that's tomorrow's problem."],
+    ["linked list kiya, reverse karna mushkil laga", "Aaj linked list pe kaam kiya. Reverse karne wala part mushkil laga."],
+  ],
+  english: [
+    ["aaj 5 question kiye DSA ke, ek bhi khud se nahi hua lol", "Did 5 DSA questions today and couldn't solve a single one on my own lol"],
+    ["project finally chal gaya bhai, 3 din se ek hi error pe atka tha", "My project finally works! I was stuck on the same error for 3 days."],
+  ],
 }
 
 const RULES = `You help students write posts for Trackr, a social app where they share what they learned or built today. You get one draft or a few notes and return the post, nothing else.
@@ -49,10 +62,12 @@ export async function POST(request: NextRequest) {
   if (!allowed("write", user.id)) return NextResponse.json({ error: "That's a lot of rewrites. Try again in a while." }, { status: 429 })
 
   const { action, text, before } = parsed.data
+  const ask = (draft: string) => `${TASK[action]}\n\n---\n${draft}\n---`
+  const examples = (EXAMPLES[action] ?? []).flatMap(([draft, post]) => [{ role: "user" as const, content: ask(draft) }, { role: "assistant" as const, content: post }])
   const again = before ? `\n\nThis version was not what they wanted, so write it differently:\n"""\n${before}\n"""` : ""
   try {
     const answer = await askModel(
-      [{ role: "system", content: RULES }, { role: "user", content: `${TASK[action]}\n\n---\n${text}\n---${again}` }],
+      [{ role: "system", content: RULES }, ...examples, { role: "user", content: ask(text) + again }],
       { maxTokens: 600, temperature: action === "fix" ? 0.2 : before ? 0.9 : 0.6 },
     )
     if (/^no\W*$/i.test(answer)) return NextResponse.json({ error: "I can't help with this one." }, { status: 422 })
