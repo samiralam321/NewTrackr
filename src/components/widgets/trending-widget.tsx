@@ -34,8 +34,8 @@ export function TrendingWidget() {
 
       <div>
         {topics === null
-          ? Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="px-[21px] py-2.5 space-y-2 animate-pulse">
+          ? Array.from({ length: 5 }).map((_, i) => ( // as high as the real rows, so nothing below moves
+              <div key={i} className="h-[76px] px-[21px] pt-3.5 space-y-2.5 animate-pulse">
                 <div className="h-3 w-24 rounded bg-gray-200 dark:bg-[#2f3336]" />
                 <div className="h-4 w-36 rounded bg-gray-200 dark:bg-[#2f3336]" />
               </div>
@@ -44,6 +44,7 @@ export function TrendingWidget() {
               <Link
                 key={row.tag}
                 href={`/explore?tag=${encodeURIComponent(row.tag)}`}
+                prefetch={false}
                 className="px-[21px] py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors flex items-center justify-between group cursor-pointer"
               >
                 <div className="min-w-0 pr-2">

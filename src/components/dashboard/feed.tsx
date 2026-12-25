@@ -3,10 +3,11 @@
 import { smallImage } from "@/lib/small-image"
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
-import { useEffect, useState, useRef } from "react"
+import { startTransition, useEffect, useState, useRef } from "react"
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { onFeedLive } from "@/lib/feed-live"
-import { NOBODY, POST_SELECT, countOf, postNumbers } from "@/lib/post-query"
+import { NOBODY, POST_SELECT, countOf } from "@/lib/post-query"
+import { shapePosts, type FirstPosts } from "@/lib/feed/timeline"
 import { whileActive } from "@/lib/while-active"
 import { someoneHere } from "@/lib/someone-here"
 import { Bookmark, Heart, MessageCircle, Repeat2, Trash2, MoreVertical, Edit2, Pin, Flag, BellOff, UserX, Share2, Copy, Link2 } from "lucide-react"
@@ -34,11 +35,20 @@ import { LikeButton } from "@/components/ui/like-button"
 import { RepostButton } from "@/components/ui/repost-button"
 import { ActionTooltip } from "@/components/ui/action-tooltip"
 import { EmbeddedQuoteCard } from "@/components/dashboard/embedded-quote-card"
-import { applyRepostChange, fetchRepostInfo, mergeReposts, onRepostChange, quoteIdOf, repostIdOf, repostLine } from "@/lib/reposts"
+import { applyRepostChange, mergeReposts, onRepostChange, quoteIdOf, repostIdOf, repostLine } from "@/lib/reposts"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
 
 const pinnedFirst = (posts: Post[], onProfile: boolean) =>
   onProfile ? [...posts].sort((a, b) => Number(isPinned(b) && !b.is_repost) - Number(isPinned(a) && !a.is_repost)) : posts
+
+/** For a filter: a post that is in the list twice is shown once */
+function onlyOnce() {
+  const seen = new Set<string>()
+  return (p: Post) => {
+    const key = p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)
+    return !seen.has(key) && !!seen.add(key)
+  }
+}
 
 export function Feed({ 
   userIdFilter,
@@ -52,6 +62,7 @@ export function Feed({
   isJourneyMode,
   highlightsOnlyFilter,
   currentUserIdProp,
+  first,
   sortBy = 'new'
 }: { 
   userIdFilter?: string,
@@ -65,6 +76,8 @@ export function Feed({
   isJourneyMode?: boolean,
   highlightsOnlyFilter?: boolean,
   currentUserIdProp?: string,
+  /** The posts that came with the page: on the screen before any code runs, and nothing to ask the database for */
+  first?: FirstPosts | null,
   sortBy?: 'popular' | 'new' | 'relevant'
 }) {
   const currentFeedKey = `feed_${userIdFilter || 'all'}_sv${Boolean(savedOnlyFilter)}_lk${likedByFilter || 'none'}_cm${commentedByFilter || 'none'}_hl${Boolean(highlightsOnlyFilter)}_f${Boolean(followingOnlyFilter)}_c${Boolean(collegeOnlyFilter)}_o${Boolean(opportunitiesOnlyFilter)}_e${Boolean(eventsOnlyFilter)}_s${sortBy}_u${currentUserIdProp || 'anon'}`
@@ -72,7 +85,7 @@ export function Feed({
   // Synchronously initialize from client cache if available (0ms render on tab switch)
   const [posts, setPosts] = useState<Post[]>(() => {
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
-    return entry?.data || []
+    return entry?.data || first?.posts || []
   })
   const [currentUserId, setCurrentUserId] = useState<string | null>(currentUserIdProp || null)
   const phone = useIsPhone()
@@ -82,12 +95,16 @@ export function Feed({
   const [menuPost, setMenuPost] = useState<Post | null>(null) // stays while the phone sheet slides away
   const [ask, setAsk] = useState<{ kind: 'delete' | 'report' | 'block'; post: Post } | null>(null)
   const [asking, setAsking] = useState(false)
-  const [hiddenUserIds, setHiddenUserIds] = useState<string[]>([])
+  const [hiddenUserIds, setHiddenUserIds] = useState<string[]>(first?.hidden || [])
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(() => {
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp, false)
-    return !entry
+    return !entry && !first
   })
+  // Only what fits the screen is brought to life with the page, the rest a moment later
+  const [drawAll, setDrawAll] = useState(!first)
+  useEffect(() => { startTransition(() => setDrawAll(true)) }, [])
+  const given = useRef(first)
   const rootRef = useRef<HTMLDivElement>(null)
   const outdated = useRef(false) // something changed while another tab was open
   // X-style "new posts" pill: other people's posts are counted, not pushed into the list while
@@ -127,6 +144,11 @@ export function Feed({
   useEffect(() => onPostChange(ch => setPosts(prev => pinnedFirst(applyPostChange(prev, ch), onProfile))), [onProfile])
 
   useEffect(() => {
+    // Loaded by the server a moment ago. Much older means a saved copy of the page (no connection), or a wrong clock.
+    const came = given.current
+    given.current = null
+    const away = came ? Math.abs(Date.now() - came.at) : Infinity
+    if (came && away < 60_000) setCacheEntry(currentFeedKey, came.posts, currentUserIdProp)
     // Check client cache on mount or filter switch
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)
     const isMainTimeline = !userIdFilter && !savedOnlyFilter && !likedByFilter && !commentedByFilter && !followingOnlyFilter && !collegeOnlyFilter && !opportunitiesOnlyFilter && !eventsOnlyFilter
@@ -139,7 +161,7 @@ export function Feed({
         else outdated.current = true
       }
     } else {
-      fetchPosts(true)
+      fetchPosts(!came)
     }
     
     // Instant local optimistic update when a post is created from right sidebar or mobile drawer
@@ -363,92 +385,7 @@ export function Feed({
       return
     }
 
-    // Build raw post map to resolve quotes and reposts
-    const rawPostMap = new Map<string, any>()
-    data.forEach((p: any) => rawPostMap.set(p.id, p))
-
-    // Collect any missing referenced IDs (for quotes or pure reposts)
-    const missingIds = new Set<string>()
-    data.forEach((p: any) => {
-      const quotedId = quoteIdOf(p)
-      if (quotedId && !rawPostMap.has(quotedId)) {
-        missingIds.add(quotedId)
-      }
-
-      const repostId = repostIdOf(p)
-      if (repostId && !rawPostMap.has(repostId)) {
-        missingIds.add(repostId)
-      }
-    })
-
-    // Quoted/reposted originals and the repost numbers are independent: fetch them together
-    const onScreenIds = [...data.map((p: any) => p.id), ...Array.from(missingIds)]
-
-    const [missingResult, repostInfo] = await Promise.all([
-      missingIds.size > 0
-        ? supabase
-            .from('posts')
-            .select(POST_SELECT)
-            .eq('mine.user_id', currentUid || NOBODY)
-            .in('id', Array.from(missingIds))
-            .then((r: any) => r, () => ({ data: null }))
-        : Promise.resolve({ data: null }),
-      fetchRepostInfo(supabase, onScreenIds, currentUid),
-    ])
-
-    if (missingResult?.data) {
-      missingResult.data.forEach((mp: any) => rawPostMap.set(mp.id, mp))
-    }
-    const shares = (id: string) => {
-      const i = repostInfo.get(id)
-      return { reposts_count: i?.reposts || 0, quotes_count: i?.quotes || 0, user_has_reposted: !!i?.mine }
-    }
-    const quoted = (p: any) => {
-      const id = quoteIdOf(p)
-      return { quoted_post_id: id, quoted_post: id ? rawPostMap.get(id) || null : null }
-    }
-
-    let formattedPosts: Post[] = []
-
-    for (const p of data) {
-      const repostId = repostIdOf(p)
-
-      // If pure repost timeline entry:
-      if (repostId) {
-        const original = rawPostMap.get(repostId)
-        if (original) {
-          formattedPosts.push({
-            ...original,
-            feed_item_id: `repost-${p.id}`,
-            is_repost: true,
-            reposted_by: p.profiles,
-            reposted_at: p.created_at,
-            ...postNumbers(original, currentUid),
-            ...quoted(original),
-            ...shares(original.id)
-          })
-        }
-        continue
-      }
-
-      // Normal post or quote:
-      formattedPosts.push({
-        ...p,
-        feed_item_id: p.id,
-        ...quoted(p),
-        ...postNumbers(p, currentUid),
-        ...shares(p.id)
-      })
-    }
-
-    // Deduplicate any accidental duplicate items in formattedPosts
-    const seenItemKeys = new Set<string>()
-    formattedPosts = formattedPosts.filter(p => {
-      const key = p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)
-      if (seenItemKeys.has(key)) return false
-      seenItemKeys.add(key)
-      return true
-    })
+    let formattedPosts = await shapePosts(supabase, data, currentUid)
 
     
     if (opportunitiesOnlyFilter) {
@@ -468,7 +405,7 @@ export function Feed({
         const content = (p.content || '').toLowerCase()
         const tags = (p.tags || []).map((t: string) => t.toLowerCase())
         return (
-          tags.some((t: string) => t.includes('event') || t.includes('hackathon') || t.includes('workshop') || t.includes('sih') || t.includes('meetup')) ||
+          tags.some((t: string) => t.includes('event') || t.includes('hackathon') || t.includes('workshop') || t.startsWith('sih') || t.includes('meetup')) ||
           content.includes('hackathon') || content.includes('event') || content.includes('workshop') || content.includes('registrations')
         )
       })
@@ -621,10 +558,8 @@ export function Feed({
         />
       ) : posts
           .filter(p => !p.removing && !(p.hidden_at && p.user_id !== currentUserId) && !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
-          .filter((post, idx, arr) => {
-            const key = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || ''}` : post.id)
-            return arr.findIndex(p => (p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)) === key) === idx
-          })
+          .filter(onlyOnce())
+          .slice(0, drawAll ? undefined : 6)
           .map((post, index) => {
             const postDate = new Date(post.created_at)
             const dateDisplay = postDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -649,7 +584,7 @@ export function Feed({
                 )}
 
                 <article 
-                  className={`${openMenuId === post.id ? '' : 'feed-item '}px-3 sm:px-4 md:px-[18px] pt-3 md:pt-3.5 pb-1 md:pb-2 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                  className={`${openMenuId === post.id || (first && index < 6) ? '' : 'feed-item '}px-3 sm:px-4 md:px-[18px] pt-3 md:pt-3.5 pb-1 md:pb-2 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
                 >
               {/* Repost Header Banner: Display "Username reposted" if pure repost */}
               {post.is_repost && !!post.reposters?.length && (
@@ -700,7 +635,7 @@ export function Feed({
                     <Link 
                       href={`/post/${post.id}`}
                       className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal hover:underline shrink-0 whitespace-nowrap"
-                      title={formatFullDateTime(post.created_at)}
+                      title={drawAll ? formatFullDateTime(post.created_at) : undefined}
                       suppressHydrationWarning
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -741,35 +676,6 @@ export function Feed({
                   </div>
                 </div>
 
-                {/* Embedded Hackathon / Opportunity Card */}
-                {(post.content?.toLowerCase().includes('sih') || post.content?.toLowerCase().includes('smart india hackathon') || post.tags?.some((t: string) => t.toLowerCase().includes('sih') || t.toLowerCase().includes('hackathon'))) && (
-                  <div className="my-2 rounded-2xl p-3.5 bg-gradient-to-r from-[#0C0A1D] via-[#1A1138] to-[#2E1854] text-white border border-violet-800/40 shadow-sm relative overflow-hidden group">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
-                          <span className="text-lg select-none">💡</span>
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-[13.5px] text-white">Smart India Hackathon 2026</h4>
-                          <p className="text-xs text-gray-300 flex items-center gap-1.5 mt-0.5">
-                            <span>📅 Mar 1 – Apr 30, 2026</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      <a
-                        href="https://www.sih.gov.in/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3.5 py-1.5 rounded-full bg-white text-gray-900 font-bold text-xs hover:bg-violet-50 transition-colors shadow-sm self-start sm:self-auto flex items-center gap-1 shrink-0"
-                      >
-                        <span>Register Now</span>
-                        <span>→</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
-        
                 {/* Content Section - 15-16px Typography */}
                 <div>
                     {post.hidden_at && (

@@ -87,7 +87,7 @@ export function UpcomingHackathons() {
       {/* List */}
       <div>
         {items === null && [0, 1, 2].map(i => (
-          <div key={i} className="px-[21px] py-2.5 flex items-center gap-3">
+          <div key={i} className="h-[62px] px-[21px] py-2.5 flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg skeleton-shimmer" />
             <div className="flex-1 space-y-1.5">
               <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />

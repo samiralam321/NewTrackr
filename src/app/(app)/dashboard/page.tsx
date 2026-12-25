@@ -2,14 +2,24 @@ import { RightSidebar } from "@/components/layout/right-sidebar"
 import { DashboardTabs } from "@/components/dashboard/dashboard-tabs"
 import { MobileMenuDropdown } from "@/components/dashboard/mobile-menu-dropdown"
 import { PullToRefresh, FeedRefreshButton } from "@/components/dashboard/feed-refresh"
-import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
+import { getAuthenticatedUserAndProfile, getSessionUser } from "@/lib/auth/get-user-profile"
+import { createClient } from "@/lib/supabase/server"
+import { firstPosts } from "@/lib/feed/timeline"
+import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { HomeLogo } from "@/components/dashboard/home-logo"
 
 export const dynamic = 'force-dynamic'
 
-export default async function DashboardPage() {
-  const { user, profile } = await getAuthenticatedUserAndProfile()
+/** Opened as a page (not loaded in the background by the app itself, which has its posts already) */
+const isOpening = async () => (await headers()).get("sec-fetch-dest") === "document"
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ feed?: string; tab?: string }> }) {
+  const [me, { feed, tab }, opening] = await Promise.all([getSessionUser(), searchParams, isOpening()])
+  const [{ user, profile }, first] = await Promise.all([
+    getAuthenticatedUserAndProfile(),
+    me && opening && (feed || tab || "for-you") === "for-you" ? firstPosts(await createClient(), me.id) : null,
+  ])
 
   if (!user) {
     redirect('/auth')
@@ -34,7 +44,7 @@ export default async function DashboardPage() {
         <PullToRefresh />
 
         {/* Optimized Tabs System, Twitter-style Composer & Timeline Feed */}
-        <DashboardTabs currentUserId={user?.id} user={user} profile={profile} />
+        <DashboardTabs currentUserId={user?.id} user={user} profile={profile} first={first} />
       </main>
 
       {/* Right Sidebar: Search, Trending, Upcoming Hackathons, Who to follow */}

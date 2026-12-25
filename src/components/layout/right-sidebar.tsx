@@ -1,5 +1,6 @@
 'use client'
 
+import Link from "next/link"
 import { layoutWidth, subscribeLayoutWidth } from "@/lib/layout-width"
 import { useState, useEffect, useSyncExternalStore } from "react"
 import { SearchBar } from "@/components/widgets/search-bar"
@@ -61,10 +62,8 @@ function RightSidebarContent({ profile, currentUserId }: RightSidebarProps) {
       {/* Footer Branding & Legal (Twitter style) */}
       <div className="px-3 pt-1 pb-8 text-left">
         <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[12px] text-[#536471] dark:text-[#71767b]">
-          <a href="#" className="hover:underline">Terms of Service</a>
-          <a href="#" className="hover:underline">Privacy Policy</a>
-          <a href="#" className="hover:underline">Cookie Policy</a>
-          <a href="#" className="hover:underline">Accessibility</a>
+          <Link href="/terms" prefetch={false} className="hover:underline">Terms of Service</Link>
+          <Link href="/privacy" prefetch={false} className="hover:underline">Privacy Policy</Link>
           <span>© 2026 Trackr, Inc.</span>
         </div>
       </div>

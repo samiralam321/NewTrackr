@@ -82,6 +82,8 @@ function start(uid: string) {
     recount()
   }
   const loadSoon = () => { clearTimeout(soon); soon = setTimeout(load, 250) }
+  // It reports twice, when it is open and when the database is listening: one question for both
+  const nowLive = () => { clearTimeout(soon); soon = setTimeout(load, 1200) }
   // Reading a chat makes answers that are still on their way out of date
   const onRead = (e: Event) => { turn++; if ((e as CustomEvent<boolean>).detail) loadSoon() }
 
@@ -103,7 +105,7 @@ function start(uid: string) {
       if (!rows.some(r => r.id === (old as Partial<Waiting>).id)) return
       rows = rows.filter(r => r.id !== (old as Partial<Waiting>).id)
       recount()
-    }), on => { if (on) loadSoon() })
+    }), on => { if (on) nowLive() })
 
   const every = setInterval(() => { if (Date.now() - askedAt >= (channel.on() ? ASK_AGAIN_LIVE : ASK_AGAIN)) void load() }, LOOK)
   document.addEventListener("visibilitychange", loadSoon) // together with "focus": one question, not two

@@ -99,6 +99,8 @@ function start(uid: string) {
     if (!gone && mine === turn && !error) set(n ?? 0)
   }
   const loadSoon = () => { clearTimeout(soon); soon = setTimeout(load, 250) }
+  // It reports twice, when it is open and when the database is listening: one question for both
+  const nowLive = () => { clearTimeout(soon); soon = setTimeout(load, 1200) }
   const resend = () => {
     const until = read(unsentKey(uid))
     if (until && navigator.onLine) void send(uid, until)
@@ -110,7 +112,7 @@ function start(uid: string) {
   const channel = liveChannel(`unread-notifications:${uid}`, c => c
     .on("postgres_changes", { event: "INSERT", ...mine }, loadSoon)
     .on("postgres_changes", { event: "UPDATE", ...mine }, loadSoon), // read on another device
-    on => { if (on) loadSoon() })
+    on => { if (on) nowLive() })
   const online = () => { resend(); loadSoon() }
   const every = setInterval(() => { if (!channel.on() || Date.now() - askedAt >= ASK_AGAIN_LIVE) load() }, ASK_AGAIN)
   document.addEventListener("visibilitychange", load)

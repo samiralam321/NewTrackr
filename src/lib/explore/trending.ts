@@ -18,7 +18,7 @@ export async function fetchTrendingTags(
   supabase: SupabaseClient,
   { days = 30, limit = 8 }: { days?: number; limit?: number } = {}
 ): Promise<TrendingTag[]> {
-  // Counting reads up to 1,000 posts, and what is trending hardly moves within minutes
+  // Counting reads up to 400 posts, and what is trending hardly moves within minutes
   const key = `trending_${days}`
   const saved = getCacheEntry<TrendingTag[]>(key, 10 * 60_000)
   if (saved && !saved.isStale) return saved.data.slice(0, limit)
@@ -27,7 +27,7 @@ export async function fetchTrendingTags(
     .select('tags, created_at')
     .neq('tags', '{}')
     .order('created_at', { ascending: false })
-    .limit(1000)
+    .limit(400)
   if (error || !data) return []
   const rows = data as Tagged[]
   const since = Date.now() - days * 86400000

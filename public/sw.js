@@ -1,16 +1,17 @@
 // Trackr PWA Service Worker
-// Version: 2.6.0 - Zero-Blink Hero & Cache-First Static Engine
-const CACHE_NAME = 'trackr-v3.0'
+// Version: 3.1
+const CACHE_NAME = 'trackr-v3.1'
+// The app's own code. Each update brings new files, so the oldest are dropped.
+const BUILD_CACHE = 'trackr-build'
 // Pages and images the user has seen, kept so the app still opens offline. Not wiped on update.
 const PAGES_CACHE = 'trackr-pages'
 const IMG_CACHE = 'trackr-img'
-const KEEP = [CACHE_NAME, PAGES_CACHE, IMG_CACHE]
+const KEEP = [CACHE_NAME, BUILD_CACHE, PAGES_CACHE, IMG_CACHE]
 const OFFLINE_URL = '/offline'
 
 // Precache essential offline fallback and critical hero assets
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
-  '/hero-bg.webp',
   '/logo-160.webp',
   '/icon-192x192.png',
   '/apple-touch-icon.png',
@@ -157,7 +158,9 @@ self.addEventListener('fetch', (event) => {
         if (cachedResponse) {
           // Built files carry a hash of their content in the name: nothing to refresh
           if (url.pathname.startsWith('/_next/static/')) return cachedResponse
-          // Serve instantly from cache without waiting for network
+          // Pictures: from the saved copy, and looked at again once a day. (It used to be every time they were shown.)
+          const saved = Date.parse(cachedResponse.headers.get('date') || '')
+          if (Date.now() - saved < 24 * 60 * 60 * 1000) return cachedResponse
           fetch(request).then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
               caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse))
@@ -168,7 +171,8 @@ self.addEventListener('fetch', (event) => {
         return fetch(request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const copy = networkResponse.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+            const built = url.pathname.startsWith('/_next/static/')
+            caches.open(built ? BUILD_CACHE : CACHE_NAME).then((cache) => cache.put(request, copy)).then(() => { if (built) trimSoon() })
           }
           return networkResponse
         })
@@ -190,6 +194,12 @@ function rscKey(url) {
   const u = new URL(url.href)
   u.searchParams.delete('_rsc')
   return u.origin + '/__rsc' + u.pathname + u.search
+}
+
+let trimming
+function trimSoon() {
+  clearTimeout(trimming)
+  trimming = setTimeout(() => trimCache(BUILD_CACHE, 300), 4000)
 }
 
 async function trimCache(name, max) {

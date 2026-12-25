@@ -212,12 +212,12 @@ export function WhoToFollow({ currentUserId }: { currentUserId?: string }) {
 
   if (loading && users.length === 0) {
     return (
-      <div className="bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] rounded-[18px] p-4 animate-pulse">
-        <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/3 mb-4"></div>
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800"></div>
+      <div className="bg-white dark:bg-black border border-[#eff3f4] dark:border-[#2f3336] rounded-[18px] pt-4 animate-pulse">
+        <div className="mx-[21px] mt-1 mb-[13px] h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/3"></div>
+        <div>
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-[65px] px-[21px] flex items-center gap-3">
+              <div className="w-10.5 h-10.5 rounded-full bg-gray-200 dark:bg-gray-800"></div>
               <div className="flex-1 space-y-1.5">
                 <div className="h-3 bg-gray-200 dark:bg-gray-800 rounded w-3/4"></div>
                 <div className="h-2.5 bg-gray-200 dark:bg-gray-800 rounded w-1/2"></div>

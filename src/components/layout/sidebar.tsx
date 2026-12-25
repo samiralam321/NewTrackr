@@ -174,7 +174,7 @@ export function Sidebar({ profile }: { profile?: any }) {
       {/* Logo */}
       <Link 
         href="/dashboard" 
-        prefetch={true} 
+        prefetch={false} 
         onClick={(e) => handleNavClick(e, '/dashboard')}
         onMouseEnter={() => { try { router.prefetch('/dashboard') } catch {} }}
         className="flex items-center gap-[17px] pl-1.5 pr-4 py-1 mb-3 shrink-0 rounded-full hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors w-fit group"
@@ -191,7 +191,7 @@ export function Sidebar({ profile }: { profile?: any }) {
             <Link
               key={item.name}
               href={item.href}
-              prefetch={true}
+              prefetch={false}
               onClick={(e) => handleNavClick(e, item.href)}
               onMouseEnter={() => { 
                 try { 
@@ -275,7 +275,7 @@ export function Sidebar({ profile }: { profile?: any }) {
           {/* Profile Click -> Navigates to /profile */}
           <Link
             href="/profile"
-            prefetch={true}
+            prefetch={false}
             onMouseEnter={() => { try { router.prefetch('/profile') } catch {} }}
             onTouchStart={() => { try { router.prefetch('/profile') } catch {} }}
             className="flex items-center gap-2.5 min-w-0 flex-1 p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors group cursor-pointer"

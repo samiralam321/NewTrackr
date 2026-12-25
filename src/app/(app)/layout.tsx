@@ -2,27 +2,19 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { AppShellEffects } from "@/components/layout/app-shell-effects"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobilePostDrawer } from "@/components/layout/mobile-post-drawer"
-import { QuoteScreen } from "@/components/dashboard/quote-screen"
-import { CommentsScreen } from "@/components/comments/comments-screen"
-import { EditScreen } from "@/components/dashboard/edit-screen"
-import { HiddenPeople } from "@/components/moderation/hidden-people"
-import { RepostActivity } from "@/components/dashboard/repost-activity"
 import { AppToast } from "@/components/ui/app-toast"
-import { PostModal } from "@/components/dashboard/post-modal"
 import { getAuthenticatedUserAndProfile } from "@/lib/auth/get-user-profile"
 import { PresenceProvider } from "@/components/providers/presence-provider"
-import { CongratulationsModal } from "@/components/ui/congratulations-modal"
 import { redirect } from "next/navigation"
-import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts"
 import { ViewerProvider } from "@/components/layout/viewer-context"
-import { AfterOpen } from "@/components/layout/after-open"
 import { OfflineStatus } from "@/components/pwa/offline-status"
 import { Snowfall } from "@/components/settings/snowfall"
 import { SetupRoot } from "@/components/onboarding/setup-root"
-import { GuideRoot } from "@/components/guide/guide-root"
+import { LaterScreens } from "@/components/layout/later-screens"
 import { aiReady } from "@/lib/ai/model"
 import { TabKeeper } from "@/components/layout/tab-keeper"
 import { Suspense } from "react"
+import { preconnect } from "react-dom"
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +23,8 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode
 }) {
+  // The browser talks to the database a moment later: the line is open by then
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) preconnect(process.env.NEXT_PUBLIC_SUPABASE_URL, { crossOrigin: "anonymous" })
   const { user, profile } = await getAuthenticatedUserAndProfile()
 
   if (!user) {
@@ -51,21 +45,12 @@ export default async function AppLayout({
         </div>
         <MobileBottomNav profile={profile} />
         <MobilePostDrawer profile={profile} />
-        <PostModal user={user} profile={profile} />
-        <QuoteScreen profile={profile} />
-        <EditScreen profile={profile} />
-        <HiddenPeople uid={profile?.id} />
-        <CommentsScreen me={profile} />
-        <RepostActivity />
         <AppToast />
-        <CongratulationsModal />
-        <KeyboardShortcuts />
         <Suspense fallback={null}><AppShellEffects /></Suspense>
-        <AfterOpen />
         <OfflineStatus />
         <Snowfall />
         <SetupRoot />
-        <GuideRoot />
+        <LaterScreens user={user} profile={profile} />
       </ViewerProvider>
       </PresenceProvider>
     </div>

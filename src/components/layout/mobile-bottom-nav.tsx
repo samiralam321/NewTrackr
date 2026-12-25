@@ -25,6 +25,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
   // Eagerly prefetch routes for instant mobile navigation
   // ...but only once the page you opened has finished loading, so it never competes with it
   useEffect(() => {
+    if (layoutWidth() >= 768) return // the desktop menu does it there
     const run = () => {
       const routes = ['/dashboard', '/challenges', '/notifications', '/messages', '/profile']
       routes.forEach(r => { try { router.prefetch(r) } catch {} })
@@ -116,7 +117,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
           <Link
             key={item.name}
             href={item.href}
-            prefetch={true}
+            prefetch={false}
             onClick={(e) => handleNavClick(e, item.href)}
             onTouchStart={() => { 
               try { 
@@ -147,7 +148,7 @@ export function MobileBottomNav({ profile }: { profile?: any }) {
       })}
       <Link 
         href="/profile"
-        prefetch={true}
+        prefetch={false}
         onClick={(e) => handleNavClick(e, '/profile')}
         onTouchStart={() => { try { router.prefetch('/profile') } catch {} }}
         className="flex flex-col items-center justify-center min-w-[50px] h-11 active:scale-90 transition-transform"

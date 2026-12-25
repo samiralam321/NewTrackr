@@ -84,6 +84,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
+        // Drawings and pictures of the app itself: kept for a day, then refreshed behind the scenes
+        source: "/:file(avatars/.*|.*\\.webp|icon-.*\\.png|apple-touch-icon\\.png)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           {

@@ -11,12 +11,15 @@ import { SwipePager } from "@/components/ui/swipe-pager"
 import { StreakNudge } from "@/components/streak/tick-progress"
 import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
+import type { FirstPosts } from "@/lib/feed/timeline"
 import { noteMainFeed, onOpenMainFeed } from "@/lib/nav/main-feed"
 
 interface DashboardTabsProps {
   currentUserId?: string
   user?: any
   profile?: any
+  /** The newest posts, when the page was opened (not when it is loaded again behind the scenes) */
+  first?: FirstPosts | null
 }
 
 const TABS = [
@@ -30,7 +33,7 @@ type TabType = (typeof TABS)[number]["id"]
 const isTab = (id: unknown): id is TabType => TABS.some(t => t.id === id)
 
 /** One tab's list. Memoised, so switching tabs never redraws the lists that did not change. */
-const Panel = memo(function Panel({ id, currentUserId, user, profile }: { id: TabType } & DashboardTabsProps) {
+const Panel = memo(function Panel({ id, currentUserId, user, profile, first }: { id: TabType } & DashboardTabsProps) {
   const phone = useIsPhone()
   if (id === "opportunities") return <OpportunitiesFeed currentUserId={currentUserId} />
   return (
@@ -44,7 +47,7 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile }: { id: Ta
       {id === "for-you" && <StreakNudge profile={profile} />}
       <Feed
         currentUserIdProp={currentUserId}
-       
+        first={id === "for-you" ? first : null}
         followingOnlyFilter={id === "following"}
         collegeOnlyFilter={id === "college"}
         eventsOnlyFilter={id === "events"}
@@ -54,7 +57,8 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile }: { id: Ta
   )
 })
 
-export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsProps) {
+export function DashboardTabs({ currentUserId, user, profile, first }: DashboardTabsProps) {
+  const [came] = useState(first)
   const searchParams = useSearchParams()
   const initialTab = searchParams.get('feed') || searchParams.get('tab')
   const [activeTab, setActiveTab] = useState<TabType>(isTab(initialTab) ? initialTab : 'for-you')
@@ -159,9 +163,9 @@ export function DashboardTabs({ currentUserId, user, profile }: DashboardTabsPro
   }, [])
 
   const panels = useMemo(() => TABS.map(t => opened.includes(t.id)
-    ? <Panel key={t.id} id={t.id} currentUserId={currentUserId} user={user} profile={profile} />
+    ? <Panel key={t.id} id={t.id} currentUserId={currentUserId} user={user} profile={profile} first={came} />
     : <FeedListSkeleton key={t.id} count={4} />
-  ), [opened, currentUserId, user, profile])
+  ), [opened, currentUserId, user, profile, came])
 
   return (
     <>

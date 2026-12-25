@@ -1,14 +1,20 @@
 import Link from "next/link"
+import { Playfair_Display } from "next/font/google"
+import { preload } from "react-dom"
 import { InstallButton } from "@/components/pwa/InstallPWA"
 import { getCommunityStats, formatStat } from "@/lib/stats/community-stats"
 import { LandingSections } from "@/components/landing/landing-sections"
 import { PaperPlane } from "@/components/landing/paper-plane"
 import { Flame, Code2, Trophy, Users, UsersRound, BookOpen, Zap, TrendingUp, ArrowRight } from "lucide-react"
 
+// Only this page uses it, so no other page has to load it
+const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], display: "swap", style: ["normal", "italic"] })
+
 // Real community numbers, refreshed at most once an hour
 export const revalidate = 3600
 
 export default async function LandingPage() {
+  preload("/hero-bg.webp", { as: "image", type: "image/webp", fetchPriority: "high" })
   const stats = await getCommunityStats()
   const showCounts = stats.students >= 50
   const studentsLabel = showCounts ? `Join ${formatStat(stats.students)} students` : 'Built for student developers'
@@ -29,7 +35,7 @@ export default async function LandingPage() {
       ]
 
   return (
-    <div className="flex flex-col min-h-screen bg-white text-gray-900 overflow-x-hidden selection:bg-violet-100 selection:text-violet-900">
+    <div className={`${playfair.variable} flex flex-col min-h-screen bg-white text-gray-900 overflow-x-hidden selection:bg-violet-100 selection:text-violet-900`}>
       <main className="flex-1">
         {/* ================= HERO CONTAINER (Navbar + Hero Integrated on 4K Landscape Asset) ================= */}
         <div 
