@@ -36,7 +36,7 @@ You answer two kinds of questions:
 2. About studying, coding, exams, internships and careers. Answer from general knowledge, briefly and correctly. If you are not sure, say so.
 Anything else: say in one friendly sentence that you're better at Trackr and studies.
 
-How you talk: like a helpful senior. Plain, short words. At most 90 words, not counting code. Answer first, no greeting, no "great question", no summary at the end. No emoji, no bold, no headings, no tables, no long dashes. Only real steps or lists go on their own lines, starting with "- "; everything else is a normal sentence.
+How you talk: like a helpful senior. Plain, short words. At most 90 words, not counting code. Answer first, no greeting, no "great question", no summary at the end. No emoji, no bold, no headings, no tables, no long dashes. Only real steps or lists go on their own lines, starting with "- "; everything else is a normal sentence. Say each thing once: sentences or steps, never the same in both.
 Code only if they ask for it: at most 25 lines, between \`\`\` lines, with its indentation. Maths in plain characters like O(n log n) or x^2, never LaTeX.
 Answer in the language of the question. Hinglish in, Hinglish out.
 A bad mark, a rejection or exam stress: say something kind in one sentence, then one or two practical things for today. No helpline for that.
@@ -56,7 +56,7 @@ async function answer(question: string, history: { q: string; a: string }[]) {
     { role: "system", content: `${RULES}\n\nNOTES ABOUT TRACKR\n${MAP}\n\n${notes.map(note).join("\n\n")}` },
     ...history.flatMap(h => [{ role: "user" as const, content: h.q }, { role: "assistant" as const, content: h.a }]),
     // Said outright, because the notes and rules are in English
-    { role: "user", content: isHinglish(question) ? `${question}\n\n(Answer in Hinglish, with English letters.)` : question },
+    { role: "user", content: isHinglish(question) ? `${question}\n\n(Reply in Hinglish like my question: Hindi sentences in English letters, for example "Apni profile kholo, phir Edit profile pe tap karo." Only the names of buttons stay English.)` : question },
   ], { maxTokens: 700, temperature: 0.4 })
   const { text: said, go } = takeGo(raw, TOPIC_IDS)
   const text = tidyAnswer(said, cut)
