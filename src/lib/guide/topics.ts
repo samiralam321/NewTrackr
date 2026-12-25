@@ -403,12 +403,11 @@ export const TOPICS: Topic[] = [
 
 export const topic = (id: string) => TOPICS.find(t => t.id === id)
 
-/** What to offer first, by the screen Tracky was called on */
+/** The five things most people want to know, each about another part of Trackr */
+const MAIN = ["ticks", "ideas", "opportunities", "arena", "message"]
+
+/** What to offer first: always the same five, starting with the one about the screen Tracky was called on */
 export function startersFor(path: string): string[] {
-  if (path.startsWith("/challenges") || path.startsWith("/leaderboard")) return ["arena-score", "arena-time", "arena-leave", "leaderboard"]
-  if (path.startsWith("/messages")) return ["encryption", "pin", "chat-actions", "message"]
-  if (path.startsWith("/notifications")) return ["notifications", "install", "mention", "streak"]
-  if (path.startsWith("/profile")) return ["avatar", "share-profile", "resume", "ticks"]
-  if (path.startsWith("/explore")) return ["follow", "college", "message", "opportunities"]
-  return ["ticks", "ideas", "opportunities", "arena"]
+  const here = /^\/(challenges|leaderboard)/.test(path) ? "arena" : path.startsWith("/messages") ? "message" : MAIN[0]
+  return [here, ...MAIN.filter(id => id !== here)]
 }
