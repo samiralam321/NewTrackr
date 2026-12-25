@@ -307,6 +307,13 @@ export const TOPICS: Topic[] = [
     next: ["install", "profile"],
   },
   {
+    id: "settings", q: "Where are the settings?",
+    ask: ["setting", "settings", "trackr setting", "open settings", "find settings", "settings page", "preferences"],
+    a: "There's no single settings page. Colours and background are in Display, your name, photo and college in Edit profile, and phone alerts in Notifications.\nOn a phone, tap your photo at the top left for the menu. On a computer it's on the left.",
+    go: [{ label: "Open Display", run: "display" }, { label: "Open my profile", href: "/profile" }],
+    next: ["theme", "profile", "notifications"],
+  },
+  {
     id: "offline", q: "Does Trackr work without internet?",
     ask: ["offline", "without internet", "no internet", "slow internet", "internet"],
     a: "You can still read the feed you last loaded, and I can still answer. Posting and messages need a connection.",

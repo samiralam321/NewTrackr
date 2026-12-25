@@ -16,6 +16,13 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
 }): () => void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {}
   const both = [back, front]
+  // On a phone he sits over the feed, so he hides behind the pencil while it runs, and nothing of him is drawn then
+  let away = false
+  const hide = (next: boolean) => {
+    if (next === away) return
+    away = next
+    both.forEach(e => e.toggleAttribute("data-away", next))
+  }
   const phone = isPhoneLayout()
   // The feed is to his left on a phone, to his right on a computer
   const side = phone ? -0.5 : 0.75
@@ -104,9 +111,10 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
         going = way
         windy = false
         if (dy > 0) onScrollDown()
+        if (phone) hide(dy > 0)
         look(finger ? (finger.x / innerWidth) * 1.6 - 1.2 : side, Math.sign(dy))
       }
-      if (!windy && speed > 1.6) {
+      if (!windy && !away && speed > 1.6) {
         windy = true
         both.forEach(el => el.setAttribute("data-wind", way))
         if (speed > 4 && back.getAttribute("data-pose") === "idle") mood("wow", 900)
@@ -119,7 +127,9 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
       going = ""
       windy = false
       both.forEach(el => el.removeAttribute("data-wind"))
-      react(middle())
+      if (!away) return react(middle())
+      // Reading goes in small steps: he comes back when it is really quiet, and then looks at the post
+      then(640, () => { hide(false); then(380, () => react(middle())) })
     }, 260)
   }
 
@@ -129,7 +139,7 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
     clearTimeout(late)
     // A few times a second is enough, but where it ended counts
     if (wait > 0) { late = setTimeout(() => follow(px, py), wait); return }
-    if (scrolling) return
+    if (scrolling || away) return
     movedAt = performance.now()
     reacting = false
     clearTimeout(after)
@@ -147,7 +157,7 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
     const t = e.touches[0]
     finger = t ? { x: t.clientX, y: t.clientY } : null
     if (t) follow(t.clientX, t.clientY)
-    else { clearTimeout(late); if (!scrolling && !reacting) then(700, rest) }
+    else { clearTimeout(late); if (!scrolling && !reacting && !away) then(700, rest) }
   }
   const onType = (e: Event) => {
     if (!(e.target instanceof Element) || performance.now() - movedAt < 400) return
@@ -165,7 +175,7 @@ export function wakeSenses({ back, front, busyUntil, onScrollDown }: {
   const life = () => {
     lifeTimer = setTimeout(life, 6000 + Math.random() * 6000)
     // Never in the middle of something he is looking at
-    if (document.hidden || finger || asleep || Date.now() - lastInput < 5000 || Date.now() < busyUntil()) return
+    if (document.hidden || away || finger || asleep || Date.now() - lastInput < 5000 || Date.now() < busyUntil()) return
     if (Date.now() - Math.max(lastInput, start) > 50_000) { asleep = true; look(0, 0); mood("sleep", 0); return }
     // On a phone he peeks at the feed now and then. Otherwise he blinks, or his legs or leaves move.
     if (!phone || Math.random() < 0.5) {

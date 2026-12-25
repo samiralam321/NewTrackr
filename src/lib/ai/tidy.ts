@@ -24,6 +24,31 @@ function tidyWords(t: string, draft: string): string {
   return t.replace(/(\S)[ \t]+([.,!?])(?=\s|$)/gm, "$1$2").replace(/(\S)[ \t]{2,}(?=\S)/g, "$1 ").replace(/\n{3,}/g, "\n\n")
 }
 
+/** How the model calls a screen, when it doesn't use our name for it */
+const SCREENS: Record<string, string> = {
+  display: "theme", appearance: "theme", messages: "message", chat: "message", explore: "follow", search: "follow", saved: "save", home: "opportunities",
+  "daily-arena": "arena", challenges: "arena", internships: "opportunities", support: "contact", creator: "contact", notification: "notifications", "edit-profile": "profile",
+}
+
+/**
+ * The model ends an answer with "GO: contact" when a screen helps. That is for the app (it becomes a button), so it must
+ * never be read by anyone, however it was written: on the same line, in brackets, in bold, twice or half finished.
+ */
+export function takeGo(raw: string, ids: ReadonlySet<string>): { text: string; go?: string } {
+  let go: string | undefined
+  const known = (id = "") => {
+    const name = id.trim().toLowerCase().replace(/[\s_]+/g, "-")
+    return ids.has(name) ? name : SCREENS[name]
+  }
+  const text = splitCode(raw).map((part, i) => (i % 2 ? part : part
+    .replace(/[*_`([<]*\bGO\b[*_`]*\s*:[ \t*_`]*(?:[([<{"']+\s*([\w -]{0,24}?)\s*[)\]>}"'*_`.]+|([A-Za-z][\w-]*(?: [\w-]+)?(?=[*_`.)\]]*[ \t]*(?:\n|$)))?)[*_`.)\]]*/g, (_, a, b) => { go ??= known(a || b); return "" })
+    // In small letters only when it stands alone and is one of ours
+    .replace(/^[^\w\n]*go:[^\w\n]*([\w-]+)[^\w\n]*$/gim, (line, id) => { const k = known(id); if (!k) return line; go ??= k; return "" })
+    // The names of the notes themselves
+    .replace(/[ \t]?\[([a-z-]+)\]/g, (all, id) => (id === "map" || ids.has(id) ? "" : all)))).join("")
+  return { text: text.trim(), go }
+}
+
 /** An answer in the chat: also without headings and the signs of typeset maths */
 export function tidyAnswer(answer: string, cut = false): string {
   let t = tidyDraft(answer, "#")

@@ -53,7 +53,7 @@ export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front
     let timer: ReturnType<typeof setTimeout>
     const hello = () => {
       const el = behind.current
-      if (!el || isOccupied() || !el.getClientRects().length) { timer = setTimeout(hello, 3000); return }
+      if (!el || isOccupied() || el.hasAttribute("data-away") || !el.getClientRects().length) { timer = setTimeout(hello, 3000); return }
       note(sessionStorage, WAVED)
       act.current("wave", first ? 3200 : 1900)
       if (!first) return

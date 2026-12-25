@@ -1341,6 +1341,9 @@ input[type="search"]::-webkit-search-cancel-button{display:none}
 .jm-perch[data-wind="up"] .jm-leaves { transform: scale(1.06, -0.35); }
 .jm-perch[data-wind="down"] .jm-leg-l, .jm-perch[data-wind="up"] .jm-leg-r { transform: rotate(16deg); }
 .jm-perch[data-wind="down"] .jm-leg-r, .jm-perch[data-wind="up"] .jm-leg-l { transform: rotate(-16deg); }
+/* Behind the pencil while the feed runs */
+.jm-perch-back.jm-lazy[data-away] { transform: translate3d(0, 44px, 0) scale(0.86); transition: transform 0.22s cubic-bezier(0.5, 0, 0.8, 0.4); }
+.jm-perch-front.jm-lazy[data-away] { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.5); transition: transform 0.16s ease-in, opacity 0.1s linear 0.05s; }
 .jm-perch-back[data-pose="happy"] { animation: jm-perch-hop 0.5s ease-in-out infinite; }
 @keyframes jm-perch-hop { 0%, 100% { transform: none; } 45% { transform: translate3d(0, -7px, 0); } }
 
