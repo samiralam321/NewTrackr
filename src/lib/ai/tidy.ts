@@ -39,11 +39,22 @@ export function alike(a: string, b: string): boolean {
 /** Word for word the same. Emoji and commas don't make it another post. */
 export const sameWords = (a: string, b: string) => [...wordSet(a)].join(" ") === [...wordSet(b)].join(" ")
 
-/** Several versions in one answer, with === between them. Those too close to an earlier one are left out. */
-export function versions(answer: string, draft: string, seen: string[], emoji: number): { fresh: string[]; all: string[] } {
-  const all = answer.split(/^[ \t*]*={3,}[ \t*]*$/m)
-    .map(v => tidyDraft(v.replace(/^\s*[*_#]*\s*(?:version\s*\d+\s*[.:)]?|\d\s*[.:)](?=\s))[*_]*\s*/i, ""), draft, emoji))
-    .filter(Boolean)
+/**
+ * Several versions in one answer, each under a line "VERSION 1". Models forget that line now and then, or put === or only
+ * a gap there, and two posts in one is worse than none. Those too close to an earlier one are left out.
+ */
+export function versions(answer: string, draft: string, seen: string[], emoji: number, cut = false): { fresh: string[]; all: string[] } {
+  let parts = answer.split(/^[ \t*_#>[(-]*version[ \t]*\d+[ \t*_\])]*(?:[:.)-][ \t*_]*)?/im)
+  if (!draft.includes("===")) parts = parts.flatMap(p => p.split(/={3,}/))
+  parts = parts.filter(p => p.trim())
+  if (parts.length < 3 && !/\n\s*\n/.test(draft.trim())) {
+    parts = parts.flatMap(p => p.split(/\n[ \t]*\n/))
+    const lines = parts.length === 1 && !draft.trim().includes("\n") ? parts[0].trim().split("\n") : []
+    if (lines.length === 3) parts = lines
+  }
+  // The last one is only half there
+  if (cut) parts = parts.slice(0, -1)
+  const all = parts.map(p => tidyDraft(p, draft, emoji)).filter(p => p && !/^no\W*$/i.test(p))
   const fresh: string[] = []
   for (const v of all) if (![...seen, ...fresh].some(s => alike(s, v))) fresh.push(v)
   return { fresh, all }
