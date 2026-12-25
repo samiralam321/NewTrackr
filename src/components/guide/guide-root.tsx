@@ -12,7 +12,7 @@ import { openPage } from "@/lib/overlay-history"
 const load = () => import("@/components/guide/guide-chat")
 const GuideChat = dynamic(load, { ssr: false })
 
-/** Listens for "ask Jamun" from anywhere (lib/guide/open.ts). His chat is fetched in a quiet moment and stays. */
+/** Listens for "ask Tracky" from anywhere (lib/guide/open.ts). His chat is fetched in a quiet moment and stays. */
 export function GuideRoot() {
   const profile = useViewer()
   const [used, setUsed] = useState(false)
@@ -30,9 +30,9 @@ export function GuideRoot() {
       setUsed(true)
       setOpen(o => (id ? true : !o))
     }
-    window.addEventListener("trackr:jamun", onAsk)
+    window.addEventListener("trackr:tracky", onAsk)
     const t = setTimeout(() => { load().catch(() => {}) }, 7000)
-    return () => { window.removeEventListener("trackr:jamun", onAsk); clearTimeout(t) }
+    return () => { window.removeEventListener("trackr:tracky", onAsk); clearTimeout(t) }
   }, [])
 
   const close = useCallback(() => setOpen(false), [])

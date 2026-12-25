@@ -2,8 +2,8 @@ import "server-only"
 import { checkRateLimit } from "@/lib/security/api-security"
 
 /**
- * The AI behind the writing help and Jamun's harder answers: open models on Groq's free plan (console.groq.com).
- * GROQ_API_KEY is set on the server only. Without it the writing help is hidden and Jamun uses the answers he has.
+ * The AI behind the writing help and Tracky's harder answers: open models on Groq's free plan (console.groq.com).
+ * GROQ_API_KEY is set on the server only. Without it the writing help is hidden and Tracky uses the answers he has.
  *
  * The free plan allows a small number of requests per day for each model, so there is a second and a third one to go
  * to, and one student can't use them all up (allowed()).

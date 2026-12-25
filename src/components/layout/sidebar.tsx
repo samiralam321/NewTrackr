@@ -22,7 +22,7 @@ import { ContactCreatorDialog } from "@/components/layout/contact-creator-dialog
 import { useUnreadNotifications } from "@/lib/notifications/unread"
 import { useUnreadMessages } from "@/lib/unread-messages"
 import { prefetchNotifications, warmNotifications } from "@/lib/notifications/notifications-service"
-import { JamunPerch } from "@/components/guide/jamun-perch"
+import { TrackyPerch } from "@/components/guide/tracky-perch"
 import { LogoutModal } from "@/components/auth/logout-modal"
 
 export function Sidebar({ profile }: { profile?: any }) {
@@ -258,8 +258,8 @@ export function Sidebar({ profile }: { profile?: any }) {
 
       {/* Twitter-style Large "Post" Button */}
       <div className="side-post relative w-full shrink-0">
-        {/* Jamun sits on it, and answers questions about Trackr */}
-        <JamunPerch phone={false} place="absolute right-7 -top-[45px]" back="z-0" front="z-20" />
+        {/* Tracky sits on it, and answers questions about Trackr */}
+        <TrackyPerch phone={false} place="absolute right-7 -top-[45px]" back="z-0" front="z-20" />
         <button
           type="button"
           onClick={handlePostClick}

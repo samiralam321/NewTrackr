@@ -26,7 +26,7 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
-import { JamunIcon } from "@/components/guide/jamun"
+import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
 import { showToast } from "@/lib/toast"
@@ -91,7 +91,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
   const searchDebounceRef = useRef<NodeJS.Timeout | null>(null)
   const supabase = createClient()
   const ai = useAi()
-  const [helping, setHelping] = useState(false) // Jamun writes along
+  const [helping, setHelping] = useState(false) // Tracky writes along
   const useIdea = (text: string) => {
     const was = content
     setContent(text)
@@ -756,7 +756,7 @@ export function InlinePostComposer({ user, profile }: InlinePostComposerProps) {
                   aria-expanded={helping}
                   className={`p-2 rounded-full text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition-colors cursor-pointer ${helping ? 'bg-violet-100 dark:bg-violet-950/60' : ''}`}
                 >
-                  <JamunIcon className="w-[21px] h-[21px] md:w-[23px] md:h-[23px]" />
+                  <TrackyIcon className="w-[21px] h-[21px] md:w-[23px] md:h-[23px]" />
                 </button>
               )}
             </div>

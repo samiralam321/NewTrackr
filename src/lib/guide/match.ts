@@ -62,11 +62,11 @@ export function findTopics(question: string): Match[] {
 /** Hello, thanks, bye: answered without looking anything up */
 export function smallTalk(question: string, name: string): string | null {
   const t = question.toLowerCase().replace(/[^\p{L}\s]/gu, " ").replace(/\s+/g, " ").trim()
-  if (/^(hi+|hey+|hello+|hii+|yo|hola|namaste|namaskar|salaam|assalamualaikum|good (morning|evening|afternoon)|sup|whats up)( (jamun|there|bro|bhai|dear))?$/.test(t)) return `Hey${name ? ` ${name}` : ""}! What would you like to know?`
-  if (/^(thanks?( you| u)?|thank you( so much| very much)?|thx|ty|shukriya|dhanyavaad|great|nice|cool|awesome|good|perfect|got it|ok(ay)?|okk+|hmm+)( (jamun|bro|bhai|a lot|yaar))?$/.test(t)) return "Any time. I'm right behind the pencil."
-  if (/^(bye+|good ?bye|good night|gn|see (you|ya)( later)?|cya|tata)( (jamun|bro|bhai))?$/.test(t)) return "See you. Don't forget today's post!"
-  if (/^(how are (you|u)|how r u|kaise ho|kaisa hai|kya haal( hai)?)( (jamun|bro|bhai))?$/.test(t)) return "Fresh as ever. Berries don't get tired. How can I help?"
-  if (/^(i love you|love (you|u)|ily|marry me)( jamun)?$/.test(t)) return "That's sweet. I'm taken, though: I'm married to the pencil."
+  if (/^(hi+|hey+|hello+|hii+|yo|hola|namaste|namaskar|salaam|assalamualaikum|good (morning|evening|afternoon)|sup|whats up)( (tracky|trackr|there|bro|bhai|dear))?$/.test(t)) return `Hey${name ? ` ${name}` : ""}! What would you like to know?`
+  if (/^(thanks?( you| u)?|thank you( so much| very much)?|thx|ty|shukriya|dhanyavaad|great|nice|cool|awesome|good|perfect|got it|ok(ay)?|okk+|hmm+)( (tracky|trackr|bro|bhai|a lot|yaar))?$/.test(t)) return "Any time. I'm right behind the pencil."
+  if (/^(bye+|good ?bye|good night|gn|see (you|ya)( later)?|cya|tata)( (tracky|trackr|bro|bhai))?$/.test(t)) return "See you. Don't forget today's post!"
+  if (/^(how are (you|u)|how r u|kaise ho|kaisa hai|kya haal( hai)?)( (tracky|trackr|bro|bhai))?$/.test(t)) return "Fresh as ever. Berries don't get tired. How can I help?"
+  if (/^(i love you|love (you|u)|ily|marry me)( (tracky|trackr))?$/.test(t)) return "That's sweet. I'm taken, though: I'm married to the pencil."
   if (/\bjoke\b/.test(t)) return "Why did the student bring a ladder to the exam? They heard the marks were high."
   return null
 }

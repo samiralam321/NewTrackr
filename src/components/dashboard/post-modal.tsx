@@ -24,7 +24,7 @@ import { CodeSnippetModal, CodeSnippetData } from "@/components/dashboard/code-s
 import { SnippetAttachment } from "@/components/ui/carbon-code-block"
 import { createClient } from "@/lib/supabase/client"
 import { updateUserStreakAndBadge, getStreakSnapshot } from "@/lib/utils/streak"
-import { JamunIcon } from "@/components/guide/jamun"
+import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
 import { showToast } from "@/lib/toast"
@@ -99,7 +99,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
 
   const supabase = createClient()
   const ai = useAi()
-  const [helping, setHelping] = useState(false) // Jamun writes along
+  const [helping, setHelping] = useState(false) // Tracky writes along
   const useIdea = (text: string) => {
     const was = content
     setContent(text)
@@ -863,7 +863,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
                   aria-label="Writing help"
                   aria-expanded={helping}
                 >
-                  <JamunIcon className="w-[21px] h-[21px]" />
+                  <TrackyIcon className="w-[21px] h-[21px]" />
                 </button>
               )}
             </div>

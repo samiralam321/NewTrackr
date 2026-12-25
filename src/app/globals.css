@@ -1259,7 +1259,7 @@ input[type="search"]::-webkit-search-cancel-button{display:none}
   .share-screen, .share-panel, .share-wait { animation: none !important; }
 }
 
-/* ---------- Jamun, the berry guide (components/guide) ----------
+/* ---------- Tracky, the berry guide (components/guide) ----------
    Coordinates are those of the drawing: his shoulders are at 31,9 and -31,9. Only transforms and opacity move. */
 .jm, .jm-perch { --jm-ease: cubic-bezier(0.34, 1.4, 0.5, 1); }
 .jm-arm-r, .jm-arm-l { transition: transform 0.36s var(--jm-ease); }

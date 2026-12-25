@@ -1,5 +1,5 @@
 /**
- * What Jamun (components/guide) knows about Trackr by heart. These answers need no internet, no database and no AI.
+ * What Tracky (components/guide) knows about Trackr by heart. These answers need no internet, no database and no AI.
  * Keep them true: when a feature changes, change its answer here.
  */
 
@@ -7,7 +7,7 @@ export type Run = "compose" | "contact" | "install" | "display"
 export type Step = { label: string; href?: string; run?: Run }
 export type Topic = {
   id: string
-  /** How the question reads when Jamun offers it */
+  /** How the question reads when Tracky offers it */
   q: string
   /** Words that belong to it. Every word of a phrase has to be in the question. */
   ask: string[]
@@ -366,15 +366,15 @@ export const TOPICS: Topic[] = [
     next: ["ideas", "post"],
   },
   {
-    id: "jamun", q: "Who are you?",
-    ask: ["who you", "who are you", "your name", "what are you", "are you ai", "are you bot", "are you robot", "are you real", "are you human", "jamun", "what you do", "what can you do"],
-    a: "I'm Jamun, the berry behind the pencil. I'm a computer program, not a person. I know Trackr well, and I can take you to the right screen.",
+    id: "tracky", q: "Who are you?",
+    ask: ["who you", "who are you", "your name", "what are you", "are you ai", "are you bot", "are you robot", "are you real", "are you human", "tracky", "what you do", "what can you do"],
+    a: "I'm Tracky, the berry behind the pencil. I'm a computer program, not a person. I know Trackr well, and I can take you to the right screen.",
     next: ["about", "hide", "opportunities"],
   },
   {
     id: "hide", q: "Can I hide you?",
-    ask: ["hide you", "hide jamun", "remove jamun", "turn you off", "go away", "remove berry", "hide berry", "disable you"],
-    a: "Of course. In Display, turn off Jamun and I'll leave the button. On a phone you can still call me from the side menu.",
+    ask: ["hide you", "hide tracky", "remove tracky", "turn you off", "go away", "remove berry", "hide berry", "disable you"],
+    a: "Of course. In Display, turn off Tracky and I'll leave the button. On a phone you can still call me from the side menu.",
     go: [{ label: "Open Display", run: "display" }],
     next: ["theme", "about"],
   },
@@ -382,7 +382,7 @@ export const TOPICS: Topic[] = [
 
 export const topic = (id: string) => TOPICS.find(t => t.id === id)
 
-/** What to offer first, by the screen Jamun was called on */
+/** What to offer first, by the screen Tracky was called on */
 export function startersFor(path: string): string[] {
   if (path.startsWith("/challenges") || path.startsWith("/leaderboard")) return ["arena-score", "arena-time", "arena-leave", "leaderboard"]
   if (path.startsWith("/messages")) return ["encryption", "pin", "chat-actions", "message"]

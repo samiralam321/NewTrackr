@@ -6,10 +6,10 @@ import { Check, Heart, MessageCircle, Repeat2, Snowflake, X } from "lucide-react
 import { BottomSheet } from "@/components/ui/smooth-sheet"
 import { useTheme } from "@/components/theme-provider"
 import {
-  ACCENTS, applyAppearanceClasses, readAccent, readBackground, readJamun, readSnow,
-  saveAccent, saveBackground, saveJamun, saveSnow, type AccentId, type Background,
+  ACCENTS, applyAppearanceClasses, readAccent, readBackground, readTracky, readSnow,
+  saveAccent, saveBackground, saveTracky, saveSnow, type AccentId, type Background,
 } from "@/lib/appearance"
-import { JamunIcon } from "@/components/guide/jamun"
+import { TrackyIcon } from "@/components/guide/tracky"
 
 const BACKGROUNDS: { id: Background; label: string; bg: string; fg: string; ring: string }[] = [
   { id: "light", label: "Light", bg: "#ffffff", fg: "#0f1419", ring: "#cfd9de" },
@@ -30,7 +30,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const [accent, setAccent] = useState<AccentId>(readAccent)
   const [bg, setBg] = useState<Background>(readBackground)
   const [snow, setSnow] = useState(readSnow)
-  const [berry, setBerry] = useState(readJamun)
+  const [berry, setBerry] = useState(readTracky)
 
   const chooseAccent = (a: AccentId) => {
     setAccent(a)
@@ -153,14 +153,14 @@ function Body({ onClose }: { onClose: () => void }) {
         role="switch"
         aria-checked={berry}
         data-offline-ok
-        onClick={() => { setBerry(!berry); saveJamun(!berry) }}
+        onClick={() => { setBerry(!berry); saveTracky(!berry) }}
         className="w-full flex items-center gap-3.5 px-5 py-3 text-left active:bg-black/[0.04] dark:active:bg-white/[0.06]"
       >
         <span className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-violet-600/10 text-violet-600 dark:text-violet-400">
-          <JamunIcon className="w-[22px] h-[22px]" />
+          <TrackyIcon className="w-[22px] h-[22px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Jamun</span>
+          <span className="block text-[15px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">Tracky</span>
           <span className="block text-[13px] leading-4 text-[#536471] dark:text-[#71767b]">The berry on the post button who answers questions</span>
         </span>
         <span className={`relative w-11 h-6 shrink-0 rounded-full transition-colors duration-200 ${berry ? "bg-violet-600" : "bg-[#cfd9de] dark:bg-[#38444d]"}`}>

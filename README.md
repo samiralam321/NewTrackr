@@ -66,7 +66,7 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 - A short setup for your photo, banner, bio and college
 - Help with your first post: three taps, then edit it as you like
 
-**Jamun, the guide**
+**Tracky, the guide**
 - A small berry on the post button who answers questions about Trackr and takes you to the right screen
 - Knows the app by heart, also offline. With an AI key, other questions work too
 - Writes along in the post box: from a few words to a post, or fix, shorten, clear up and translate your own text. You always see it first

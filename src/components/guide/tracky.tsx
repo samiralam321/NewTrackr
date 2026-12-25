@@ -1,5 +1,5 @@
 /**
- * Jamun, the berry who knows Trackr. One drawing for every place: he stands in his chat, and sits on the edge of
+ * Tracky, the berry who knows Trackr. One drawing for every place: he stands in his chat, and sits on the edge of
  * things (the pencil, his answers) with his body behind the edge and his arms and legs in front of it.
  * The poses are CSS (.jm in globals.css), so a change of mood draws nothing again.
  */
@@ -68,7 +68,7 @@ function Body() {
 const BOX = "-60 -62 120 126"
 
 /** On his own two feet */
-export function Jamun({ pose = "idle", className = "", style }: { pose?: Pose; className?: string; style?: React.CSSProperties }) {
+export function Tracky({ pose = "idle", className = "", style }: { pose?: Pose; className?: string; style?: React.CSSProperties }) {
   return (
     <svg viewBox={BOX} fill="none" aria-hidden="true" data-pose={pose} className={`jm overflow-visible ${className}`} style={style}>
       <ellipse className="jm-shadow" cx="0" cy="60" rx="30" ry="3.6" fill="#1E1040" opacity="0.16" />
@@ -78,15 +78,15 @@ export function Jamun({ pose = "idle", className = "", style }: { pose?: Pose; c
 }
 
 /** Sitting on an edge: this half goes behind it, the other one in front. In the 64 x 67 box of .jm-perch the edge is 21px above the bottom. */
-export const JamunBehind = ({ className = "" }: { className?: string }) => (
+export const TrackyBehind = ({ className = "" }: { className?: string }) => (
   <svg viewBox={BOX} fill="none" aria-hidden="true" className={`overflow-visible ${className}`}><Body /></svg>
 )
-export const JamunFront = ({ className = "" }: { className?: string }) => (
+export const TrackyFront = ({ className = "" }: { className?: string }) => (
   <svg viewBox={BOX} fill="none" aria-hidden="true" className={`overflow-visible ${className}`}><Leg side={-1} sit /><Leg side={1} sit /><Arm side={-1} /><Arm side={1} /></svg>
 )
 
 /** His face as an icon, drawn in the line style of the buttons around it */
-export function JamunIcon({ className = "" }: { className?: string }) {
+export function TrackyIcon({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
       <circle cx="12" cy="14.2" r="7.6" />

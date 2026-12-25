@@ -10,7 +10,7 @@ import { TOPICS, topic, type Topic } from "@/lib/guide/topics"
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
 
-/** Questions that Jamun has no ready answer for. The model gets the notes that fit, and must not go beyond them. */
+/** Questions that Tracky has no ready answer for. The model gets the notes that fit, and must not go beyond them. */
 const Body = z.object({
   question: z.string().trim().min(2).max(400),
   history: z.array(z.object({ q: z.string().max(400), a: z.string().max(600) })).max(3).default([]),
@@ -20,7 +20,7 @@ const note = (t: Topic) => `[${t.id}] ${t.q}\n${t.a.replace("{dayEnd}", "5:30 AM
 /** Always there, so that a question about anything in Trackr has something to stand on */
 const BASE = ["about", "streak", "ticks", "opportunities", "arena", "message"]
 
-const RULES = `You are Jamun, a small purple berry who lives behind the pencil button in Trackr, a social app for students. You are a computer program and say so when asked.
+const RULES = `You are Tracky, a small purple berry who lives behind the pencil button in Trackr, a social app for students. You are a computer program and say so when asked.
 
 You answer two kinds of questions:
 1. About Trackr. Use only the notes. If they don't say it, answer that you don't know and that the creator can be asked under Contact. Never guess a feature, a button, a date, a number or a rule.
@@ -51,7 +51,7 @@ async function answer(question: string, history: { q: string; a: string }[]) {
 }
 
 /** The same first question gets the same answer for a week, without asking the model again */
-const remembered = unstable_cache((question: string) => answer(question, []), ["jamun-v1"], { revalidate: 7 * 24 * 3600 })
+const remembered = unstable_cache((question: string) => answer(question, []), ["tracky-v1"], { revalidate: 7 * 24 * 3600 })
 
 export async function POST(request: NextRequest) {
   if (!aiReady()) return NextResponse.json({ error: "off" }, { status: 503 })

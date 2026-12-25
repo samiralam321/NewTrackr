@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { ArrowRight, ArrowUp, RotateCcw, X } from "lucide-react"
-import { Jamun, JamunBehind, JamunFront, type Pose } from "@/components/guide/jamun"
+import { Tracky, TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
 import { useAi, useViewer } from "@/components/layout/viewer-context"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
 import { findTopics, isSure, smallTalk } from "@/lib/guide/match"
@@ -269,12 +269,12 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
           ref={panel}
           role="dialog"
           aria-modal={phone || undefined}
-          aria-label="Ask Jamun"
+          aria-label="Ask Tracky"
           className={`jm-panel pointer-events-auto flex flex-col overflow-hidden bg-white dark:bg-black ${phone ? "absolute inset-x-0 bottom-0 top-[max(2.5rem,calc(env(safe-area-inset-top,0px)+0.75rem))] rounded-t-[26px]" : "h-full rounded-[26px] shadow-[0_18px_50px_-12px_rgba(15,20,25,0.35)] ring-1 ring-[#eff3f4] dark:ring-[#2f3336]"}`}
         >
           <header {...pull} className={`relative flex shrink-0 items-center gap-1 pl-5 pr-2.5 ${phone ? "h-[60px] touch-none pt-1.5" : "h-[56px]"}`}>
             {phone && <span aria-hidden="true" className="absolute left-1/2 top-2 -ml-5 h-1 w-10 rounded-full bg-[#cfd9de] dark:bg-[#333639]" />}
-            <h2 className={`flex-1 text-[19px] font-extrabold tracking-[-0.02em] ${INK}`}>Jamun</h2>
+            <h2 className={`flex-1 text-[19px] font-extrabold tracking-[-0.02em] ${INK}`}>Tracky</h2>
             {turns.length > 0 && !thinking && (
               <button type="button" data-offline-ok onClick={() => { setTurns([]); feel("wave", 1800) }} aria-label="Start over" title="Start over" className={`grid h-10 w-10 cursor-pointer place-items-center rounded-full ${MUTED} hover:bg-black/[0.05] active:bg-black/[0.08] dark:hover:bg-white/[0.08]`}><RotateCcw className="h-[18px] w-[18px]" /></button>
             )}
@@ -287,9 +287,9 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
                 {/* He stands on a small hill, next to what he says */}
                 <div className="relative -mx-5 mb-5 flex h-[172px] shrink-0 items-end overflow-hidden pl-6 pr-5">
                   <span aria-hidden="true" className="absolute -left-[12%] bottom-0 h-[62px] w-[124%] rounded-[50%_50%_0_0/100%_100%_0_0] bg-violet-600/[0.09] dark:bg-violet-400/[0.16]" />
-                  <button type="button" data-offline-ok onClick={() => feel("happy", 1500)} aria-label="Tickle Jamun" className="relative mb-3 w-[122px] shrink-0 cursor-pointer outline-none"><Jamun pose={pose} className="block w-full" /></button>
+                  <button type="button" data-offline-ok onClick={() => feel("happy", 1500)} aria-label="Tickle Tracky" className="relative mb-3 w-[122px] shrink-0 cursor-pointer outline-none"><Tracky pose={pose} className="block w-full" /></button>
                   <div className="jm-rise relative mb-[70px] ml-4 min-w-0">
-                    <p className={`text-[24px] leading-[27px] font-extrabold tracking-[-0.025em] ${INK}`}>Hi{first ? ` ${first}` : ""},<br />I&apos;m Jamun.</p>
+                    <p className={`text-[24px] leading-[27px] font-extrabold tracking-[-0.025em] ${INK}`}>Hi{first ? ` ${first}` : ""},<br />I&apos;m Tracky.</p>
                   </div>
                 </div>
                 <p className={`text-[16px] leading-[23px] ${INK}`}>I know every corner of Trackr{ai ? ", and I'm not bad at studies either" : ""}. {about}{streak && !postedToday ? " Today's post is still open." : ""}</p>
@@ -310,7 +310,7 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
                   <div className="flex justify-end"><p className={`${now ? "jm-rise" : ""} max-w-[84%] rounded-[20px] rounded-br-[6px] bg-violet-600 px-4 py-2.5 text-[16px] leading-[22px] text-white [overflow-wrap:anywhere]`}>{t.q}</p></div>
                   <div className={`relative ${now ? "mt-[58px]" : "mt-3"}`}>
                     {/* He sits on his newest answer */}
-                    {now && <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-back jm-in absolute -top-[46px] left-3 z-0"><JamunBehind /></span>}
+                    {now && <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-back jm-in absolute -top-[46px] left-3 z-0"><TrackyBehind /></span>}
                     <div className={`relative z-10 rounded-[22px] bg-[#f2f1f8] dark:bg-[#1b1a24] px-4 pb-4 pt-[18px] ${now ? "jm-rise" : ""}`}>
                       {t.a === undefined ? (
                         <p className={`text-[16px] leading-[23px] ${MUTED}`}>Let me think…</p>
@@ -340,7 +340,7 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
                         </>
                       )}
                     </div>
-                    {now && <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-front jm-in absolute -top-[46px] left-3 z-20"><JamunFront /></span>}
+                    {now && <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-front jm-in absolute -top-[46px] left-3 z-20"><TrackyFront /></span>}
                   </div>
                   {now && t.a !== undefined && !!fits(t.next).length && (
                     <div className="jm-rise mt-3 flex flex-wrap gap-2" style={{ animationDelay: `${start * WORD_MS + 220}ms` }}>
@@ -362,7 +362,7 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
                 value={text}
                 maxLength={400}
                 enterKeyHint="send"
-                aria-label="Ask Jamun"
+                aria-label="Ask Tracky"
                 placeholder={ai ? "Ask me anything" : "Ask about Trackr"}
                 onChange={e => setText(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(text) } }}

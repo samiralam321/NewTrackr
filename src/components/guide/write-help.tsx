@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ArrowUp, X } from "lucide-react"
-import { JamunBehind, JamunFront, type Pose } from "@/components/guide/jamun"
+import { TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
 
 const ACTIONS = [
   { id: "write", label: "Make it a post" },
@@ -18,7 +18,7 @@ const MUTED = "text-[#536471] dark:text-[#8b98a5]"
 const CHIP = "min-h-10 shrink-0 cursor-pointer rounded-full px-4 text-[15px] font-bold transition-[background-color,transform] active:scale-[0.97]"
 
 /**
- * Jamun helps with the post that is being written: he sits on a small tray under the text. He only suggests. Nothing
+ * Tracky helps with the post that is being written: he sits on a small tray under the text. He only suggests. Nothing
  * changes until "Use this" is tapped, and nothing is ever posted from here.
  */
 export function WriteHelp({ text, onUse, onClose, className = "" }: {
@@ -81,7 +81,7 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
 
   return (
     <div role="group" aria-label="Writing help" className={`relative ${className}`}>
-      <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-back jm-in absolute -top-[46px] right-14 z-0"><JamunBehind /></span>
+      <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-back jm-in absolute -top-[46px] right-14 z-0"><TrackyBehind /></span>
       <div className="jm-rise relative z-10 rounded-[22px] bg-[#f2f1f8] dark:bg-[#1b1a24] p-4">
         <button type="button" onMouseDown={keep} onClick={onClose} aria-label="Close writing help" className={`absolute right-1.5 top-1.5 grid h-10 w-10 cursor-pointer place-items-center rounded-full ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}><X className="h-[18px] w-[18px]" /></button>
         {busy ? (
@@ -97,10 +97,10 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
           </>
         ) : empty ? (
           <>
-            <label htmlFor="jamun-notes" className={`block pr-28 text-[16px] leading-[22px] font-bold ${INK}`}>What did you do today?</label>
+            <label htmlFor="tracky-notes" className={`block pr-28 text-[16px] leading-[22px] font-bold ${INK}`}>What did you do today?</label>
             <div className="mt-2.5 flex items-end gap-1 rounded-[22px] bg-white dark:bg-black p-1 pl-3.5">
               <textarea
-                id="jamun-notes"
+                id="tracky-notes"
                 ref={box}
                 rows={1}
                 value={notes}
@@ -126,7 +126,7 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
         )}
         {error && !busy && <p role="alert" className="mt-2.5 text-[14px] leading-[19px] font-medium text-[#c81e2b] dark:text-[#ff7a83]">{error}</p>}
       </div>
-      <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-front jm-in absolute -top-[46px] right-14 z-20"><JamunFront /></span>
+      <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-front jm-in absolute -top-[46px] right-14 z-20"><TrackyFront /></span>
     </div>
   )
 }

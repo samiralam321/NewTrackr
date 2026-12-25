@@ -23,8 +23,8 @@ import { useShownPath } from "@/lib/nav/tabs"
 import { updateUserStreakAndBadge, getStreakSnapshot, getStreakStatus, plural, postedNote } from "@/lib/utils/streak"
 import { getUserHandle } from "@/lib/utils/user"
 import { notifyMentions } from "@/lib/utils/mentions"
-import { JamunPerch } from "@/components/guide/jamun-perch"
-import { JamunIcon } from "@/components/guide/jamun"
+import { TrackyPerch } from "@/components/guide/tracky-perch"
+import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
 import { showToast } from "@/lib/toast"
@@ -50,7 +50,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [showEmojis, setShowEmojis] = useState(false)
   const ai = useAi()
-  const [helping, setHelping] = useState(false) // Jamun writes along
+  const [helping, setHelping] = useState(false) // Tracky writes along
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false)
   const [attachedSnippet, setAttachedSnippet] = useState<CodeSnippetData | null>(null)
   // Built in a quiet moment after the page has loaded, then kept: a tap only has to slide it in
@@ -506,8 +506,8 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
   return (
     <>
-      {/* Floating compose button, like X, with Jamun sitting on it: ask him anything about Trackr */}
-      {!hideFab && <JamunPerch phone place="md:hidden fixed right-3 bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))]" back="z-[39]" front="z-[41]" />}
+      {/* Floating compose button, like X, with Tracky sitting on it: ask him anything about Trackr */}
+      {!hideFab && <TrackyPerch phone place="md:hidden fixed right-3 bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))]" back="z-[39]" front="z-[41]" />}
       {!hideFab && <button
         onClick={openComposer}
         data-compose-fab=""
@@ -687,7 +687,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
             <div className="composer-rise composer-chips shrink-0 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3" style={{ '--i': 2 } as React.CSSProperties}>
               {ai && (
                 <button type="button" onMouseDown={keepFocus} onClick={() => setHelping(true)} className="shrink-0 h-9 pl-2.5 pr-3.5 rounded-full bg-violet-600 flex items-center gap-1.5 text-[14px] font-semibold text-white active:bg-violet-700 transition-colors">
-                  <JamunIcon className="w-[18px] h-[18px]" />
+                  <TrackyIcon className="w-[18px] h-[18px]" />
                   Write it for me
                 </button>
               )}
@@ -733,7 +733,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
               </button>
               {ai && (
                 <button type="button" onPointerDown={keepFocus} onClick={() => { setShowEmojis(false); setHelping(v => !v) }} className={tool(helping)} aria-label="Writing help" aria-expanded={helping}>
-                  <JamunIcon className="w-[22px] h-[22px]" />
+                  <TrackyIcon className="w-[22px] h-[22px]" />
                 </button>
               )}
             </div>

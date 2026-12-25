@@ -2,13 +2,13 @@
 
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
-import { JamunBehind, JamunFront, type Pose } from "@/components/guide/jamun"
-import { readJamun } from "@/lib/appearance"
-import { askJamun } from "@/lib/guide/open"
+import { TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
+import { readTracky } from "@/lib/appearance"
+import { askTracky } from "@/lib/guide/open"
 import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
 
-const MET = "trackr_jamun_met"
-const WAVED = "trackr_jamun_waved"
+const MET = "trackr_tracky_met"
+const WAVED = "trackr_tracky_waved"
 const has = (store: Storage, key: string) => { try { return !!store.getItem(key) } catch { return true } }
 const note = (store: Storage, key: string) => { try { store.setItem(key, "1") } catch {} }
 
@@ -24,12 +24,12 @@ const isOccupied = () =>
   [...document.querySelectorAll("[aria-modal='true']")].some(e => !e.closest("[inert]"))
 
 /**
- * Jamun sitting on a button: on the pencil on phones, on "Post" in the menu on computers. Half of him is behind the
+ * Tracky sitting on a button: on the pencil on phones, on "Post" in the menu on computers. Half of him is behind the
  * button and half in front of it, so the button needs a z-index between `back` and `front`.
  * He says hello once, waves once a visit, and gets out of the way while someone scrolls down.
  */
-export const JamunPerch = memo(function JamunPerch({ phone, place, back, front }: { phone: boolean; place: string; back: string; front: string }) {
-  const here = useSyncExternalStore(onAppearance, readJamun, () => false)
+export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front }: { phone: boolean; place: string; back: string; front: string }) {
+  const here = useSyncExternalStore(onAppearance, readTracky, () => false)
   const behind = useRef<HTMLButtonElement>(null)
   const before = useRef<HTMLSpanElement>(null)
   const [bubble, setBubble] = useState<{ left: number; top: number } | null>(null)
@@ -113,7 +113,7 @@ export const JamunPerch = memo(function JamunPerch({ phone, place, back, front }
   }, [here, phone])
 
   if (!here) return null
-  const open = () => { setBubble(null); note(localStorage, MET); askJamun() }
+  const open = () => { setBubble(null); note(localStorage, MET); askTracky() }
 
   return (
     <>
@@ -121,17 +121,17 @@ export const JamunPerch = memo(function JamunPerch({ phone, place, back, front }
         ref={behind}
         type="button"
         data-offline-ok
-        data-jamun=""
+        data-tracky=""
         data-pose="idle"
         onClick={open}
         onPointerEnter={e => { if (e.pointerType === "mouse") act.current("wave", 1300) }}
-        aria-label="Ask Jamun, the Trackr guide"
+        aria-label="Ask Tracky, the Trackr guide"
         className={`jm-perch jm-perch-back jm-lazy ${place} ${back} cursor-pointer rounded-t-full outline-none focus-visible:ring-2 focus-visible:ring-violet-600`}
         style={{ pointerEvents: "auto" }}
       >
-        <JamunBehind />
+        <TrackyBehind />
       </button>
-      <span ref={before} aria-hidden="true" data-pose="idle" className={`jm-perch jm-perch-front jm-lazy ${place} ${front}`}><JamunFront /></span>
+      <span ref={before} aria-hidden="true" data-pose="idle" className={`jm-perch jm-perch-front jm-lazy ${place} ${front}`}><TrackyFront /></span>
       {bubble && createPortal(
         <button
           type="button"
@@ -140,7 +140,7 @@ export const JamunPerch = memo(function JamunPerch({ phone, place, back, front }
           className={`jm-bubble fixed z-[60] w-[214px] cursor-pointer rounded-[20px] bg-[#0f1419] dark:bg-[#e7e9ea] px-4 py-3 text-left text-white dark:text-[#0f1419] shadow-[0_10px_28px_rgba(15,20,25,0.28)] ${phone ? "origin-bottom-right rounded-br-[5px]" : "origin-bottom-left rounded-bl-[5px]"}`}
           style={phone ? { left: bubble.left - 208, top: bubble.top - 40 } : { left: bubble.left + 4, top: bubble.top - 44 }}
         >
-          <span className="block text-[15px] font-bold leading-5">Hi, I&apos;m Jamun!</span>
+          <span className="block text-[15px] font-bold leading-5">Hi, I&apos;m Tracky!</span>
           <span className="mt-0.5 block text-[14px] leading-[19px] opacity-85">Ask me anything about Trackr. I live on this button.</span>
         </button>,
         document.body
