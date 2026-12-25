@@ -314,7 +314,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
                   </div>
                 )}
                 {error && <p role="alert" className="mb-2 text-[14px] text-[#f4212e]">{error}</p>}
-                {post && <EmbeddedQuoteCard quotedPost={post} interactive={false} />}
+                {post && <EmbeddedQuoteCard quotedPost={post} interactive={false} besidePicture={!!preview} />}
               </div>
             </div>
           </div>

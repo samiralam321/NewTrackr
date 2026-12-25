@@ -710,6 +710,7 @@ export function Feed({
                     quotedPost={post.quoted_post} 
                     quotedPostId={post.quoted_post_id} 
                     onImageClick={setPreviewImageUrl}
+                    besidePicture={!!post.image_url}
                     hidden={!!post.quoted_post && hiddenUserIds.includes(post.quoted_post.user_id)}
                   />
                 )}

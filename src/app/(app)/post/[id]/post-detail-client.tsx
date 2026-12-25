@@ -133,7 +133,7 @@ export function PostDetailClient({
 
         {/* Embedded Quoted Post */}
         {(post.quoted_post || post.quoted_post_id) && (
-          <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} onImageClick={setPreviewImageUrl} />
+          <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} onImageClick={setPreviewImageUrl} besidePicture={!!post.image_url} />
         )}
 
         <FirstPostNote post={post} uid={currentUserId} className="mb-3" />

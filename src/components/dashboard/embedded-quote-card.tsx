@@ -23,12 +23,14 @@ interface EmbeddedQuoteCardProps {
   interactive?: boolean
   /** The author is someone you muted or blocked */
   hidden?: boolean
+  /** The post around it has a picture of its own. Two big pictures in a row fill the whole screen, so this one becomes small */
+  besidePicture?: boolean
 }
 
 const shell = 'mt-2 mb-0.5 rounded-2xl border border-[#cfd9de] dark:border-[#2f3336] overflow-hidden text-left'
 
 /** The post inside a quote. A tap opens it, as on X; long text can also be read in place. */
-export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, interactive = true, hidden = false }: EmbeddedQuoteCardProps) {
+export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, interactive = true, hidden = false, besidePicture = false }: EmbeddedQuoteCardProps) {
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null)
   const [expanded, setExpanded] = useState(false)
 
@@ -72,6 +74,15 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
   const text = extractCleanPlainText((post.content || '').replace(/```[\s\S]*?```/g, '')).replace(/https?:\/\/(www\.)?/gi, '')
   const long = text.length > 280 || text.split('\n').length > 6
   const open = () => openPage(`/post/${post.id}`)
+  const small = besidePicture && !!post.image_url
+  const openPicture = (e: React.MouseEvent) => {
+    if (!interactive || !onImageClick) return
+    e.stopPropagation()
+    onImageClick(post.image_url!)
+  }
+  const quotesAnother = quoteIdOf(post) && (
+    <p className={`${small ? 'mt-0.5' : 'mt-2'} flex items-center gap-1.5 text-[13px] text-[#536471] dark:text-[#71767b]`}><MessageSquareQuote className="w-3.5 h-3.5 shrink-0" /> Quotes another post</p>
+  )
 
   return (
     <div
@@ -102,42 +113,61 @@ export function EmbeddedQuoteCard({ quotedPost, quotedPostId, onImageClick, inte
           )}
         </div>
 
-        {text && (
-          <p className={`mt-1 text-[15px] md:text-[16px] leading-[1.4] md:leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere] ${long && !expanded ? 'line-clamp-5' : ''}`}>{text}</p>
-        )}
-        {long && interactive && (
-          <button
-            type="button"
-            onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
-            className="mt-0.5 py-1 text-[14px] font-medium text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
-          >
-            {expanded ? 'Show less' : 'Show more'}
-          </button>
-        )}
-
-        {code && (
-          <div className="mt-2 rounded-xl bg-[#1e1e2e] text-[#cdd6f4] px-3 py-2.5 overflow-hidden">
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#a6adc8] mb-1.5"><Code2 className="w-3.5 h-3.5" />{(code[1] || 'code').toUpperCase()}</p>
-            <pre className="font-mono text-[12px] leading-[1.5] line-clamp-4 whitespace-pre-wrap [overflow-wrap:anywhere]">{code[2].trimEnd()}</pre>
+        {small ? (
+          <div className="mt-2 flex items-start gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- user uploads of unknown size */}
+            <img
+              src={smallImage(post.image_url!, 384)}
+              alt="Picture in the quoted post"
+              width={88}
+              height={88}
+              loading="lazy"
+              decoding="async"
+              onClick={openPicture}
+              className="w-[88px] h-[88px] md:w-[104px] md:h-[104px] rounded-xl object-cover shrink-0 bg-[#eff3f4] dark:bg-[#202327]"
+            />
+            <div className="min-w-0 flex-1">
+              {text
+                ? <p className={`text-[15px] md:text-[16px] leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-line [overflow-wrap:anywhere] ${code || quotesAnother ? 'line-clamp-3' : 'line-clamp-4'}`}>{text.replace(/\n\s*\n/g, '\n')}</p>
+                : !code && !quotesAnother && <p className="text-[15px] leading-[22px] text-[#536471] dark:text-[#71767b]">Photo</p>}
+              {code && <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[#536471] dark:text-[#71767b]"><Code2 className="w-3.5 h-3.5 shrink-0" /> {code[1] ? `${code[1].toUpperCase()} code` : 'Code'}</p>}
+              {!code && quotesAnother}
+            </div>
           </div>
-        )}
-        {quoteIdOf(post) && (
-          <p className="mt-2 flex items-center gap-1.5 text-[13px] text-[#536471] dark:text-[#71767b]"><MessageSquareQuote className="w-3.5 h-3.5" /> Quotes another post</p>
+        ) : (
+          <>
+          {text && (
+            <p className={`mt-1 text-[15px] md:text-[16px] leading-[1.4] md:leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap [overflow-wrap:anywhere] ${long && !expanded ? 'line-clamp-5' : ''}`}>{text}</p>
+          )}
+          {long && interactive && (
+            <button
+              type="button"
+              onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
+              className="mt-0.5 py-1 text-[14px] font-medium text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
+            >
+              {expanded ? 'Show less' : 'Show more'}
+            </button>
+          )}
+
+          {code && (
+            <div className="mt-2 rounded-xl bg-[#1e1e2e] text-[#cdd6f4] px-3 py-2.5 overflow-hidden">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#a6adc8] mb-1.5"><Code2 className="w-3.5 h-3.5" />{(code[1] || 'code').toUpperCase()}</p>
+              <pre className="font-mono text-[12px] leading-[1.5] line-clamp-4 whitespace-pre-wrap [overflow-wrap:anywhere]">{code[2].trimEnd()}</pre>
+            </div>
+          )}
+          {quotesAnother}
+          </>
         )}
       </div>
 
-      {post.image_url && (
+      {post.image_url && !small && (
         // eslint-disable-next-line @next/next/no-img-element -- user uploads of unknown size
         <img
           src={smallImage(post.image_url, 1080)}
           alt="Picture in the quoted post"
           loading="lazy"
           decoding="async"
-          onClick={e => {
-            if (!interactive || !onImageClick) return
-            e.stopPropagation()
-            onImageClick(post.image_url!)
-          }}
+          onClick={openPicture}
           className={`block w-full object-cover border-t border-[#eff3f4] dark:border-[#2f3336] ${interactive ? 'max-h-[300px]' : 'max-h-[180px]'}`}
         />
       )}

@@ -264,7 +264,7 @@ export function EditScreen({ profile }: { profile: Pick<Profile, "id" | "full_na
                   </button>
                 </div>
               )}
-              {post && (post.quoted_post || post.quoted_post_id) && <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} interactive={false} />}
+              {post && (post.quoted_post || post.quoted_post_id) && <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} interactive={false} besidePicture={!!image} />}
             </div>
           </div>
 

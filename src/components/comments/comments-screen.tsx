@@ -199,7 +199,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
                       <img src={smallImage(post.image_url, 1080)} alt="Post attachment" className="block max-w-full max-h-[260px] object-contain" />
                     </button>
                   )}
-                  {(post.quoted_post || post.quoted_post_id) && <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} onImageClick={setPicture} />}
+                  {(post.quoted_post || post.quoted_post_id) && <EmbeddedQuoteCard quotedPost={post.quoted_post} quotedPostId={post.quoted_post_id} onImageClick={setPicture} besidePicture={!!post.image_url} />}
                 </section>
                 {me && <CommentList key={post.id} post={post} uid={me.id} active={open} onReply={reply} onEdit={edit} />}
               </>
