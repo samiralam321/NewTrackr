@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { aiReady, allowed, askModel } from "@/lib/ai/model"
-import { tidyDraft } from "@/lib/ai/tidy"
+import { isHinglish, tidyDraft } from "@/lib/ai/tidy"
 import { getSessionUser } from "@/lib/auth/get-user-profile"
 
 export const dynamic = "force-dynamic"
@@ -15,9 +15,9 @@ const Body = z.object({
 })
 
 const TASK: Record<z.infer<typeof Body>["action"], string> = {
-  write: "These are rough notes. Write the post they would type from them: full, natural sentences instead of keywords, with who did what and when. Do not hand the notes back unchanged. Same language as the notes, so Hinglish notes become a Hinglish post.",
-  fix: "Correct only the spelling, grammar and punctuation. Keep every sentence, the order and the way they talk. If it is Hinglish, it stays Hinglish.",
-  clearer: "Rewrite it so that it is easy to follow: one idea per sentence, the most interesting part first. Same language, same facts, about the same length.",
+  write: "These are rough notes. Write the post they would type from them: full, natural sentences instead of keywords, with who did what and when. Do not hand the notes back unchanged.",
+  fix: "Correct only the spelling, grammar and punctuation. Keep every sentence, the order and the way they talk.",
+  clearer: "Rewrite it so that it is easy to follow: one idea per sentence, in the order it happened. Same facts, about the same length.",
   shorter: "Make it about half as long. Keep the most concrete detail and drop the filler.",
   english: "Translate it into simple, natural English, the way a student would say it to a friend. Hindi or Hinglish written in English letters counts as Hindi: translate every word of it. Same facts and same feeling.",
 }
@@ -27,13 +27,18 @@ const EXAMPLES: Partial<Record<keyof typeof TASK, [string, string][]>> = {
   write: [
     ["dbms normalization 2 hrs, 3nf confusing", "Spent 2 hours on normalization for DBMS today. 3NF still confuses me."],
     ["login page with node, jwt not working, fix tmrw", "Built a login page with Node today. JWT isn't working yet, so that's tomorrow's problem."],
-    ["linked list kiya, reverse karna mushkil laga", "Aaj linked list pe kaam kiya. Reverse karne wala part mushkil laga."],
+    ["gate form filled with a friend, branch not decided", "Filled the GATE form with a friend today. Haven't decided on a branch yet."],
   ],
   english: [
     ["aaj 5 question kiye DSA ke, ek bhi khud se nahi hua lol", "Did 5 DSA questions today and couldn't solve a single one on my own lol"],
     ["project finally chal gaya bhai, 3 din se ek hi error pe atka tha", "My project finally works! I was stuck on the same error for 3 days."],
   ],
 }
+
+const HINGLISH_EXAMPLES: [string, string][] = [
+  ["linked list kiya, reverse karna mushkil laga", "Aaj linked list pe kaam kiya. Reverse karne wala part mushkil laga."],
+  ["2 ghante maths, integration abhi bhi samajh nahi aata", "Aaj 2 ghante maths padha. Integration abhi bhi samajh nahi aata."],
+]
 
 const RULES = `You help students write posts for Trackr, a social app where they share what they learned or built today. You get one draft or a few notes and return the post, nothing else.
 
@@ -62,8 +67,11 @@ export async function POST(request: NextRequest) {
   if (!allowed("write", user.id)) return NextResponse.json({ error: "That's a lot of rewrites. Try again in a while." }, { status: 429 })
 
   const { action, text, before } = parsed.data
-  const ask = (draft: string) => `${TASK[action]}\n\n---\n${draft}\n---`
-  const examples = (EXAMPLES[action] ?? []).flatMap(([draft, post]) => [{ role: "user" as const, content: ask(draft) }, { role: "assistant" as const, content: post }])
+  // Said outright, because the model picks up the language of the examples otherwise
+  const hinglish = isHinglish(text)
+  const language = action === "english" ? "" : /[^\x00-\u024F\u2000-\u2BFF\uFE0F]/.test(text.replace(/\p{Extended_Pictographic}/gu, "")) ? " Write in the language and script of the draft." : hinglish ? " Write in Hinglish, as the draft is." : " Write in English."
+  const ask = (draft: string) => `${TASK[action]}${language}\n\n---\n${draft}\n---`
+  const examples = ((hinglish && action === "write" ? HINGLISH_EXAMPLES : EXAMPLES[action]) ?? []).flatMap(([draft, post]) => [{ role: "user" as const, content: ask(draft) }, { role: "assistant" as const, content: post }])
   const again = before ? `\n\nThis version was not what they wanted, so write it differently:\n"""\n${before}\n"""` : ""
   try {
     const answer = await askModel(
