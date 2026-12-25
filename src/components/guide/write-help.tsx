@@ -132,8 +132,7 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
                 enterKeyHint="go"
                 onChange={e => { setNotes(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 100)}px` }}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask("write", notes) } }}
-                placeholder="3 graph problems, stuck on Dijkstra"
-                className={`no-scrollbar min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-[16px] leading-[22px] outline-none caret-violet-600 placeholder:text-[#667784] dark:placeholder:text-[#8b98a5] ${INK}`}
+                className={`no-scrollbar min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-[16px] leading-[22px] outline-none caret-violet-600 ${INK}`}
               />
               <button type="button" onMouseDown={keep} onClick={() => void ask("write", notes)} disabled={notes.trim().length < 2} aria-label="Write the post" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${notes.trim().length < 2 ? "text-[#8b98a5]" : "cursor-pointer bg-violet-600 text-white hover:bg-violet-700"}`}><ArrowUp className="h-[20px] w-[20px]" strokeWidth={2.4} /></button>
             </div>
