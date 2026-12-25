@@ -91,7 +91,7 @@ export function WriteHelp({ text, onUse, onClose, className = "" }: {
   const plain = `${CHIP} bg-white dark:bg-black ${INK}`
 
   return (
-    <div role="group" aria-label="Writing help" className={`relative ${className}`}>
+    <div role="group" aria-label="Writing help" className={`relative ${className}`} style={{ "--lx": idea || notes ? -0.75 : 0, "--ly": idea || notes ? 0.75 : 0 } as React.CSSProperties}>
       <span aria-hidden="true" data-pose={pose} className="jm-perch jm-perch-back jm-in absolute -top-[46px] right-14 z-0"><TrackyBehind /></span>
       <div className="jm-rise relative z-10 rounded-[22px] bg-[#f2f1f8] dark:bg-[#1b1a24] p-4">
         <button type="button" onMouseDown={keep} onClick={onClose} aria-label="Close writing help" className={`absolute right-1.5 top-1.5 grid h-10 w-10 cursor-pointer place-items-center rounded-full ${MUTED} hover:bg-black/[0.05] dark:hover:bg-white/[0.08]`}><X className="h-[18px] w-[18px]" /></button>

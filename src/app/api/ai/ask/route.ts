@@ -26,7 +26,7 @@ const MAP = `[map] Where things are
 On a phone: the bar at the bottom has Home, Arena, Notifications, Messages and your own picture (Profile). The pencil writes a post. Your photo at the top left of Home opens the menu: Profile, Explore, Leaderboard, Saved, Notifications, Ask Tracky, Display & theme, Contact, Log out.
 On a computer: the menu on the left has Home, Explore, Daily Arena, Leaderboard, Saved, Messages, Notifications, Profile, Contact, Display and the Post button.
 Home has the tabs For You, Following, College, Opportunities and Events.
-There is no Settings page, no search in Messages for old texts, no groups, no calls, no stories, no videos, no payments and no app store version.`
+There is no Settings page, no search in Messages for old texts, no groups, no calls, no stories, no videos, no scheduled posts, no payments and no app store version.`
 
 const RULES = `You are Tracky, a small purple berry who lives behind the pencil button in Trackr, a social app for students. You are a computer program and say so when asked.
 

@@ -4,7 +4,7 @@
  * The poses are CSS (.jm in globals.css), so a change of mood draws nothing again.
  */
 
-export type Pose = "idle" | "wave" | "think" | "talk" | "happy" | "shrug"
+export type Pose = "idle" | "wave" | "think" | "talk" | "happy" | "shrug" | "wow" | "wink" | "sleep"
 
 const INK = "#2E1065"
 
@@ -33,7 +33,34 @@ function Arm({ side }: { side: 1 | -1 }) {
   )
 }
 
-function Body() {
+/** The face turns as a whole, and the eyes a bit further (--lx, --ly from -1 to 1) */
+function Face() {
+  return (
+    <>
+      <ellipse cx="-23" cy="9" rx="5.6" ry="3.4" fill="#FB7185" opacity="0.55" />
+      <ellipse cx="23" cy="9" rx="5.6" ry="3.4" fill="#FB7185" opacity="0.55" />
+      <g className="jm-eyes">
+        <g className="jm-look">
+          <g className="jm-eye">
+            <ellipse cx="-12.5" cy="-2" rx="5.2" ry="6.4" fill={INK} />
+            <circle cx="-10.6" cy="-4.6" r="2" fill="#fff" />
+          </g>
+          <g className="jm-eye jm-eye-r">
+            <ellipse cx="12.5" cy="-2" rx="5.2" ry="6.4" fill={INK} />
+            <circle cx="14.4" cy="-4.6" r="2" fill="#fff" />
+          </g>
+        </g>
+      </g>
+      <path className="jm-happy-eyes" d="M-18 -1 Q-12.5 -8 -7 -1 M7 -1 Q12.5 -8 18 -1" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+      <path className="jm-m-smile" d="M-7 11 Q0 18 7 11" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <path className="jm-m-open" d="M-7.5 9.5 H7.5 C7.5 21 -7.5 21 -7.5 9.5Z" fill={INK} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+      <path className="jm-m-flat" d="M-5 13.5 Q0 11 6 13" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <ellipse className="jm-m-o" cx="0" cy="14" rx="3.6" ry="4.6" fill={INK} />
+    </>
+  )
+}
+
+function Body({ face = true }: { face?: boolean }) {
   return (
     <g className="jm-body">
       <path d="M0 -34 Q1.5 -41 0 -47" stroke="#166534" strokeWidth="3.4" strokeLinecap="round" fill="none" />
@@ -47,20 +74,7 @@ function Body() {
       <circle cx="-7" cy="-9" r="22" fill="#A98BF4" />
       <circle r="36" fill="none" className="jm-line" stroke={INK} strokeWidth="3" />
       <ellipse cx="-15" cy="-20" rx="8.5" ry="4.6" fill="#fff" opacity="0.6" transform="rotate(-30 -15 -20)" />
-      <ellipse cx="-23" cy="9" rx="5.6" ry="3.4" fill="#FB7185" opacity="0.55" />
-      <ellipse cx="23" cy="9" rx="5.6" ry="3.4" fill="#FB7185" opacity="0.55" />
-      <g className="jm-eyes">
-        <g className="jm-look">
-          <ellipse cx="-12.5" cy="-2" rx="5.2" ry="6.4" fill={INK} />
-          <ellipse cx="12.5" cy="-2" rx="5.2" ry="6.4" fill={INK} />
-          <circle cx="-10.6" cy="-4.6" r="2" fill="#fff" />
-          <circle cx="14.4" cy="-4.6" r="2" fill="#fff" />
-        </g>
-      </g>
-      <path className="jm-happy-eyes" d="M-18 -1 Q-12.5 -8 -7 -1 M7 -1 Q12.5 -8 18 -1" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
-      <path className="jm-m-smile" d="M-7 11 Q0 18 7 11" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-      <path className="jm-m-open" d="M-7.5 9.5 H7.5 C7.5 21 -7.5 21 -7.5 9.5Z" fill={INK} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-      <path className="jm-m-flat" d="M-5 13.5 Q0 11 6 13" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      {face && <g className="jm-face"><Face /></g>}
     </g>
   )
 }
@@ -79,7 +93,11 @@ export function Tracky({ pose = "idle", className = "", style }: { pose?: Pose; 
 
 /** Sitting on an edge: this half goes behind it, the other one in front. In the 64 x 67 box of .jm-perch the edge is 21px above the bottom. */
 export const TrackyBehind = ({ className = "" }: { className?: string }) => (
-  <svg viewBox={BOX} fill="none" aria-hidden="true" className={`overflow-visible ${className}`}><Body /></svg>
+  <>
+    <svg viewBox={BOX} fill="none" aria-hidden="true" className={`overflow-visible ${className}`}><Body face={false} /></svg>
+    {/* A drawing of its own, so that turning it is the work of the graphics chip */}
+    <svg viewBox={BOX} fill="none" aria-hidden="true" className={`jm-turn overflow-visible ${className}`}><g className="jm-body"><Face /></g></svg>
+  </>
 )
 export const TrackyFront = ({ className = "" }: { className?: string }) => (
   <svg viewBox={BOX} fill="none" aria-hidden="true" className={`overflow-visible ${className}`}><Leg side={-1} sit /><Leg side={1} sit /><Arm side={-1} /><Arm side={1} /></svg>

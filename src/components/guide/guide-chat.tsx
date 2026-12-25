@@ -308,7 +308,8 @@ export default function GuideChat({ open, phone, asked, onClose, onRun }: {
             <button type="button" data-offline-ok onClick={onClose} aria-label="Close" className={`grid h-10 w-10 cursor-pointer place-items-center rounded-full ${INK} hover:bg-black/[0.05] active:bg-black/[0.08] dark:hover:bg-white/[0.08]`}><X className="h-5 w-5" /></button>
           </header>
 
-          <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5" aria-live="polite">
+          {/* He looks down at what is being typed */}
+          <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5" aria-live="polite" style={{ "--lx": text ? 0.5 : 0, "--ly": text ? 1 : 0 } as React.CSSProperties}>
             {!turns.length ? (
               <div className="flex min-h-full flex-col">
                 {/* He stands on a small hill, next to what he says */}

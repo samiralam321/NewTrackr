@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom"
 import { TrackyBehind, TrackyFront, type Pose } from "@/components/guide/tracky"
+import { wakeSenses } from "@/components/guide/tracky-senses"
 import { readTracky } from "@/lib/appearance"
 import { askTracky } from "@/lib/guide/open"
 import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
@@ -26,18 +27,20 @@ const isOccupied = () =>
 /**
  * Tracky sitting on a button: on the pencil on phones, on "Post" in the menu on computers. Half of him is behind the
  * button and half in front of it, so the button needs a z-index between `back` and `front`.
- * He says hello once, waves once a visit, and gets out of the way while someone scrolls down.
+ * He says hello once, waves once a visit, and otherwise keeps an eye on what happens (tracky-senses.ts).
  */
 export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front }: { phone: boolean; place: string; back: string; front: string }) {
   const here = useSyncExternalStore(onAppearance, readTracky, () => false)
   const behind = useRef<HTMLButtonElement>(null)
   const before = useRef<HTMLSpanElement>(null)
   const [bubble, setBubble] = useState<{ left: number; top: number } | null>(null)
+  const busy = useRef(0)
   const mood = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // Written straight to the two halves: nothing is drawn again
   const act = useRef((pose: Pose, ms: number) => {
     const both = [behind.current, before.current]
+    busy.current = Date.now() + ms
     both.forEach(e => e?.setAttribute("data-pose", pose))
     clearTimeout(mood.current)
     mood.current = setTimeout(() => both.forEach(e => e?.setAttribute("data-pose", "idle")), ms)
@@ -50,7 +53,7 @@ export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front
     let timer: ReturnType<typeof setTimeout>
     const hello = () => {
       const el = behind.current
-      if (!el || isOccupied() || el.hasAttribute("data-away") || !el.getClientRects().length) { timer = setTimeout(hello, 3000); return }
+      if (!el || isOccupied() || !el.getClientRects().length) { timer = setTimeout(hello, 3000); return }
       note(sessionStorage, WAVED)
       act.current("wave", first ? 3200 : 1900)
       if (!first) return
@@ -63,18 +66,10 @@ export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front
     return () => clearTimeout(timer)
   }, [here, phone])
 
-  // A sign of life now and then, not while the list moves or the app is in the background
+  // He watches the feed, the finger and the mouse
   useEffect(() => {
-    if (!here || isPhoneLayout() !== phone) return
-    let timer: ReturnType<typeof setTimeout>
-    const both = () => [behind.current, before.current]
-    const live = () => {
-      const on = !document.hidden && !behind.current?.hasAttribute("data-away")
-      both().forEach(e => e?.toggleAttribute("data-live", on))
-      timer = setTimeout(() => { both().forEach(e => e?.removeAttribute("data-live")); timer = setTimeout(live, 6000 + Math.random() * 6000) }, 2450)
-    }
-    timer = setTimeout(live, 2000)
-    return () => clearTimeout(timer)
+    if (!here || isPhoneLayout() !== phone || !behind.current || !before.current) return
+    return wakeSenses({ back: behind.current, front: before.current, busyUntil: () => busy.current, onScrollDown: () => setBubble(null) })
   }, [here, phone])
 
   // A post went out, or a tick was earned: he is happy too
@@ -85,32 +80,6 @@ export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front
     window.addEventListener("badge-earned", cheer)
     return () => { window.removeEventListener("post-created", cheer); window.removeEventListener("badge-earned", cheer); clearTimeout(mood.current) }
   }, [here])
-
-  // Phones: scrolling down he ducks behind the pencil, and is back as soon as the list rests or moves up
-  useEffect(() => {
-    if (!here || !phone) return
-    let last = 0, list: EventTarget | null = null, away = false
-    let rest: ReturnType<typeof setTimeout> | undefined
-    const set = (next: boolean) => {
-      if (next === away) return
-      away = next
-      ;[behind.current, before.current].forEach(e => e?.toggleAttribute("data-away", next))
-      if (next) setBubble(null)
-    }
-    const onScroll = (e: Event) => {
-      const t = e.target
-      if (!(t instanceof HTMLElement) || t.scrollHeight <= t.clientHeight + 40) return
-      if (t !== list) { list = t; last = t.scrollTop; return }
-      const by = t.scrollTop - last
-      if (Math.abs(by) < 6) return
-      last = t.scrollTop
-      set(by > 0)
-      clearTimeout(rest)
-      rest = setTimeout(() => set(false), 900)
-    }
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true })
-    return () => { document.removeEventListener("scroll", onScroll, { capture: true }); clearTimeout(rest) }
-  }, [here, phone])
 
   if (!here) return null
   const open = () => { setBubble(null); note(localStorage, MET); askTracky() }
