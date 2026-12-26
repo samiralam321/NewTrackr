@@ -51,6 +51,8 @@ const UA = "Mozilla/5.0 (compatible; TrackrBot/1.0; +https://trackr-connect.verc
 
 const ABOUT_AI = /\b(A\.?I\.?|artificial intelligence|machine learning|deep learning|neural|LLMs?|GPT[\w.-]*|ChatGPT|Gemini|Claude|Copilot|Codex|OpenAI|Anthropic|DeepMind|Mistral|DeepSeek|Qwen|Llama|Grok|Sarvam|Hugging Face|chatbots?|agentic|robots?|robotic|humanoids?)\b/i
 /** Not for this place, whatever it says */
+/** Readers' letters, opinions and quizzes: "... | Brief letters" */
+const NOT_NEWS = /\|\s*(brief )?letters?\b|^(letters?|opinion|editorial|quiz|podcast)\s*[:|]|\|\s*(opinion|editorial|podcast)\b/i
 const LEAVE_OUT = /\b(sex\w*|porn\w*|nud(e|es|ity)|rape\w*|suicid\w*|murder\w*|kill(s|ed|ing|er)|epstein|terroris\w*|genocide|cocaine|abus(e|ed|ive)|misogyn\w*|horoscope|casino|betting|crypto\w*|bitcoin)\b/i
 /** The same for the article itself: not next to a student's news */
 const NOT_IN_TEXT = /\b(molest\w*|rap(e|ed|ist)|suicid\w*|child abuse|porn\w*|sexual\w*)\b/i
@@ -150,7 +152,7 @@ export async function collect(known: { title: string; url: string }[], now = Dat
   ])
   const raw = got.flatMap(g => (g.status === "fulfilled" ? g.value : []))
     .filter(r => now - r.at < r.maxAge && r.at <= now + HOUR)
-    .filter(r => (r.ai || ABOUT_AI.test(r.title) || (r.text.match(new RegExp(ABOUT_AI, "gi"))?.length ?? 0) > 1) && !LEAVE_OUT.test(r.title) && !NOT_IN_TEXT.test(r.text))
+    .filter(r => (r.ai || ABOUT_AI.test(r.title) || (r.text.match(new RegExp(ABOUT_AI, "gi"))?.length ?? 0) > 1) && !LEAVE_OUT.test(r.title) && !NOT_NEWS.test(r.title) && !NOT_IN_TEXT.test(r.text))
     .filter(r => !known.some(k => k.url === r.url || sameNews(k.title, r.title)))
     .map(r => ({ ...r, score: score(r, now) }))
     .sort((a, b) => b.score - a.score)
