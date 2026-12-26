@@ -51,9 +51,21 @@ export async function updateSession(request: NextRequest) {
 
   // Fast-path: Check if client sent any Supabase auth session token cookies
   const allCookies = request.cookies.getAll()
-  const hasAuthToken = allCookies.some(
-    (c) => (projectRef && c.name.startsWith(`sb-${projectRef}-auth-token`)) || c.name.includes('auth-token')
-  )
+  // Only a session counts. A Google sign-in that was started and left also leaves a cookie ("…-auth-token-code-verifier"),
+  // and an ended session leaves an empty one: neither is an account.
+  const hasAuthToken = allCookies.some((c) => /-auth-token(\.\d+)?$/.test(c.name) && c.value !== '')
+
+  // Opening the installed app without an account shows the landing page, never the bare sign-in page.
+  // `trackr_open` marks a start that was sent on to the feed because of a session that then turned out to be over.
+  // Apps installed before 21 December 2026 start on /dashboard itself (a whole page load, not a tap inside the app).
+  const isAppStart = request.cookies.has('trackr_open') ||
+    (pathname === '/dashboard' && !request.nextUrl.search && !request.headers.has('rsc'))
+  const toLanding = () => {
+    const res = NextResponse.redirect(new URL('/', request.url))
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c)) // an ended session is cleared
+    res.cookies.delete('trackr_open')
+    return res
+  }
 
   // The installed app opens on "/?source=pwa": new visitors see the landing page, people who are signed in
   // go straight to their feed (the feed itself still checks the session).
@@ -64,12 +76,14 @@ export async function updateSession(request: NextRequest) {
     const url = new URL(resume ? last : '/dashboard', request.url)
     const res = NextResponse.redirect(url)
     if (resume) res.cookies.set('trackr_resume', '1', { maxAge: 30, path: '/' })
+    res.cookies.set('trackr_open', '1', { maxAge: 15, path: '/', httpOnly: true, sameSite: 'lax' })
     return res
   }
 
   // If no auth tokens exist at all, skip remote Supabase API calls completely:
   if (!hasAuthToken) {
     // 1. If accessing a protected route without any token, redirect to /auth immediately (0ms)
+    if (!isPublicRoute && isAppStart) return toLanding()
     if (publicProfile) return NextResponse.rewrite(publicProfile)
     if (!isPublicRoute) {
       const url = request.nextUrl.clone()
@@ -148,6 +162,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if (!user && !isPublicRoute && isAppStart) return toLanding()
   if (!user && publicProfile) return NextResponse.rewrite(publicProfile)
 
   // Redirect unauthenticated users attempting to access protected routes
