@@ -10,7 +10,7 @@
 import type { Post } from "@/lib/supabase/types"
 import { expireCache, mutateAllFeedCaches } from "@/lib/cache/client-cache"
 import { extractHashtags } from "@/lib/explore/trending"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import { announceRepostChange, quoteIdOf } from "@/lib/reposts"
 import { tell, untell } from "@/lib/push/client"
 import { createClient } from "@/lib/supabase/client"
@@ -145,6 +145,7 @@ export function openEditPost(post: Post, draft?: PostEdit) {
 }
 
 export async function savePostEdit(post: Post, next: PostEdit) {
+  try { await checkWords(next.content) } catch (err) { return failed(moderationMessage(err)!, () => openEditPost(post, next)) }
   const before = extractHashtags(post.content)
   // Only the hashtags follow the text; quote, pin and other labels stay
   const tags = [...new Set([...(post.tags || []).filter(t => !before.includes(t)), ...extractHashtags(next.content)])]

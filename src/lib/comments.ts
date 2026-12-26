@@ -10,6 +10,7 @@
  */
 
 import { moderationMessage } from "@/lib/moderation"
+import { hasBlockedWords } from "@/lib/word-check"
 import { useSyncExternalStore } from "react"
 import { checkImageFile } from "@/lib/image-size"
 import { removePicture } from "@/lib/post-actions"
@@ -367,6 +368,7 @@ export function photoSize(c: ThreadComment): { width: number; height: number } |
 
 /** Shows the comment at once. Rejects with a message for the person when it could not be saved. */
 export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Profile, "id" | "full_name" | "avatar_url">, text: string, parent: ThreadComment | null, photo?: CommentPhoto): Promise<void> {
+  if (hasBlockedWords(text)) throw explain({ message: "blocked_words" }, "")
   const supabase = createClient()
   const key = `${post.id}:${parent?.id || ""}:${text}:${photo?.url || ""}`
   const id = unconfirmed.get(key) || crypto.randomUUID()
@@ -411,6 +413,7 @@ export async function addComment(post: Pick<Post, "id" | "user_id">, me: Pick<Pr
 export async function editComment(c: ThreadComment, text: string): Promise<void> {
   const content = toContent(text)
   if (content === c.content) return
+  if (hasBlockedWords(text)) throw explain({ message: "blocked_words" }, "")
   patch(c.post_id, c.id, x => ({ ...x, content, edited_at: new Date().toISOString() }))
   const { data, error } = await createClient().from("comments").update({ content }).eq("id", c.id).select("id")
   if (!error && data?.length) return

@@ -25,7 +25,7 @@ const revealing = (s: Scores) => explicit(s) + (s.Sexy || 0)
 
 /** The small model finds nearly everything but also suspects ordinary portraits: this only decides who gets a second look */
 export function isSuspicious([whole, ...parts]: Scores[]): boolean {
-  return revealing(whole) > 0.35 || parts.some(p => (p.Porn || 0) > 0.4 || revealing(p) > 0.7)
+  return revealing(whole) > 0.2 || parts.some(p => (p.Porn || 0) > 0.25 || revealing(p) > 0.5)
 }
 
 /** Which views the large model looks at: the whole picture and the most suspicious parts */
@@ -33,7 +33,13 @@ export function secondLook(scores: Scores[]): number[] {
   return [0, ...scores.map((_, i) => i).slice(1).sort((a, b) => revealing(scores[b]) - revealing(scores[a])).slice(0, 6)]
 }
 
-/** The large model's answer. A single odd part (a close-up of a face or a hand) is not enough. */
+/**
+ * The large model's answer, and strict on purpose. In ordinary pictures the whole stays under 0.05 and parts under 0.25;
+ * in a nude photo the whole was 0.42 and its parts 0.92 to 0.99. A single odd part (a close-up of a face or a hand) is
+ * only enough when the whole picture looks wrong as well.
+ */
 export function isExplicit([whole, ...parts]: Scores[]): boolean {
-  return (whole.Porn || 0) > 0.6 || (whole.Hentai || 0) > 0.8 || parts.filter(p => (p.Porn || 0) > 0.75 || (p.Hentai || 0) > 0.9).length >= 3
+  const all = explicit(whole)
+  const bad = parts.filter(p => (p.Porn || 0) > 0.6 || (p.Hentai || 0) > 0.8).length
+  return (whole.Porn || 0) > 0.35 || (whole.Hentai || 0) > 0.6 || (all > 0.1 && revealing(whole) > 0.8) || bad >= 2 || (bad === 1 && all > 0.2)
 }

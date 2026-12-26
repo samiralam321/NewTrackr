@@ -68,7 +68,7 @@ export const TOPICS: Topic[] = [
   {
     id: "photo", q: "Can I add photos to a post?",
     ask: ["photo post", "add photo", "upload photo", "image post", "add image", "upload image", "picture", "gif", "video", "upload video", "photo rejected", "photo not uploading", "photo"],
-    a: "Yes, one JPG, PNG, WebP or GIF per post. Videos aren't supported yet.\nEvery photo is checked for nudity on your own device before it's uploaded.",
+    a: "Yes, one JPG, PNG, WebP or GIF per post. Videos aren't supported yet.\nEvery photo is checked for nudity and sexual content on your own device before it's uploaded.",
     go: [{ label: "Write a post", run: "compose" }],
     next: ["post", "code"],
   },
@@ -295,7 +295,7 @@ export const TOPICS: Topic[] = [
   {
     id: "hidden", q: "Why was my post hidden or refused?",
     ask: ["post hidden", "post removed", "post refused", "post blocked", "suspended", "account suspended", "banned", "cant post", "post not going", "not allowed", "why post remove", "why post hidden"],
-    a: "Posts with abusive words are refused right away. One that three people reported is hidden until a moderator has looked at it, and comes back if it's fine.\nThink it was a mistake? Write to the creator.",
+    a: "Abusive or sexual words in English, Hindi or Hinglish are refused right away, also when they're disguised. So are nude photos. One that three people reported is hidden until a moderator has looked at it, and comes back if it's fine.\nThink it was a mistake? Write to the creator.",
     go: [{ label: "Write to the creator", run: "contact" }],
     next: ["report", "contact"],
   },

@@ -193,6 +193,8 @@ function keepOpened(sealed: string, text: string) {
 
 /** Locks a message for the two people in the chat. Returns the text itself while the other person has no key yet. */
 export async function seal(text: string, from: string, to: string): Promise<string> {
+  const { checkWords } = await import("@/lib/word-check")
+  checkWords(text)
   const d = await startSecretChat(from)
   if (!d) {
     if (known(to)?.active.length) throw new Error("secret_not_ready")
@@ -200,8 +202,6 @@ export async function seal(text: string, from: string, to: string): Promise<stri
   }
   const [theirs, ours] = await activeKeys([to, from])
   if (!theirs.length) return text
-  const { hasBlockedWords } = await import("@/lib/chat-words")
-  if (hasBlockedWords(text)) throw new Error("blocked_words")
   const mine = d.keys[0]
   const targets = [...new Map([...theirs, ...ours, mine].map(k => [k.id, k])).values()]
   const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"])

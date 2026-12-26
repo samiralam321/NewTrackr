@@ -116,7 +116,7 @@ export function ReviewClient() {
     const shown = (items || []).filter(i => (tab === "open" ? i.open > 0 : i.open === 0 && i.hidden))
     return tab === "words" ? (
         <div className="p-4">
-          <p className={`text-[15px] leading-5 ${MUTED}`}>Posts, comments, messages and names with these words are refused, also when someone writes them with numbers or dots.</p>
+          <p className={`text-[15px] leading-5 ${MUTED}`}>Strong abuses and sexual words in English, Hindi and Hinglish are always refused in posts, comments, messages and names. These are extra words you can change.</p>
           <form onSubmit={addWord} className="mt-3 flex gap-2">
             <input value={word} onChange={e => setWord(e.target.value)} maxLength={60} autoCapitalize="none" autoComplete="off" aria-label="New word" placeholder="Add a word" className={`flex-1 min-w-0 h-11 px-4 rounded-full border ${LINE} bg-transparent text-[16px] outline-none focus:border-violet-600 ${INK}`} />
             <button type="submit" disabled={!word.trim()} className={`${BUTTON} h-11 bg-violet-600 text-white`}>Add</button>

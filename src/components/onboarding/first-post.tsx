@@ -18,7 +18,7 @@ import { expireCache } from "@/lib/cache/client-cache"
 import { extractHashtags } from "@/lib/explore/trending"
 import { firstTag, FORMAT_IDS, ownSubject, ownTruth, subjectOf, TOPICS, truthsFor, writeDrafts, type Draft, type Subject, type Topic, type Truth } from "@/lib/first-post"
 import { isPhoneLayout } from "@/lib/layout-width"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import type { Person } from "@/lib/onboarding"
 import { smallImage } from "@/lib/small-image"
 import { createClient } from "@/lib/supabase/client"
@@ -153,6 +153,7 @@ export function FirstPost({ person, going, backRef, onBack, onFeed }: {
     setError(null)
     setSending(true)
     try {
+      await checkWords(text)
       const { data: { session } } = await supabase.auth.getSession()
       const uid = session?.user?.id
       if (!uid) throw new Error("Not signed in")

@@ -1056,7 +1056,7 @@ function MessagesContent() {
         }
         saved(m.id, data)
       } catch (err) {
-        // Refused before it left this device (lib/chat-words.ts)
+        // Refused before it left this device (lib/word-check.ts)
         const refused = !!moderationMessage(err)
         if (refused) explain(err)
         failed(!refused)

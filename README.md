@@ -101,7 +101,8 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 
 **Safety**
 - Mute, block and report. A post or comment reported by three people is hidden until a moderator looks at it
-- Photos are checked for nudity on your own device before they are uploaded
+- Abusive and sexual words in English, Hindi and Hinglish are refused before posting, also when they are disguised
+- Photos are checked for nudity and sexual content on your own device before they are uploaded
 
 **Look and feel**
 - Light, dim and black themes, six accent colours, and snow if you like it

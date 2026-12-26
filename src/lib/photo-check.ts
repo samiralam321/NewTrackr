@@ -8,13 +8,14 @@
  * A photo that could not be checked is not uploaded: the person is asked to try again.
  */
 
-import { checkImageFile } from "@/lib/image-size"
+import { checkImageFile, isMoving } from "@/lib/image-size"
 import { isExplicit, isSuspicious, photoViews, secondLook, type Scores, type View } from "@/lib/photo-views"
 
 type Model = { classify: (img: HTMLCanvasElement, top?: number) => Promise<{ className: string; probability: number }[]> }
 type Size = "small" | "large"
 const FILES = "/photo-check/v1" // written by scripts/photo-check-files.mjs
 const INPUT = { small: 224, large: 299 }
+const MOMENTS = 8 // of an animated picture
 const WAIT = 90_000 // on a slow connection the large model can take longer: the check carries on, and posting again picks it up
 const models: Partial<Record<Size, Promise<Model>>> = {}
 const results = new WeakMap<Blob, Promise<boolean>>()
@@ -43,28 +44,28 @@ function loadModel(size: Size): Promise<Model> {
 type Picture = { source: CanvasImageSource; width: number; height: number; close: () => void }
 
 /** The picture, or a few moments of an animated one */
-async function* pictures(file: Blob): AsyncGenerator<Picture> {
-  if (/gif|webp/.test(file.type) && "ImageDecoder" in window) {
-    const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type })
+async function* pictures(file: Blob, type: string): AsyncGenerator<Picture> {
+  if (await isMoving(file)) {
+    // Without this only the first moment could be seen, and the rest could show anything
+    if (!("ImageDecoder" in window)) throw new Error("photo_moving")
+    const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type })
     try {
       await decoder.tracks.ready
       await decoder.completed
-      const frames = decoder.tracks.selectedTrack?.frameCount || 1
-      if (frames > 1) {
-        for (const at of new Set([0, 0.33, 0.66, 1].map(f => Math.round(f * (frames - 1))))) {
-          const { image } = await decoder.decode({ frameIndex: at })
-          yield { source: image, width: image.displayWidth, height: image.displayHeight, close: () => image.close() }
-        }
-        return
+      const last = (decoder.tracks.selectedTrack?.frameCount || 1) - 1
+      for (const at of new Set(Array.from({ length: MOMENTS }, (_, i) => Math.round((i * last) / (MOMENTS - 1))))) {
+        const { image } = await decoder.decode({ frameIndex: at })
+        yield { source: image, width: image.displayWidth, height: image.displayHeight, close: () => image.close() }
       }
     } finally { decoder.close() }
+    return
   }
   const bitmap = await createImageBitmap(file)
   yield { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
 }
 
 async function look(file: Blob): Promise<boolean> {
-  await checkImageFile(file)
+  const { type } = await checkImageFile(file)
   const canvas = document.createElement("canvas")
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   const score = async (size: Size, picture: Picture, v: View): Promise<Scores> => {
@@ -78,7 +79,7 @@ async function look(file: Blob): Promise<boolean> {
     await new Promise(r => setTimeout(r)) // keep typing smooth in between
     return Object.fromEntries(answer.map(p => [p.className, p.probability]))
   }
-  for await (const picture of pictures(file)) {
+  for await (const picture of pictures(file, type)) {
     try {
       const views = photoViews(picture.width, picture.height)
       const first: Scores[] = []
@@ -111,7 +112,7 @@ export async function checkPhoto(file: Blob) {
   try {
     refused = await Promise.race([startPhotoCheck(file), new Promise<never>((_, no) => setTimeout(() => no(new Error("photo_slow")), WAIT))])
   } catch (err) {
-    throw new Error(err instanceof Error && /^photo_(slow|invalid|too_large)$/.test(err.message) ? err.message : "photo_unchecked")
+    throw new Error(err instanceof Error && /^photo_(slow|invalid|too_large|moving)$/.test(err.message) ? err.message : "photo_unchecked")
   }
   if (refused) throw new Error("photo_refused")
 }

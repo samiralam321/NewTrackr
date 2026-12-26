@@ -10,7 +10,7 @@
 
 import { stillAvatar } from "@/lib/still-avatar"
 import { uploadFile } from "@/lib/upload"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { checkImageFile } from "@/lib/image-size"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
@@ -329,6 +329,9 @@ function EditProfileForm({ at, open, profile, formRef, asking, onKeep, onRequest
       const cleanBio = sanitizeText(bio, BIO_MAX)
       const cleanCollege = sanitizeText(college, 150)
       const cleanWebsite = sanitizeText(website.trim(), 200)
+
+      // Only what changed: an old name does not stop someone from adding a photo
+      await checkWords(...([[cleanFullName, profile.full_name], [cleanBio, profile.bio], [cleanCollege, profile.college], [cleanWebsite, start.website], [cleanU, start.username]] as const).map(([now, old]) => now === old ? null : now))
 
       const newBanner = bannerFile && banner === bannerFile.url ? bannerFile.file : null
       await Promise.all([avatarFile && checkPhoto(avatarFile), newBanner && checkPhoto(newBanner)])

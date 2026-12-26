@@ -1,7 +1,7 @@
 'use client'
 
 import { uploadFile } from "@/lib/upload"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -197,6 +197,7 @@ export function QuoteScreen({ profile }: { profile: Pick<Profile, 'id' | 'full_n
     setSending(true)
     setError(null)
     try {
+      await checkWords(text)
       const { data: { session } } = await supabase.auth.getSession()
       const user = session?.user ?? (await supabase.auth.getUser()).data.user
       if (!user) throw new Error('Not signed in')

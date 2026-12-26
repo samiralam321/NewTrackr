@@ -39,3 +39,27 @@ export async function checkImageFile(file: Blob): Promise<ImageInfo> {
   if (info.width * info.height > MAX_PIXELS) throw new Error("photo_too_large")
   return info
 }
+
+/** Whether a GIF, WebP or PNG has more than one picture in it */
+export async function isMoving(file: Blob): Promise<boolean> {
+  const b = new Uint8Array(await file.arrayBuffer())
+  const type = readImageInfo(b)?.type
+  const has = (word: string, end: number) => {
+    const w = [...word].map(c => c.charCodeAt(0))
+    for (let i = 0; i < Math.min(end, b.length - 4); i++) if (b[i] === w[0] && b[i + 1] === w[1] && b[i + 2] === w[2] && b[i + 3] === w[3]) return true
+    return false
+  }
+  if (type === "image/webp") return has("ANIM", 4096)
+  if (type === "image/png") return has("acTL", 4096)
+  if (type !== "image/gif") return false
+  // Step over the blocks of a GIF and count its pictures
+  const table = (flags: number) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0)
+  let at = 13 + table(b[10])
+  const skip = () => { while (at < b.length && b[at]) at += b[at] + 1; at++ }
+  for (let pictures = 0; at < b.length;) {
+    if (b[at] === 0x21) { at += 2; skip() }
+    else if (b[at] === 0x2c) { if (++pictures > 1) return true; at += 10 + table(b[at + 9]) + 1; skip() }
+    else return false
+  }
+  return false
+}

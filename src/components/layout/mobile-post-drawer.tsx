@@ -2,7 +2,7 @@
 
 import { smallImage } from "@/lib/small-image"
 import { uploadFile } from "@/lib/upload"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { StreakFlame } from "@/components/ui/streak-flame"
 import { isPhoneLayout, pageZoom, layoutWidth } from "@/lib/layout-width"
@@ -432,6 +432,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
 
     setIsSubmitting(true)
     try {
+      await checkWords(content, attachedSnippet?.title, attachedSnippet?.code)
       // Read from the phone, not the network: the database checks who is posting anyway
       const { data: { session } } = await supabase.auth.getSession()
       const user = session?.user ?? (await supabase.auth.getUser()).data.user

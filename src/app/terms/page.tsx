@@ -4,7 +4,7 @@ export const metadata = { title: "Terms of Service" }
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="December 20, 2026">
+    <LegalPage title="Terms of Service" updated="December 26, 2026">
       <p>By creating an account or using Trackr you agree to these terms.</p>
 
       <h2>Your account</h2>
@@ -15,7 +15,10 @@ export default function TermsPage() {
 
       <h2>Community rules</h2>
       <ul>
-        <li>Share genuine progress. Do not post spam, scams, hate, harassment or sexual content.</li>
+        <li>No abusive language in any language or spelling, in posts, comments, messages, names or bios.</li>
+        <li>No nudity, pornography or other sexual content, in photos or in words.</li>
+        <li>No hate, threats, bullying or harassment, and nothing that encourages someone to hurt themselves or others.</li>
+        <li>Share genuine progress. No spam or scams.</li>
         <li>Respect copyright: only share code and images you have the right to share.</li>
         <li>Do not attempt to cheat streaks, the Daily Arena or leaderboards, or to access other users&apos; data.</li>
       </ul>
@@ -27,7 +30,11 @@ export default function TermsPage() {
       </p>
 
       <h2>Moderation</h2>
-      <p>We may remove content or suspend accounts that break these rules.</p>
+      <p>
+        Words and photos are checked before they are shared, and anything that looks abusive or sexual is refused. The
+        check is automatic, so it can miss something or get it wrong. Please report what it misses. We may remove
+        content and suspend accounts that break these rules, for a while or for good.
+      </p>
 
       <h2>No warranty</h2>
       <p>

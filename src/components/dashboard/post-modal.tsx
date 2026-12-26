@@ -4,7 +4,7 @@ import { smallImage } from "@/lib/small-image"
 import { searchText } from "@/lib/utils/search"
 import { shrinkImage } from "@/lib/shrink-image"
 import { uploadFile } from "@/lib/upload"
-import { moderationMessage } from "@/lib/moderation"
+import { checkWords, moderationMessage } from "@/lib/moderation"
 import { checkPhoto, startPhotoCheck } from "@/lib/photo-check"
 import { isPhoneLayout, pageZoom } from "@/lib/layout-width"
 import { extractHashtags } from "@/lib/explore/trending"
@@ -523,6 +523,7 @@ function PostModalDialog({ user, profile, onClose, initialText = "" }: PostModal
     setStatusMessage(null)
 
     try {
+      await checkWords(content, attachedSnippet?.title, attachedSnippet?.code)
       let imageUrl = null
 
       // 1. Upload image to Supabase Storage bucket 'post_images'
