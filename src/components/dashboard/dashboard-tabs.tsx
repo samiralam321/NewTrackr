@@ -128,7 +128,7 @@ export function DashboardTabs({ currentUserId, user, profile, first }: Dashboard
     let list: HTMLElement | null = null
     let last = 0
     let travel = 0
-    let hidden = false
+    let hidden = root.hasAttribute("data-chrome-hidden") // back after a restart, with the bars out of the way
     let frame = 0
     const set = (next: boolean) => {
       if (next === hidden) return

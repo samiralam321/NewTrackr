@@ -5,6 +5,7 @@ import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
 import { startTransition, useEffect, useState, useRef } from "react"
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
+import { justBack } from "@/lib/resume"
 import { onFeedLive } from "@/lib/feed-live"
 import { NOBODY, POST_SELECT, countOf } from "@/lib/post-query"
 import { shapePosts, type FirstPosts } from "@/lib/feed/timeline"
@@ -49,6 +50,10 @@ function onlyOnce() {
     return !seen.has(key) && !!seen.add(key)
   }
 }
+
+/** One line of the timeline, whatever its place in the list */
+const lineOf = (p: Post) => p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)
+const timeOf = (p: Post) => new Date(p.reposted_at || p.created_at).getTime()
 
 export function Feed({ 
   userIdFilter,
@@ -148,7 +153,9 @@ export function Feed({
     const came = given.current
     given.current = null
     const away = came ? Math.abs(Date.now() - came.at) : Infinity
-    if (came && away < 60_000) setCacheEntry(currentFeedKey, came.posts, currentUserIdProp)
+    // Back after a restart: the list you were reading stays, what is newer waits behind the "new posts" button
+    const back = justBack() && !!getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)?.data.length
+    if (came && away < 60_000 && !back) setCacheEntry(currentFeedKey, came.posts, currentUserIdProp)
     // Check client cache on mount or filter switch
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)
     const isMainTimeline = !userIdFilter && !savedOnlyFilter && !likedByFilter && !commentedByFilter && !followingOnlyFilter && !collegeOnlyFilter && !opportunitiesOnlyFilter && !eventsOnlyFilter
@@ -157,7 +164,7 @@ export function Feed({
       setIsLoading(false)
       // If stale or if this is the main feed and has suspiciously few posts (< 4), revalidate in background
       if (entry.isStale || (isMainTimeline && entry.data.length < 4)) {
-        if (isTabOpen(rootRef.current)) fetchPosts(false)
+        if (isTabOpen(rootRef.current)) fetchPosts(false, back)
         else outdated.current = true
       }
     } else {
@@ -184,9 +191,9 @@ export function Feed({
     // Pull-to-refresh / refresh button on the home feed
     const handleRefresh = (e: Event) => {
       if (!isTabOpen(rootRef.current)) { outdated.current = true; return }
-      const done = (e as CustomEvent<{ done?: () => void }>).detail?.done
-      setNewPostsCount(0)
-      fetchPosts(false).finally(() => done?.())
+      const { done, quiet = false } = (e as CustomEvent<{ done?: () => void; quiet?: boolean }>).detail ?? {}
+      if (!quiet) setNewPostsCount(0)
+      fetchPosts(false, quiet).finally(() => done?.())
     }
     window.addEventListener('trackr:feed-refresh', handleRefresh)
 
@@ -195,7 +202,7 @@ export function Feed({
       if (!isTabOpen(rootRef.current)) return
       const saved = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)
       if (saved?.data.length) setPosts(saved.data)
-      if (outdated.current || saved?.isStale) { outdated.current = false; fetchPosts(false) }
+      if (outdated.current || saved?.isStale) { outdated.current = false; fetchPosts(false, justBack()) }
     })
 
     const offLive = onFeedLive({
@@ -235,7 +242,8 @@ export function Feed({
 
   // Other people's comments: while this list is on screen and someone looks at it, its comment numbers are read again every 30 to 40 seconds
   const shownIds = useRef<string[]>([])
-  useEffect(() => { shownIds.current = posts.slice(0, 30).map(p => p.id) }, [posts])
+  const shownPosts = useRef<Post[]>([])
+  useEffect(() => { shownPosts.current = posts; shownIds.current = posts.slice(0, 30).map(p => p.id) }, [posts])
   useEffect(() => whileActive(() => {
     const read = async () => {
       const ids = shownIds.current
@@ -260,7 +268,8 @@ export function Feed({
     if (ch.reposted && userIdFilter === ch.uid) setTimeout(() => fetchPostsRef.current(false), 1200)
   }), [userIdFilter])
 
-  const fetchPosts = async (showLoading = true) => {
+  /** `behind`: keep the list that is on the screen, and let newer posts wait behind the button */
+  const fetchPosts = async (showLoading = true, behind = false) => {
     // Offline: keep showing the saved copy, it refreshes when the connection comes back
     if (typeof navigator !== 'undefined' && !navigator.onLine) { setIsLoading(false); return }
     if (showLoading) setIsLoading(true)
@@ -442,6 +451,20 @@ export function Feed({
     }
 
     formattedPosts = pinnedFirst(mergeReposts(formattedPosts), onProfile)
+    const shown = behind ? shownPosts.current : []
+    if (shown.length) {
+      const had = new Set(shown.map(lineOf))
+      const newest = Math.max(...shown.filter(p => !onProfile || !isPinned(p)).map(timeOf))
+      const waiting = formattedPosts.filter(p => !had.has(lineOf(p)) && timeOf(p) > newest).length
+      const fresh = new Map(formattedPosts.map(p => [lineOf(p), p]))
+      // Older than what was asked for: still there. Newer, but not in the answer: deleted meanwhile
+      const oldest = data.length < 30 ? -Infinity : Math.min(...data.map((p: { created_at: string }) => Date.parse(p.created_at)))
+      const older = (p: Post) => !fresh.has(lineOf(p)) && timeOf(p) < oldest
+      if (waiting || shown.some(older)) {
+        formattedPosts = shown.filter(p => fresh.has(lineOf(p)) || older(p)).map(p => fresh.get(lineOf(p)) ?? p)
+        if (waiting) setNewPostsCount(waiting)
+      }
+    }
     // Loaded again and nothing changed: keep the list, drawing every post anew would stutter right after a swipe
     setPosts(prev => (prev.length === formattedPosts.length && JSON.stringify(prev) === JSON.stringify(formattedPosts) ? prev : formattedPosts))
     // Save to client cache with current user isolation
@@ -566,7 +589,7 @@ export function Feed({
             const itemKey = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || index}` : `${post.id}-${index}`)
 
             return (
-              <div key={itemKey} className={isJourneyMode ? "relative pl-[90px] md:pl-[120px]" : ""}>
+              <div key={itemKey} data-keep={lineOf(post)} className={isJourneyMode ? "relative pl-[90px] md:pl-[120px]" : ""}>
                 {/* Timeline UI for Journey Mode */}
                 {isJourneyMode && (
                   <>

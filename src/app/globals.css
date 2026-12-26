@@ -682,6 +682,10 @@ html.arena-live .mobile-bottom-nav { display: none !important; }
 }
 
 /* ---------- Launch splash (installed app) ---------- */
+/* The last screen, shown while the app starts again (lib/resume.ts). Only its lists can be moved. */
+#trackr-picture { position: fixed; inset: 0; z-index: 2147482000; }
+#trackr-picture * { pointer-events: none; animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
+#trackr-picture :is([data-top], [data-active-scroller], [data-comments-scroll]) { pointer-events: auto; scroll-behavior: auto; }
 #launch-splash{display:none}
 html.pwa-launch #launch-splash{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483000;background:#fff;transition:opacity .4s ease}
 html.pwa-launch-out #launch-splash{opacity:0;pointer-events:none}

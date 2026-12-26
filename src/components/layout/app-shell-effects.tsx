@@ -3,23 +3,22 @@
 /**
  * App-wide behaviour that makes Trackr feel like an installed Android app:
  *  - the phone Back button closes open sheets, menus and dialogs first (lib/overlay-history)
- *  - coming back to the app returns you to where you were: if Android unloaded the tab while you were in
- *    another app, the scroll position of the page is put back once it has loaded again
+ *  - coming back to the app returns you to where you were, also when Android closed it meanwhile (lib/resume.ts)
  */
 
-import { visibleMains } from "@/lib/utils/scroll"
 import { originalImage } from "@/lib/small-image"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { installOverlayHistory } from "@/lib/overlay-history"
+import { wantTab } from "@/lib/nav/tabs"
+import { useViewer } from "@/components/layout/viewer-context"
+import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
+import { signedOut } from "@/lib/person"
+import { cameBack, comeBack, isInstalled, rememberPlace, reopen, spotOnScreen } from "@/lib/resume"
 import { keepSignedIn } from "@/lib/live"
 import { readyTopLogos } from "@/lib/opportunities/logos"
 
 const KEY = (path: string) => `trackr_scroll:${path}`
-
-function scrollers() {
-  return visibleMains().filter(el => el.scrollHeight > el.clientHeight)
-}
 
 // Where the app was, so a cold start after Android closed it opens the same screen (read by the proxy)
 const LAST_COOKIE = "trackr_last"
@@ -27,10 +26,13 @@ const LAST_MAX_AGE = 60 * 60 * 6 // 6 hours: after that the app opens on Home ag
 
 function rememberPath(path: string) {
   try {
-    if (!path.startsWith("/") || path.startsWith("/auth")) return
+    if (signedOut() || !path.startsWith("/") || path.startsWith("/auth")) return
     document.cookie = `${LAST_COOKIE}=${encodeURIComponent(path)}; Max-Age=${LAST_MAX_AGE}; Path=/; SameSite=Lax`
   } catch {}
 }
+
+/** Pages whose content the server puts in: a saved copy of them is brought up to date quietly */
+const FROM_SERVER = /^\/(profile|post|leaderboard|explore)(\/|$)/
 
 /** A small copy of a photo that can't be loaded is replaced by the photo itself */
 function useImageFallback() {
@@ -67,63 +69,83 @@ export function AppShellEffects() {
 
   useEffect(() => installOverlayHistory((href, replace) => (replace ? router.replace(href) : router.push(href))), [router])
 
+  const uid = useViewer()?.id
+  const person = useRef(uid)
+  useEffect(() => { person.current = uid }, [uid])
+
   useEffect(() => {
     const path = () => window.location.pathname + window.location.search
 
     const save = () => {
+      if (signedOut()) return
       try {
-        const tops = visibleMains().map(el => Math.round(el.scrollTop))
-        const value = JSON.stringify({ tops, y: Math.round(window.scrollY) })
-        sessionStorage.setItem(KEY(path()), value)
-        // Survives Android closing the app completely (sessionStorage does not)
-        localStorage.setItem(KEY(path()), value)
         rememberPath(path())
+        sessionStorage.setItem(KEY(path()), JSON.stringify(spotOnScreen()))
       } catch {}
+      rememberPlace(person.current)
     }
-    const onVisibility = () => { if (document.visibilityState === "hidden") save() }
+    const onVisibility = () => {
+      if (document.visibilityState !== "hidden") return
+      save()
+      // The page itself, so that it opens without waiting for the server (public/sw.js)
+      if (person.current && !signedOut() && isInstalled() && navigator.onLine) navigator.serviceWorker?.controller?.postMessage({ type: "KEEP", path: path() })
+    }
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("pagehide", save)
 
-    // Restore only when this load replaced a page the user was on (tab discarded by Android, or a reload)
+    let stop = () => {}
+    const back = cameBack()
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
-    const wasDiscarded = (document as Document & { wasDiscarded?: boolean }).wasDiscarded
-    let timer = 0
-    // Set by the proxy when a cold start was sent back to the screen the user left
-    const resumed = document.cookie.includes("trackr_resume=1")
-    if (resumed) document.cookie = "trackr_resume=; Max-Age=0; Path=/"
-    if (resumed || wasDiscarded || nav?.type === "reload" || nav?.type === "back_forward") {
+    if (back) {
+      stop = comeBack(back.spot, back)
+      // After the screens that open on top have started to listen
+      if (back.comments || back.compose || back.thread) setTimeout(() => reopen(back), 0)
+    } else if (nav?.type === "reload" || nav?.type === "back_forward") {
+      // A browser tab that was loaded again
       try {
-        const raw = sessionStorage.getItem(KEY(path())) || localStorage.getItem(KEY(path()))
-        const saved = raw ? (JSON.parse(raw) as { tops: number[]; y: number }) : null
-        if (saved && (saved.tops.some(t => t > 0) || saved.y > 0)) {
-          const started = Date.now()
-          // The feed loads in after the first paint, so keep trying until it is tall enough (max 5s)
-          const attempt = () => {
-            const mains = visibleMains()
-            let done = true
-            saved.tops.forEach((top, i) => {
-              const el = mains[i]
-              if (!el || top <= 0) return
-              if (el.scrollHeight - el.clientHeight >= top) el.scrollTop = top
-              else done = false
-            })
-            if (saved.y > 0) window.scrollTo(0, saved.y)
-            if (!done && Date.now() - started < 5000) timer = window.setTimeout(attempt, 150)
-          }
-          attempt()
-          // Stop fighting the user if they start scrolling themselves
-          const stop = () => { clearTimeout(timer); scrollers().forEach(el => el.removeEventListener("touchstart", stop)) }
-          scrollers().forEach(el => el.addEventListener("touchstart", stop, { once: true, passive: true }))
-        }
+        const spot = JSON.parse(sessionStorage.getItem(KEY(path())) || "null")
+        if (spot && (spot.id || spot.top > 0)) stop = comeBack(spot, null)
       } catch {}
     }
 
     return () => {
-      clearTimeout(timer)
+      stop()
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("pagehide", save)
     }
   }, [])
+
+  // Home was put behind the page that was brought back (lib/resume-script.ts)
+  useEffect(() => {
+    const w = window as Window & { __trackrHome?: () => void }
+    w.__trackrHome = () => { wantTab("/dashboard"); router.replace("/dashboard") }
+    return () => { delete w.__trackrHome }
+  }, [router])
+
+  // The page came from the saved copy: have the service worker fetch it again, quietly
+  useEffect(() => {
+    if (document.documentElement.dataset.saved === undefined) return
+    const freshen = () => {
+      const worker = navigator.serviceWorker?.controller
+      if (!worker || !navigator.onLine) return
+      const path = window.location.pathname
+      const line = new MessageChannel()
+      line.port1.onmessage = ({ data }: MessageEvent<{ out?: boolean; same?: boolean }>) => {
+        if (data.out) { // the account's session has ended
+          clearTrackrClientCaches()
+          window.location.replace("/")
+        } else if (data.same) {
+          delete document.documentElement.dataset.saved
+          if (window.location.pathname === path && FROM_SERVER.test(path)) router.refresh()
+        }
+        // Another version of Trackr: refreshing would load the whole app again. It comes with the next page or start.
+      }
+      worker.postMessage({ type: "FRESHEN", path: path + window.location.search }, [line.port2])
+    }
+    const t = setTimeout(freshen, 1500)
+    window.addEventListener("trackr:freshen", freshen)
+    return () => { clearTimeout(t); window.removeEventListener("trackr:freshen", freshen) }
+  }, [router])
 
   return null
 }

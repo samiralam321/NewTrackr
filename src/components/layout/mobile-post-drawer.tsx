@@ -27,6 +27,7 @@ import { TrackyPerch } from "@/components/guide/tracky-perch"
 import { TrackyIcon } from "@/components/guide/tracky"
 import { WriteHelp } from "@/components/guide/write-help"
 import { useAi } from "@/components/layout/viewer-context"
+import { noteOpen } from "@/lib/resume"
 import { showToast } from "@/lib/toast"
 import { shrinkImage } from "@/lib/shrink-image"
 
@@ -239,12 +240,16 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
     setError(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
-  const openComposer = () => {
+  const openComposer = (back = false) => {
     resetForm()
     try {
       const draft = localStorage.getItem(DRAFT_KEY)
       if (draft) setContent(draft)
     } catch {}
+    if (back) { // after a restart: the whole screen, no keyboard comes up by itself
+      flushSync(() => { setReady(true); setIsOpen(true) })
+      return place(0, Math.round(window.innerHeight / pageZoom()))
+    }
     show()
   }
 
@@ -267,10 +272,10 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   }
 
   // "Post to feed" from elsewhere in the app (e.g. Daily Arena results) opens this composer pre-filled
-  const openWithRef = useRef<(text: string) => void>(() => {})
+  const openWithRef = useRef<(text: string, back?: boolean) => void>(() => {})
   useEffect(() => {
-    openWithRef.current = (text: string) => {
-      if (!text) return openComposer() // just the composer, with the draft that was left in it
+    openWithRef.current = (text: string, back = false) => {
+      if (!text) return openComposer(back) // just the composer, with the draft that was left in it
       resetForm()
       setContent(text)
       show()
@@ -279,11 +284,14 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
   useEffect(() => {
     const onCompose = (e: Event) => {
       if (!isPhoneLayout()) return
-      openWithRef.current((e as CustomEvent<{ text?: string }>).detail?.text ?? "")
+      const { text = "", back = false } = (e as CustomEvent<{ text?: string; back?: boolean }>).detail ?? {}
+      openWithRef.current(text, back)
     }
     window.addEventListener("trackr:compose", onCompose)
     return () => window.removeEventListener("trackr:compose", onCompose)
   }, [])
+
+  useEffect(() => noteOpen("compose", () => isOpen), [isOpen])
 
   const pickImage = (file: File | null | undefined) => {
     if (!file) return
@@ -528,7 +536,7 @@ export function MobilePostDrawer({ profile }: { profile?: any }) {
       {/* Floating compose button, like X, with Tracky sitting on it: ask him anything about Trackr */}
       {!hideFab && <TrackyPerch phone place="md:hidden fixed right-3 bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))]" back="z-[39]" front="z-[41]" />}
       {!hideFab && <button
-        onClick={openComposer}
+        onClick={() => openComposer()}
         data-compose-fab=""
         className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-violet-600 text-white rounded-full flex items-center justify-center shadow-[0_6px_18px_rgba(124,58,237,0.4)] active:scale-95 transition-transform z-40"
         aria-label="New post"

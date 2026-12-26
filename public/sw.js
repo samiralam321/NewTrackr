@@ -1,5 +1,5 @@
 // Trackr PWA Service Worker
-// Version: 3.1
+// Version: 3.2
 const CACHE_NAME = 'trackr-v3.1'
 // The app's own code. Each update brings new files, so the oldest are dropped.
 const BUILD_CACHE = 'trackr-build'
@@ -99,41 +99,15 @@ self.addEventListener('fetch', (event) => {
   if (request.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) {
     event.respondWith(
       fetch(request).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone()
-          caches.open(PAGES_CACHE).then((c) => { c.put(rscKey(url), copy); trimCache(PAGES_CACHE, 120) })
-        }
+        if (res && res.ok) event.waitUntil(put(rscKey(url), res.clone()))
         return res
-      }).catch(() => caches.open(PAGES_CACHE).then((c) => c.match(rscKey(url))).then((hit) => hit || Response.error()))
+      }).catch(async () => (await take(rscKey(url), await account())) || Response.error())
     )
     return
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Keep the pages of the app the user has opened, so they still load offline
-          if (response && response.ok && !response.redirected && /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved)/.test(url.pathname)) {
-            const copy = response.clone()
-            caches.open(PAGES_CACHE).then((c) => { c.put(url.pathname + url.search, copy); trimCache(PAGES_CACHE, 120) })
-          }
-          return response
-        })
-        .catch(async () => {
-          const pages = await caches.open(PAGES_CACHE)
-          const page = (await pages.match(url.pathname + url.search)) || (await pages.match(url.pathname)) ||
-            (url.pathname === '/' ? await pages.match('/dashboard') : undefined)
-          if (page) return page
-          return caches.match(OFFLINE_URL).then((cachedOffline) => {
-            if (cachedOffline) return cachedOffline
-            return new Response(
-              '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline - Trackr</title><style>body{font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;background:#0B0A10;color:#fff;text-align:center;padding:20px}button{background:#7C3AED;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:bold;cursor:pointer;margin-top:16px}</style></head><body><h1>You are offline</h1><p>Please check your internet connection and try again.</p><button onclick="window.location.reload()">Retry</button></body></html>',
-              { headers: { 'Content-Type': 'text/html' } }
-            )
-          })
-        })
-    )
+    event.respondWith(openPage(event, url))
     return
   }
 
@@ -184,10 +158,144 @@ self.addEventListener('fetch', (event) => {
 
 // 4. Message Event: Instant trigger to force update
 self.addEventListener('message', (event) => {
+  // The app goes to the background here: have the page ready for when it is opened again
+  if (event.data && event.data.type === 'KEEP') event.waitUntil(keepPage(event.data.path).catch(() => {}))
+  // The page on the screen came from the saved copy
+  if (event.data && event.data.type === 'FRESHEN') event.waitUntil(freshen(event.data.path).then((news) => { if (news) event.ports[0].postMessage(news) }).catch(() => {}))
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
   }
 })
+
+// ---- Pages of the app, kept on this phone (src/lib/resume.ts) ----
+// Each copy carries the account it was made for and is never shown to anybody else.
+
+const APP_PAGE = /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved)([/?]|$)/
+// The Arena always asks the server: whether today's quiz is still open can't come from a copy
+const AT_ONCE = /^\/(?!challenges)/
+const DAY = 24 * 60 * 60 * 1000
+
+/** Who is signed in, from the session cookie. null: nobody. undefined: this browser doesn't tell. */
+async function account() {
+  if (!self.cookieStore) return undefined
+  try {
+    const parts = (await self.cookieStore.getAll())
+      .map((c) => ({ value: c.value, part: /^sb-.+-auth-token(?:\.(\d+))?$/.exec(c.name) }))
+      .filter((c) => c.part && c.value)
+      .sort((a, b) => (a.part[1] || 0) - (b.part[1] || 0))
+    if (!parts.length) return null
+    const plain = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/'))
+    let session = decodeURIComponent(parts.map((c) => c.value).join(''))
+    if (session.startsWith('base64-')) session = plain(session.slice(7))
+    return JSON.parse(plain(/"access_token":"[^".]+\.([^".]+)/.exec(session)[1])).sub || null
+  } catch (e) { return undefined }
+}
+
+async function put(key, response) {
+  const me = await account()
+  if (me === null) return
+  const headers = new Headers(response.headers)
+  headers.delete('content-encoding')
+  headers.delete('content-length')
+  headers.set('x-trackr-for', me || '')
+  headers.set('x-trackr-at', String(Date.now()))
+  const body = await response.text()
+  await (await caches.open(PAGES_CACHE)).put(key, new Response(body, { headers }))
+  trimCache(PAGES_CACHE, 120)
+}
+
+async function take(key, me) {
+  if (me === null) return undefined
+  const hit = await (await caches.open(PAGES_CACHE)).match(key)
+  return hit && (hit.headers.get('x-trackr-for') || '') === (me || '') ? hit : undefined
+}
+
+const filesOf = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\\\s)<]+/g) || [])]
+const versionOf = (html) => (/\\?"b\\?":\\?"([\w-]+)/.exec(html) || [])[1] + filesOf(html).sort().join()
+
+/** Keeps a page together with all its code files, or not at all */
+async function store(path, response) {
+  const html = await response.clone().text()
+  if (!response.ok || response.redirected || !html.includes('data-app-shell')) return null
+  const files = await caches.open(BUILD_CACHE)
+  const have = new Set((await files.keys()).map((r) => r.url))
+  await Promise.all(filesOf(html).filter((f) => !have.has(new URL(f, self.location.origin).href)).map(async (f) => {
+    const res = await fetch(f)
+    if (!res.ok) throw new Error('gone')
+    await files.put(f, res)
+  }))
+  await put(path, new Response(html.replace('<html', '<html data-saved=""'), { headers: response.headers }))
+  return html
+}
+
+/** The saved copy, if it is this person's, not too old, and all its code is still here */
+async function savedCopy(path, me) {
+  const copy = me && (await take(path, me))
+  if (!copy || Date.now() - copy.headers.get('x-trackr-at') > DAY) return undefined
+  const have = new Set((await (await caches.open(BUILD_CACHE)).keys()).map((r) => r.url))
+  const complete = filesOf(await copy.clone().text()).every((f) => have.has(new URL(f, self.location.origin).href))
+  return complete ? copy : undefined
+}
+
+const ask = (path) => fetch(path, { credentials: 'same-origin', cache: 'no-store' })
+
+async function keepPage(path) {
+  const me = await account()
+  if (!me || !APP_PAGE.test(path) || !AT_ONCE.test(path)) return
+  const old = await savedCopy(path, me)
+  if (old && Date.now() - old.headers.get('x-trackr-at') < 10 * 60 * 1000) return
+  await store(path, await ask(path))
+}
+
+async function freshen(path) {
+  const old = await take(path, await account())
+  const res = await ask(path)
+  if (!res.ok) return null
+  const now = await account()
+  const landed = new URL(res.url).pathname
+  if (now === null || (res.redirected && (landed === '/' || landed.startsWith('/auth')))) return { out: true }
+  const before = old ? await old.text() : ''
+  const html = await store(path, res)
+  return html ? { same: versionOf(before) === versionOf(html) } : null
+}
+
+/** A page visit. The app coming back to where it was gets the saved copy at once, everything else asks the server first. */
+async function openPage(event, url) {
+  const request = event.request
+  const here = url.pathname + url.search
+  const start = url.pathname === '/' && url.searchParams.get('source') === 'pwa'
+  const me = await account()
+  // Nobody is signed in on this phone (any more)
+  if (me === null) event.waitUntil(caches.delete(PAGES_CACHE))
+  if (me) try {
+    const cookie = async (name) => ((await self.cookieStore.get(name)) || {}).value
+    const last = decodeURIComponent((await cookie('trackr_last')) || '') // gone six hours after the app was left
+    const back = start || (here === last && (request.isHistoryNavigation || (await cookie('trackr_resume')) === '1'))
+    if (back && APP_PAGE.test(last) && AT_ONCE.test(last) && !last.includes('//')) {
+      const copy = await savedCopy(last, me)
+      if (copy && !start) return copy
+      if (copy) {
+        await self.cookieStore.set({ name: 'trackr_resume', value: '1', path: '/', expires: Date.now() + 30000, sameSite: 'lax' })
+        return Response.redirect(new URL(last, self.location.origin).href, 302)
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const response = await fetch(request)
+    // Keep the pages of the app the user has opened, so they still load offline
+    if (response && response.ok && !response.redirected && APP_PAGE.test(url.pathname)) event.waitUntil(store(here, response.clone()).catch(() => {}))
+    return response
+  } catch (e) {
+    const page = (await take(here, me)) || (await take(url.pathname, me))
+    if (page) return page
+    if (url.pathname === '/' && (await take('/dashboard', me))) return Response.redirect('/dashboard', 302)
+    return (await caches.match(OFFLINE_URL)) || new Response(
+      '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline - Trackr</title><style>body{font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;background:#0B0A10;color:#fff;text-align:center;padding:20px}button{background:#7C3AED;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:bold;cursor:pointer;margin-top:16px}</style></head><body><h1>You are offline</h1><p>Please check your internet connection and try again.</p><button onclick="window.location.reload()">Retry</button></body></html>',
+      { headers: { 'Content-Type': 'text/html' } }
+    )
+  }
+}
 
 // RSC responses differ by the _rsc cache-buster only: key them by page path
 function rscKey(url) {

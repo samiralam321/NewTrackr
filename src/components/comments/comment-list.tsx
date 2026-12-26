@@ -218,7 +218,7 @@ const Conversation = memo(function Conversation({ comment, replies = [], open, f
   const left = Math.max(0, comment.replies_count - (replies.length - seen.length) - listed.length)
 
   return (
-    <li className="border-b border-(--post-line) px-4 pt-3 pb-1.5">
+    <li data-keep={comment.id} className="border-b border-(--post-line) px-4 pt-3 pb-1.5">
       <Item comment={comment} size={36} line={tree.length > 0 || left > 0} shared={shared} />
       <Branches nodes={tree} parentId={comment.id} depth={1} names={names} shared={shared}>
         {left > 0 && (

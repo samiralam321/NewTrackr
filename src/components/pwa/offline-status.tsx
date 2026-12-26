@@ -40,8 +40,10 @@ export function OfflineStatus() {
       clearTimeout(backTimer)
       backTimer = window.setTimeout(() => setBackOnline(false), 2200)
       // Sync: fresh feed and fresh server data for the page on screen
-      window.dispatchEvent(new CustomEvent("trackr:feed-refresh", { detail: { done: () => {} } }))
-      router.refresh()
+      window.dispatchEvent(new CustomEvent("trackr:feed-refresh", { detail: { done: () => {}, quiet: true } }))
+      // A saved copy of the page can be from an older version of Trackr: that is looked at first (app-shell-effects.tsx)
+      if (root.dataset.saved !== undefined) window.dispatchEvent(new Event("trackr:freshen"))
+      else router.refresh()
     }
     window.addEventListener("offline", goOffline)
     window.addEventListener("online", goOnline)

@@ -18,6 +18,7 @@ import { openComments } from "@/lib/comments"
 import { TimelineLayout, ColumnHeader } from "@/components/layout/timeline-layout"
 import { smallImage } from "@/lib/small-image"
 import { stillAvatar } from "@/lib/still-avatar"
+import { useKeptTab } from "@/lib/resume"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
 import { scrollToFeedTop } from "@/lib/utils/scroll"
@@ -64,6 +65,8 @@ export default function NotificationsPage() {
   }, [])
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const barRef = useRef<HTMLDivElement>(null)
+  const instantRef = useRef(false)
+  useKeptTab(activeTab, id => { if (TABS.some(t => t.id === id) && id !== activeTab) { instantRef.current = true; setActiveTab(id as FilterTab) } })
   const supabase = createClient()
   const me = useViewer()?.id ?? null
   const activeUserIdRef = useRef<string | null>(null)
@@ -388,6 +391,7 @@ export default function NotificationsPage() {
                 return (
                   <article
                     key={notification.id}
+                    data-keep={notification.id}
                     onClick={() => handleNotificationClick(notification)}
                     className={`px-4 py-3 flex gap-3 transition-colors duration-150 select-text text-left ${['comment', 'reply', 'report'].includes(notification.type) ? 'cursor-pointer' : 'cursor-default'} hover:bg-black/[0.025] dark:hover:bg-white/[0.035] ${
                       !notification.is_read ? 'bg-violet-500/[0.06] dark:bg-violet-500/[0.1]' : ''
@@ -488,6 +492,7 @@ export default function NotificationsPage() {
           index={TABS.findIndex(t => t.id === activeTab)}
           onIndexChange={i => setActiveTab(TABS[i].id)}
           barRef={barRef}
+          instantRef={instantRef}
         >
           {panels}
         </SwipePager>

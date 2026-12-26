@@ -107,6 +107,18 @@ export function onCommentCount(cb: (ch: CommentCount) => void) {
 /** The number the post was shown with, until the thread itself knows better */
 export const seedCount = (postId: string, count: number) => { if (read(postId).count !== count) write(postId, () => ({ count })) }
 
+export type KeptThread = Pick<Thread, "top" | "replies" | "expanded" | "more" | "count">
+/** A conversation as it is on the screen, to write down (lib/resume.ts) */
+export function keptThread(postId: string): KeptThread | null {
+  const t = threads.get(postId)
+  if (t?.status !== "ready") return null
+  const plain = (list: ThreadComment[]) => list.filter(c => !c.sending).map(c => ({ ...c, photo: undefined }))
+  const top = plain(t.top).slice(0, 60)
+  return { top, replies: Object.fromEntries(top.map(c => [c.id, plain(t.replies[c.id] || [])])), expanded: t.expanded, more: t.more, count: t.count }
+}
+/** Shows it again after a restart, until the conversation has been loaded */
+export const seedThread = (postId: string, kept: KeptThread) => { if (read(postId).status !== "ready") write(postId, () => ({ ...kept, status: "ready" })) }
+
 // ---- Loading ----
 
 type Row = Omit<ThreadComment, "liked">
@@ -520,7 +532,7 @@ export function reveal(root: ParentNode | null, commentId?: string) {
 
 // ---- The comments screen, mounted once in the app layout ----
 
-export type OpenComments = { post: Post | string; replyTo?: ThreadComment; edit?: ThreadComment; write?: boolean; /** Words to start with, unless something was typed before */ say?: string }
+export type OpenComments = { post: Post | string; replyTo?: ThreadComment; edit?: ThreadComment; write?: boolean; /** Words to start with, unless something was typed before */ say?: string; /** Coming back after a restart (lib/resume.ts): no keyboard */ back?: boolean }
 
 /** Opens the conversation of a post (or of a post id) over whatever is on screen */
 export function openComments(post: Post | string, options: Omit<OpenComments, "post"> = {}) {

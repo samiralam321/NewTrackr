@@ -10,6 +10,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from "react"
 import { Calendar, Camera, FileText, MessageCircle, ArrowLeft, Link2, GraduationCap } from "lucide-react"
 import { PullToRefresh } from "@/components/dashboard/feed-refresh"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
+import { useKeptTab } from "@/lib/resume"
 import { SwipePager } from "@/components/ui/swipe-pager"
 import { TabBar } from "@/components/ui/tab-bar"
 import { TimelineLayout } from "@/components/layout/timeline-layout"
@@ -64,6 +65,8 @@ export function ProfileDashboard({
   const [tab, setTab] = useState(0)
   const [editAt, setEditAt] = useState<EditAt | null>(null)
   const barRef = useRef<HTMLDivElement>(null)
+  const instantRef = useRef(false)
+  useKeptTab(TABS[tab].id, id => { const i = TABS.findIndex(t => t.id === id); if (i > 0 && i !== tab) { instantRef.current = true; setTab(i) } })
   // Tabs stay once opened. The others load right behind the first one, the neighbours first, so that a swipe
   // lands on real posts instead of loading rows.
   const [opened, setOpened] = useState([0])
@@ -330,7 +333,7 @@ export function ProfileDashboard({
         barRef={barRef}
         className="sticky! top-[53px] z-20 mt-2.5 border-b border-[#eff3f4] dark:border-[#2f3336] bg-white/85 dark:bg-black/80 backdrop-blur-xl"
       />
-      <SwipePager flow stickyTop={107} index={tab} onIndexChange={setTab} barRef={barRef}>{lists}</SwipePager>
+      <SwipePager flow stickyTop={107} index={tab} onIndexChange={setTab} barRef={barRef} instantRef={instantRef}>{lists}</SwipePager>
     </TimelineLayout>
   )
 }

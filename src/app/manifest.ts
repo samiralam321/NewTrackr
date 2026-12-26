@@ -11,6 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     display_override: ['standalone'],
+    // Tapping the icon brings the running app to the front (ServiceWorkerRegister.tsx opens other links in it)
+    launch_handler: { client_mode: 'focus-existing' },
     orientation: 'portrait-primary',
     background_color: '#FFFFFF',
     theme_color: '#FFFFFF',

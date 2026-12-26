@@ -467,7 +467,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
               const saved = savedAs(opp).length > 0
               const reward = opp.stipend || opp.prize_pool
               return (
-                <li key={opp.id} className="feed-item border-b border-(--post-line)">
+                <li key={opp.id} data-keep={String(opp.id)} className="feed-item border-b border-(--post-line)">
                   <article
                     className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
                     onClick={() => setSelected(opp)}

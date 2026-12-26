@@ -2,12 +2,33 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, X } from 'lucide-react'
+import { openPage } from '@/lib/overlay-history'
+
+type LaunchQueue = { setConsumer: (run: (launch: { targetURL?: string }) => void) => void }
+/** The app's own start addresses, now and in earlier versions */
+const STARTS = ['/', '/?source=pwa', '/dashboard']
+const PAGES = /^\/(dashboard|profile|post|notifications|messages|explore|challenges|leaderboard|saved|moderation)(\/|$)/
 
 const APP_BUILD_ID = 'trackr_v2.5_zero_blink_hero'
 
 export function ServiceWorkerRegister() {
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
+
+  // The app was opened again while it is running: the icon only brings it to the front, a link opens inside it
+  useEffect(() => {
+    const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue
+    const began = performance.now()
+    queue?.setConsumer(({ targetURL }) => {
+      if (!targetURL) return
+      // The link this window was opened with, and the server has sent it on to the sign-in page
+      if (performance.now() - began < 1000 && !document.querySelector('[data-app-shell]')) return
+      const { origin, pathname, search, hash } = new URL(targetURL)
+      if (origin !== window.location.origin || STARTS.includes(pathname + search) || pathname + search === window.location.pathname + window.location.search) return
+      if (PAGES.test(pathname)) openPage(pathname + search + hash)
+      else window.location.assign(targetURL)
+    })
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {

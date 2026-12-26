@@ -6,6 +6,7 @@
   "id": "/",
   "scope": "/",
   "display": "standalone",
+  "launch_handler": { "client_mode": "focus-existing" },
   "orientation": "portrait-primary",
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",

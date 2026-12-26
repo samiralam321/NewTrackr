@@ -3,6 +3,8 @@
  * Zero external dependencies.
  */
 
+import { forgetPerson, signedOut, stopRemembering } from '@/lib/person'
+
 interface CacheRecord<T> {
   data: T
   timestamp: number
@@ -38,7 +40,7 @@ function hydrate() {
 
 function persistNow() {
   persistTimer = null
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || signedOut()) return
   try {
     // Newest first, within the size budget
     const sorted = [...memoryStore.entries()].sort((a, b) => b[1].timestamp - a[1].timestamp)
@@ -196,22 +198,8 @@ export function invalidateCache(prefix: string): void {
 export function clearTrackrClientCaches(): void {
   memoryStore.clear()
   inFlightPromises.clear()
-  if (typeof window !== 'undefined') {
-    try {
-      sessionStorage.clear()
-      localStorage.removeItem(STORE_KEY)
-      localStorage.removeItem('trackr_last_path')
-      document.cookie = 'trackr_last=; Max-Age=0; Path=/'
-      if ('caches' in window) caches.delete('trackr-pages').catch(() => {})
-      const keysToRemove: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i)
-        // Chats, drafts and account details must not stay behind on a shared phone or computer
-        if (k && /^user_notifications_cache|^profile_meta_|^trackr[_:-](chat_cache|chat_people|chat_keys|chat_pin|recent_convos|latest_msgs|notifications|current_user|last_user|read_timestamps|opp_bookmarks|user_reposts|.*draft)/.test(k)) {
-          keysToRemove.push(k)
-        }
-      }
-      keysToRemove.forEach(k => localStorage.removeItem(k))
-    } catch {}
-  }
+  if (typeof window === 'undefined') return
+  // Chats, drafts, saved places and account details must not stay behind on a shared phone or computer
+  stopRemembering()
+  forgetPerson()
 }

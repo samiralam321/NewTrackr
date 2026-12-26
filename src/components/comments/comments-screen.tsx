@@ -11,6 +11,7 @@ import { EmbeddedQuoteCard } from "@/components/dashboard/embedded-quote-card"
 import { ImagePreviewModal } from "@/components/ui/image-preview-modal"
 import { RichTextRenderer } from "@/components/ui/rich-text-renderer"
 import { VerifiedBadge } from "@/components/ui/verified-badge"
+import { noteOpen } from "@/lib/resume"
 import { reveal, seedCount, useThread, type OpenComments, type ThreadComment } from "@/lib/comments"
 import { layoutWidth, pageZoom } from "@/lib/layout-width"
 import { useBackToClose } from "@/lib/overlay-history"
@@ -61,7 +62,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const { post: p, replyTo, edit, write: typing, say } = (e as CustomEvent<OpenComments>).detail
+      const { post: p, replyTo, edit, write: typing, say, back } = (e as CustomEvent<OpenComments>).detail
       const id = typeof p === "string" ? p : p.id
       const known = (p as Post & { comments_count?: number }).comments_count
       wanted.current = id
@@ -76,7 +77,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
       })
       place(0, null)
       scrollRef.current?.scrollTo(0, 0)
-      if (typing || replyTo || edit) write()
+      if (!back && (typing || replyTo || edit)) write()
       if (typeof p !== "string") return
       // Opened from a notification: only the id is known
       void createClient()
@@ -94,6 +95,9 @@ export function CommentsScreen({ me }: { me: Me | null }) {
     window.addEventListener("trackr:comments", onOpen)
     return () => window.removeEventListener("trackr:comments", onOpen)
   }, [place, write])
+
+  // After a restart this opens again
+  useEffect(() => noteOpen("comments", () => (open && post ? { post, spot: { top: 0 }, replyTo: target?.kind === "reply" ? target.comment : undefined } : null)), [open, post, target])
 
   // Phones: fit the part of the screen the keyboard leaves free
   useEffect(() => {
@@ -164,7 +168,7 @@ export function CommentsScreen({ me }: { me: Me | null }) {
             </h2>
           </header>
 
-          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div ref={scrollRef} data-comments-scroll="" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {missing && (
               <div className="px-8 py-16 text-center">
                 <p className="text-[17px] font-bold text-[#0f1419] dark:text-[#e7e9ea]">This post is gone</p>

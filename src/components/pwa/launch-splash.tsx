@@ -5,7 +5,7 @@
  * wordmark rises underneath. Pure HTML + CSS, so it animates before any JavaScript has loaded.
  *
  * Hidden unless the script in <head> adds `pwa-launch` to <html> (installed app, first screen of a
- * session). The same script removes it once the page has loaded.
+ * session, not when it returns to a recent place). The same script removes it once the page has loaded.
  */
 export function LaunchSplash() {
   return (
@@ -60,6 +60,7 @@ export const LAUNCH_SPLASH_SCRIPT = `
   var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (!standalone || sessionStorage.getItem('trackr_launched')) return;
   sessionStorage.setItem('trackr_launched', '1');
+  if (window.__trackrBack || window.__trackrResumed) return; // back to where you were (lib/resume.ts)
   var root = document.documentElement; root.classList.add('pwa-launch');
   var start = Date.now(), done = false;
   function hide(){ if (done) return; done = true;
