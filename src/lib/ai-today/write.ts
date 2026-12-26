@@ -93,11 +93,10 @@ const COMPANIES = /^(openai|anthropic|claude|opus|sonnet|chatgpt|google|gemini|d
 const ANY_NEWS = /^(models?|agents?|systems?|tools?|robots?|humans?|people|researchers?|scientists?|employees?|compan(y|ies)|artificial|intelligence|study|report|reports|says?|said|test(s|ing|ed)?|safety|data|using|used|their|about|after|before|with|that|this|from|into|will|have|could|more|than|first|image|images|details|released?|launch(es|ed)?|reveals?|users?|world|years?|today)$/
 const topic = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(w => !ANY_NEWS.test(w)).map(w => (COMPANIES.test(w) ? w : w.replace(/(ings?|s)$/, ""))))
 
-/** One event told by two sites with other headlines: the same company and the same rare word ("OpenAI", "wedding") */
-export function sameEvent(a: string, b: string): boolean {
-  const y = topic(b)
-  const both = [...topic(a)].filter(w => y.has(w))
-  return both.some(w => COMPANIES.test(w)) && both.some(w => !COMPANIES.test(w))
+/** One event told by two sites: both are about the same company, and their headlines share a rare word ("wedding") */
+export function sameEvent(a: { title: string; text: string }, b: { title: string; text: string }): boolean {
+  const y = topic(b.title), all = topic(`${b.title} ${b.text}`)
+  return [...topic(a.title)].some(w => y.has(w) && !COMPANIES.test(w)) && [...topic(`${a.title} ${a.text}`)].some(w => COMPANIES.test(w) && all.has(w))
 }
 
 const ABOUT_INDIA = /\b(India\w*|Bengaluru|Bangalore|Mumbai|Delhi|Hyderabad|Chennai|Pune|IITs?|Zoho|Infosys|TCS|Wipro|Reliance|Jio)\b/
@@ -140,7 +139,7 @@ export async function writeStories(known: { title: string; url: string }[]): Pro
   const asked = await askModel([{ role: "system", content: PICK }, { role: "user", content: list }], { maxTokens: 250, temperature: 0.3, json: true })
   const picked = parseJson(asked.text).picks
   const chosen = [...new Set(Array.isArray(picked) ? picked.map(Number) : [])].map(n => leads[n - 1]).filter((l): l is Lead => !!l)
-    .filter((l, i, all) => !all.slice(0, i).some(x => sameNews(x.title, l.title) || sameEvent(x.title, l.title))).slice(0, WANTED + SPARE)
+    .filter((l, i, all) => !all.slice(0, i).some(x => sameNews(x.title, l.title) || sameEvent(x, l))).slice(0, WANTED + SPARE)
 
   // A headline alone is not enough to write from
   const read = (await Promise.all(chosen.map(async (lead): Promise<Read | null> => { const page = await readPage(lead); return page && { lead, ...page } })))
@@ -151,7 +150,7 @@ export async function writeStories(known: { title: string; url: string }[]): Pro
   const half = Math.ceil(read.length / 2)
   const parts = await Promise.allSettled([write(read.slice(0, half)), write(read.slice(half))])
   const stories = parts.flatMap(p => (p.status === "fulfilled" ? p.value : []))
-    .filter((s, i, all) => !all.slice(0, i).some(x => sameEvent(x.title, s.title))).slice(0, WANTED)
+    .filter((s, i, all) => !all.slice(0, i).some(x => sameEvent({ title: x.title, text: x.what }, { title: s.title, text: s.what }))).slice(0, WANTED)
   if (stories.length < ENOUGH) throw new Error(`only ${stories.length} good stories`)
   // The day opens with a picture
   const first = stories.findIndex(s => s.image)
