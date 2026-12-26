@@ -43,31 +43,25 @@ export function ArenaMascot({
     return () => clearTimeout(t)
   }, [reduce])
 
-  const bodyMotion = reduce
-    ? {}
-    : mood === "cheer" && !calm
-      ? { y: [0, -14, 0, -8, 0], rotate: [0, -4, 4, -2, 0], transition: { duration: 1.1, repeat: Infinity, repeatDelay: 0.6, ease: "easeOut" as const } }
-      : mood === "happy"
-        ? { y: [0, -7, 0], scaleY: [1, 1.04, 1], transition: { duration: 0.45, ease: "easeOut" as const } }
-        : mood === "worried"
-          ? { x: [0, -1.5, 1.5, -1, 0], transition: { duration: 0.5, repeat: Infinity, repeatDelay: 1.4 } }
-          : mood === "sad"
-            ? { y: [0, 2, 0], transition: { duration: 3, repeat: Infinity, ease: "easeInOut" as const } }
-            : { y: [0, -3, 0], transition: { duration: 3.2, repeat: Infinity, ease: "easeInOut" as const } }
+  // How the body moves (globals.css)
+  const body = mood === "cheer" && !calm ? "am-cheer"
+    : mood === "happy" ? "am-hop"
+    : mood === "worried" ? "am-shiver"
+    : mood === "sad" ? "am-sag"
+    : "am-float"
 
   // Where the pupils look
   const look = mood === "focus" ? { x: 3, y: -2 } : mood === "sad" ? { x: 0, y: 2.5 } : { x: 0, y: 0 }
   const eyesClosedHappy = mood === "cheer"
 
   return (
-    <motion.svg
+    <svg
       viewBox="0 0 120 124"
       width={size}
       height={size * (124 / 120)}
-      className={`overflow-visible select-none ${className}`}
+      className={`am ${body} overflow-visible select-none ${className}`}
       aria-hidden="true"
       key={mood === "happy" ? `happy-${pulseKey}` : "steady"}
-      animate={bodyMotion}
     >
       <defs>
         <radialGradient id={`body-${uid}`} cx="38%" cy="30%" r="75%">
@@ -85,17 +79,13 @@ export function ArenaMascot({
       <ellipse cx="60" cy="118" rx="30" ry="4" fill="#000" opacity="0.18" />
 
       {/* sprout */}
-      <motion.g
-        style={{ transformOrigin: "60px 34px" }}
-        animate={reduce ? {} : { rotate: mood === "worried" ? [0, -6, 6, 0] : [0, 4, -3, 0] }}
-        transition={{ duration: mood === "worried" ? 0.6 : 4, repeat: Infinity, ease: "easeInOut" }}
-      >
+      <g className={mood === "worried" ? "am-leaf-worried" : "am-leaf"}>
         <path d="M60 36 C60 30 60 26 61 22" stroke="#3F8F35" strokeWidth="5" strokeLinecap="round" fill="none" />
         <path d="M60 24 C48 8 30 10 27 18 C25 26 42 32 60 25 Z" fill={`url(#leaf-${uid})`} stroke="#2F7A2A" strokeWidth="2.4" strokeLinejoin="round" />
         <path d="M61 24 C72 7 91 9 94 17 C96 25 79 32 61 25 Z" fill={`url(#leaf-${uid})`} stroke="#2F7A2A" strokeWidth="2.4" strokeLinejoin="round" />
         <path d="M33 19 C42 18 50 20 58 24" stroke="#2F7A2A" strokeWidth="1.4" fill="none" opacity="0.55" />
         <path d="M88 18 C79 17 71 19 63 24" stroke="#2F7A2A" strokeWidth="1.4" fill="none" opacity="0.55" />
-      </motion.g>
+      </g>
 
       {/* body */}
       <ellipse cx="60" cy="74" rx="44" ry="40" fill={`url(#body-${uid})`} stroke="#5531C9" strokeWidth="3.2" />
@@ -164,7 +154,7 @@ export function ArenaMascot({
           )}
         </motion.g>
       </AnimatePresence>
-    </motion.svg>
+    </svg>
   )
 }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
-import { useState, useEffect, useMemo, useRef } from "react"
+import { memo, startTransition, useCallback, useState, useEffect, useMemo, useRef } from "react"
 import { Search, SlidersHorizontal, X, Bookmark, ExternalLink, Clock, MapPin, Award, Loader2, RefreshCw } from "lucide-react"
 import type { Opportunity, OpportunityCategory, OpportunityMode, OpportunityStats } from "@/lib/opportunities/types"
 import { computeDaysRemaining } from "@/lib/opportunities/validators"
@@ -9,7 +9,7 @@ import { getCacheEntry, setCacheEntry } from "@/lib/cache/client-cache"
 import { changeSaved, keepCard, loadSavedCards, savedCards, savedOnDevice, syncSaved } from "@/lib/opportunities/saved"
 import { byClosingDate, matchesFilters } from "@/lib/opportunities/filter"
 import { showToast } from "@/lib/toast"
-import { OpportunityDetailModal } from "./opportunity-detail-modal"
+import { OpportunityDetailModal, type OpportunityCardHandle } from "./opportunity-detail-modal"
 import { OpportunityLogo } from "./opportunity-logo"
 import { FlagshipPrograms } from "./flagship-programs"
 import { TopCompanies } from "./top-companies"
@@ -65,6 +65,73 @@ function deadlineText(deadline: string, isContest: boolean): { text: string; urg
   return { text: `${isContest ? 'Starts' : 'Apply by'} ${date}`, urgent: false }
 }
 
+/** One listing. Memoised: saving one, or the check every 20 seconds, never redraws the others. */
+const Row = memo(function Row({ opp, saved, onOpen, onToggle }: {
+  opp: Opportunity
+  saved: boolean
+  /** Moves on every few minutes, so "Posted 2h ago" keeps up */
+  clock: number
+  onOpen: (o: Opportunity) => void
+  onToggle: (o: Opportunity) => void
+}) {
+  const posted = postedText(opp.created_at)
+  const dl = opp.deadline_estimated
+    ? { text: posted.text, urgent: false }
+    : deadlineText(opp.registration_deadline, startsAtSetTime(opp))
+  const reward = opp.stipend || opp.prize_pool
+  return (
+    <li data-keep={String(opp.id)} className="feed-item border-b border-(--post-line)">
+      <article
+        className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
+        onClick={() => onOpen(opp)}
+      >
+        <OpportunityLogo src={opp.organizer_logo} url={opp.official_url} alt={opp.organizer} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 text-[14px] leading-5 text-[#536471] dark:text-[#71767b] min-w-0">
+            <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{opp.organizer}</span>
+            {opp.source_name !== opp.organizer && (<><span aria-hidden="true">·</span><span className="shrink-0">{opp.source_name}</span></>)}
+            <span aria-hidden="true">·</span>
+            <span className={`shrink-0 inline-flex items-center gap-1 ${dl.urgent ? 'text-[#f4212e] font-semibold' : ''}`}>
+              {dl.urgent && <Clock className="w-3.5 h-3.5" />}{dl.text}
+            </span>
+            {opp.is_curated && posted.isNew && <span className="shrink-0 ml-0.5 h-[18px] px-1.5 rounded-full bg-violet-600 text-white text-[11px] font-bold leading-[18px]">New</span>}
+          </p>
+          <h3 className="mt-0.5 text-[15.5px] font-bold leading-snug text-[#0f1419] dark:text-[#e7e9ea] group-hover:underline decoration-1 underline-offset-2">
+            {opp.title}
+          </h3>
+          <p className="mt-1 text-[14.5px] leading-[1.45] text-[#0f1419]/80 dark:text-[#e7e9ea]/75 line-clamp-2">{opp.description}</p>
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#536471] dark:text-[#71767b]">
+            <span className="font-semibold text-violet-600 dark:text-violet-300">{kindLabel(opp)}</span>
+            <span className="inline-flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /><span className="truncate max-w-[180px]">{opp.location}</span></span>
+            {reward && <span className="inline-flex items-center gap-1 font-semibold text-[#00875a] dark:text-emerald-400"><Award className="w-3.5 h-3.5 shrink-0" />{reward}</span>}
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-2" onClick={e => e.stopPropagation()}>
+            <a
+              href={opp.application_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-4 rounded-full bg-[#0f1419] dark:bg-[#e7e9ea] text-white dark:text-[#0f1419] text-[13.5px] font-bold hover:opacity-90 transition-opacity"
+            >
+              {opp.category === 'Coding Competitions' ? 'Register' : 'Apply'} <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={() => onToggle(opp)}
+              aria-pressed={saved}
+              aria-label={saved ? 'Remove from saved' : 'Save'}
+              className={`grid place-items-center w-8 h-8 rounded-full transition-colors cursor-pointer ${saved ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40' : 'text-[#536471] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40'}`}
+            >
+              <Bookmark className={`w-[18px] h-[18px] ${saved ? 'fill-current' : ''}`} />
+            </button>
+          </div>
+        </div>
+      </article>
+    </li>
+  )
+})
+
 export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState("")
@@ -82,7 +149,8 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
   const [moreLoading, setMoreLoading] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
 
-  const [selected, setSelected] = useState<Opportunity | null>(null)
+  const card = useRef<OpportunityCardHandle>(null)
+  const openCard = useCallback((o: Opportunity) => card.current?.open(o), [])
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set())
 
   useEffect(() => {
@@ -239,20 +307,20 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     changeSaved(ids, change, [...next])
   }
 
-  const toggleBookmark = (id: string) => {
-    const opp = [selected, ...savedList.cards, ...(result?.data.opportunities ?? [])].find(o => o?.id === id)
-    const saved = opp ? savedAs(opp) : [id].filter(i => bookmarkedIds.has(i))
+  const toggleBookmark = (opp: Opportunity, fromCard = false) => {
+    const saved = savedAs(opp)
     if (saved.length === 0) {
-      if (opp) {
-        keepCard(opp)
-        setSavedList(s => (s.cards.some(o => o.id === id) ? s : { ...s, cards: [opp, ...s.cards] }))
-      }
-      return changeBookmarks([id], 'add')
+      keepCard(opp)
+      setSavedList(s => (s.cards.some(o => o.id === opp.id) ? s : { ...s, cards: [opp, ...s.cards] }))
+      return changeBookmarks([opp.id], 'add')
     }
     changeBookmarks(saved, 'remove')
     // It leaves the list under your finger there, so a slip can be taken back
-    if (savedOnly) showToast({ text: 'Removed from saved', tone: 'plain', over: !!selected, action: { label: 'Undo', onClick: () => changeBookmarks(saved, 'add') } })
+    if (savedOnly) showToast({ text: 'Removed from saved', tone: 'plain', over: fromCard, action: { label: 'Undo', onClick: () => changeBookmarks(saved, 'add') } })
   }
+  const toggleNow = useRef(toggleBookmark)
+  useEffect(() => { toggleNow.current = toggleBookmark })
+  const toggleRow = useCallback((o: Opportunity) => toggleNow.current(o), [])
 
   const data = result?.data
   const shown = savedOnly
@@ -260,11 +328,19 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
     : data?.opportunities ?? []
   // Anything whose closing time passes while the page is open disappears too
   const list = shown.filter(o => new Date(o.registration_deadline).getTime() > now)
+  const clock = Math.floor(now / 300_000)
   const gone = savedList.gone.filter(id => bookmarkedIds.has(id))
   const loading = savedOnly
     ? savedList.state === 'loading' && list.length === 0 && bookmarkedIds.size > 0
     : !data || (result?.key !== query && !error)
   const failed = savedOnly ? savedList.state === 'failed' && list.length === 0 && bookmarkedIds.size > 0 : !!error && !data
+  // The card is made ready once there is a list, in a quiet moment
+  const example = list[0]
+  useEffect(() => {
+    if (!example) return
+    const t = setTimeout(() => startTransition(() => card.current?.prepare(example)), 1200)
+    return () => clearTimeout(t)
+  }, [example])
   const activeFilters = (mode !== 'All' ? 1 : 0) + (location !== 'All' ? 1 : 0) + (paidOnly ? 1 : 0)
 
   const resetAll = () => {
@@ -459,65 +535,7 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       ) : (
         <>
           <ul>
-            {list.map(opp => {
-              const posted = postedText(opp.created_at)
-              const dl = opp.deadline_estimated
-                ? { text: posted.text, urgent: false }
-                : deadlineText(opp.registration_deadline, startsAtSetTime(opp))
-              const saved = savedAs(opp).length > 0
-              const reward = opp.stipend || opp.prize_pool
-              return (
-                <li key={opp.id} data-keep={String(opp.id)} className="feed-item border-b border-(--post-line)">
-                  <article
-                    className="group relative flex gap-3 px-4 py-3.5 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] cursor-pointer"
-                    onClick={() => setSelected(opp)}
-                  >
-                    <OpportunityLogo src={opp.organizer_logo} url={opp.official_url} alt={opp.organizer} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1 text-[14px] leading-5 text-[#536471] dark:text-[#71767b] min-w-0">
-                        <span className="font-bold text-[#0f1419] dark:text-[#e7e9ea] truncate">{opp.organizer}</span>
-                        {opp.source_name !== opp.organizer && (<><span aria-hidden="true">·</span><span className="shrink-0">{opp.source_name}</span></>)}
-                        <span aria-hidden="true">·</span>
-                        <span className={`shrink-0 inline-flex items-center gap-1 ${dl.urgent ? 'text-[#f4212e] font-semibold' : ''}`}>
-                          {dl.urgent && <Clock className="w-3.5 h-3.5" />}{dl.text}
-                        </span>
-                        {opp.is_curated && posted.isNew && <span className="shrink-0 ml-0.5 h-[18px] px-1.5 rounded-full bg-violet-600 text-white text-[11px] font-bold leading-[18px]">New</span>}
-                      </p>
-                      <h3 className="mt-0.5 text-[15.5px] font-bold leading-snug text-[#0f1419] dark:text-[#e7e9ea] group-hover:underline decoration-1 underline-offset-2">
-                        {opp.title}
-                      </h3>
-                      <p className="mt-1 text-[14.5px] leading-[1.45] text-[#0f1419]/80 dark:text-[#e7e9ea]/75 line-clamp-2">{opp.description}</p>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#536471] dark:text-[#71767b]">
-                        <span className="font-semibold text-violet-600 dark:text-violet-300">{kindLabel(opp)}</span>
-                        <span className="inline-flex items-center gap-1 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /><span className="truncate max-w-[180px]">{opp.location}</span></span>
-                        {reward && <span className="inline-flex items-center gap-1 font-semibold text-[#00875a] dark:text-emerald-400"><Award className="w-3.5 h-3.5 shrink-0" />{reward}</span>}
-                      </div>
-
-                      <div className="mt-2.5 flex items-center gap-2" onClick={e => e.stopPropagation()}>
-                        <a
-                          href={opp.application_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 h-8 px-4 rounded-full bg-[#0f1419] dark:bg-[#e7e9ea] text-white dark:text-[#0f1419] text-[13.5px] font-bold hover:opacity-90 transition-opacity"
-                        >
-                          {opp.category === 'Coding Competitions' ? 'Register' : 'Apply'} <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => toggleBookmark(opp.id)}
-                          aria-pressed={saved}
-                          aria-label={saved ? 'Remove from saved' : 'Save'}
-                          className={`grid place-items-center w-8 h-8 rounded-full transition-colors cursor-pointer ${saved ? 'text-violet-600 bg-violet-50 dark:bg-violet-950/40' : 'text-[#536471] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40'}`}
-                        >
-                          <Bookmark className={`w-[18px] h-[18px] ${saved ? 'fill-current' : ''}`} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                </li>
-              )
-            })}
+            {list.map(opp => <Row key={opp.id} opp={opp} saved={savedAs(opp).length > 0} clock={clock} onOpen={openCard} onToggle={toggleRow} />)}
           </ul>
 
           {!savedOnly && data && data.opportunities.length < data.total && (
@@ -549,10 +567,8 @@ export function OpportunitiesFeed({ currentUserId }: { currentUserId?: string })
       )}
 
       <OpportunityDetailModal
-        opportunity={selected}
-        isOpen={!!selected}
-        onClose={() => setSelected(null)}
-        isBookmarked={selected ? savedAs(selected).length > 0 : false}
+        ref={card}
+        isSaved={o => savedAs(o).length > 0}
         onToggleBookmark={toggleBookmark}
       />
     </div>

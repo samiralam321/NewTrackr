@@ -72,7 +72,8 @@ export function DashboardTabs({ currentUserId, user, profile, first }: Dashboard
   // A tab is loaded once and stays, each at its own place. When a tab has been open for a moment its neighbours
   // are loaded too, so a swipe shows real posts straight away.
   const [opened, setOpened] = useState<TabType[]>([activeTab])
-  if (!opened.includes(activeTab)) setOpened([...opened, activeTab])
+  // Drawn in the background, so the slide to a tab that is opened for the first time does not wait for its list
+  useEffect(() => { startTransition(() => setOpened(list => (list.includes(activeTab) ? list : [...list, activeTab]))) }, [activeTab])
   useEffect(() => {
     const t = setTimeout(() => startTransition(() => setOpened(list => {
       const near = [TABS[index + 1]?.id, TABS[index - 1]?.id].filter(id => id && !list.includes(id))

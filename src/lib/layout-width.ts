@@ -9,9 +9,16 @@ export function pageZoom(): number {
   return document.documentElement.classList.contains("phone-desktop-mode") && z > 0 ? z : 1
 }
 
+/**
+ * Asking the browser for its width makes it work out the whole page first when something on it has just changed. Every
+ * post asks, so with a long list open one tap cost a second on a slow phone. It is asked once, and again on a resize.
+ */
+let width: number | null = null
+if (typeof window !== "undefined") window.addEventListener("resize", () => { width = null }, { capture: true })
+
 export function layoutWidth(): number {
   if (typeof window === "undefined") return 1280
-  return window.innerWidth / pageZoom()
+  return (width ??= window.innerWidth) / pageZoom()
 }
 
 /** Is the phone layout showing? Use this, not a media query: those see the 980 of "Desktop site" */

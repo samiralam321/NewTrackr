@@ -10,6 +10,7 @@ import { originalImage } from "@/lib/small-image"
 import { useEffect, useRef } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { installOverlayHistory } from "@/lib/overlay-history"
+import { installCalm } from "@/lib/calm"
 import { wantTab } from "@/lib/nav/tabs"
 import { useViewer } from "@/components/layout/viewer-context"
 import { clearTrackrClientCaches } from "@/lib/cache/client-cache"
@@ -63,6 +64,7 @@ export function AppShellEffects() {
   }, [pathname, searchParams])
 
   useEffect(() => keepSignedIn(), [])
+  useEffect(installCalm, [])
 
   // Once the page you opened is there
   useEffect(() => { const t = setTimeout(readyTopLogos, 1200); return () => clearTimeout(t) }, [])

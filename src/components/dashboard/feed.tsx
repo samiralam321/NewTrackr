@@ -3,7 +3,7 @@
 import { smallImage } from "@/lib/small-image"
 import { visibleScroller } from "@/lib/utils/scroll"
 import { StreakBadge } from "@/components/ui/streak-flame"
-import { startTransition, useEffect, useState, useRef } from "react"
+import { memo, startTransition, useEffect, useMemo, useState, useRef } from "react"
 import { isTabOpen, onTabOpened } from "@/components/ui/swipe-pager"
 import { justBack } from "@/lib/resume"
 import { onFeedLive } from "@/lib/feed-live"
@@ -54,6 +54,248 @@ function onlyOnce() {
 /** One line of the timeline, whatever its place in the list */
 const lineOf = (p: Post) => p.feed_item_id || (p.is_repost ? `repost-${p.id}-${p.reposted_by?.id || ''}` : p.id)
 const timeOf = (p: Post) => new Date(p.reposted_at || p.created_at).getTime()
+
+type RowActs = Record<'like' | 'save' | 'share', (post: Post) => void> & {
+  menu: (post: Post, button: Element) => void
+  preview: (url: string) => void
+}
+
+/** One post. Memoised: a like, a new number or an open menu redraws that post and not the whole list, in every tab. */
+const Row = memo(function Row({ post, when, top, last, eager, drawAll, isJourneyMode, onProfile, stillAvatars, currentUserId, hiddenUserIds, acts, menuOpen, menu }: {
+  post: Post
+  /** How long ago, worked out by the list so it keeps up */
+  when: string
+  top: boolean
+  last: boolean
+  /** On the screen as the page arrives */
+  eager: boolean
+  drawAll: boolean
+  isJourneyMode?: boolean
+  onProfile: boolean
+  stillAvatars: boolean
+  currentUserId: string | null
+  hiddenUserIds: string[]
+  acts: RowActs
+  menuOpen: boolean
+  menu: React.ReactNode
+}) {
+            const dateDisplay = new Date(post.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+            return (
+              <div data-keep={lineOf(post)} className={isJourneyMode ? "relative pl-[90px] md:pl-[120px]" : ""}>
+                {/* Timeline UI for Journey Mode */}
+                {isJourneyMode && (
+                  <>
+                    {/* Vertical Line */}
+                    {!last && (
+                      <div className="absolute left-[7px] top-[40px] bottom-[-40px] w-px bg-gray-200 dark:bg-[#2D2B3B] z-0"></div>
+                    )}
+                    
+                    {/* Date & Dot */}
+                    <div className="absolute left-0 top-6 flex items-center gap-4 z-10">
+                      <div className={`w-4 h-4 rounded-full border-[3px] border-white dark:border-[#0B0A10] shadow-sm shrink-0 ${top ? 'bg-emerald-400' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
+                      <span className="text-[14px] font-bold text-gray-900 dark:text-white whitespace-nowrap">{dateDisplay}</span>
+                    </div>
+                  </>
+                )}
+
+                <article 
+                  className={`${menuOpen || eager ? '' : 'feed-item '}px-3 sm:px-4 md:px-[18px] pt-3 md:pt-3.5 pb-1 md:pb-2 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
+                >
+              {/* Repost Header Banner: Display "Username reposted" if pure repost */}
+              {post.is_repost && !!post.reposters?.length && (
+                <div className="flex items-center gap-2 text-[13px] font-bold leading-4 text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6 md:ml-7 md:gap-2.5 md:text-[14px]">
+                  <Repeat2 className="w-4 h-4 stroke-[2.4] shrink-0" />
+                  <Link 
+                    href={`/profile/${post.reposters[0].id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="hover:underline hover:text-gray-900 dark:hover:text-white transition-colors truncate"
+                  >
+                    {repostLine(post.reposters.filter(r => !hiddenUserIds.includes(r.id)), currentUserId)}
+                  </Link>
+                </div>
+              )}
+
+              <div className="flex gap-2.5 sm:gap-3 md:gap-2.5 text-left w-full">
+                {/* Left Column: Author Avatar */}
+                <Link href={`/profile/${post.user_id}`} className="shrink-0 group">
+                  <img 
+                    src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : smallImage(post.profiles?.avatar_url, 128)) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
+                    className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
+                    alt={post.profiles?.full_name || "Author"} 
+                    width={40} 
+                    height={40} 
+                    loading="lazy" 
+                    decoding="async" 
+                  />
+                </Link>
+
+                {/* Right Column: Post Body, Header, Media, Actions */}
+                <div className="flex-1 min-w-0">
+                {/* Twitter-style Header Line: Name · @Handle · Time · Category */}
+                <div className="flex items-center justify-between gap-1 w-full min-w-0 h-5 md:h-[22px] mb-0.5">
+                  <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden flex-nowrap">
+                    <Link 
+                      href={`/profile/${post.user_id}`} 
+                      className="text-[15px] md:text-[16px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
+                    >
+                      {post.profiles?.full_name || 'Anonymous User'}
+                    </Link>
+                    <span className="shrink-0 flex items-center">
+                      <VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles)} nameOrHandle={post.profiles} size="sm" />
+                    </span>
+                    <span className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal truncate shrink min-w-[20px] max-w-full">
+                      {getUserHandle(post.profiles)}
+                    </span>
+                    <span className="text-[#536471] dark:text-[#71767b] text-[13px] sm:text-[14px] md:text-[16px] font-normal shrink-0 select-none">·</span>
+                    <Link 
+                      href={`/post/${post.id}`}
+                      className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal hover:underline shrink-0 whitespace-nowrap"
+                      title={drawAll ? formatFullDateTime(post.created_at) : undefined}
+                      suppressHydrationWarning
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {when}
+                    </Link>
+
+                    {post.time_spent && (
+                      <span className="hidden sm:inline-flex text-[11px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-[#1A1A24] px-1.5 py-0.5 rounded-md items-center gap-1 shrink-0">
+                        ⏱️ {Math.floor(post.time_spent/60)}h {post.time_spent%60}m
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Header Right: Streak & More Options */}
+                  <div className="flex items-center gap-0.5 sm:gap-1 text-gray-400 dark:text-gray-500 shrink-0 ml-auto pl-1">
+                    {liveStreak(post.profiles) > 0 && (
+                      <StreakBadge days={liveStreak(post.profiles)} className="mr-1 text-[12px]" />
+                    )}
+                    
+                    {onProfile && isPinned(post) && !post.is_repost && (
+                      <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-1.5 py-0.5 rounded-md flex items-center gap-1 shrink-0">
+                        <Pin className="w-3 h-3 fill-current" /> Pinned
+                      </span>
+                    )}
+                    
+                    <div className="relative post-menu-container shrink-0">
+                      <button 
+                        onClick={e => acts.menu(post, e.currentTarget)}
+                        aria-expanded={menuOpen}
+                        className="w-9 h-9 -my-2 -mr-2.5 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 aria-expanded:text-violet-600 aria-expanded:bg-violet-600/12 dark:aria-expanded:text-violet-400 transition-colors cursor-pointer"
+                        aria-label="More options"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+                      
+                      {menu}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Content Section - 15-16px Typography */}
+                <div>
+                    {post.hidden_at && (
+                      <p className="mb-1 text-[14px] leading-5 font-semibold text-[#c81e2b] dark:text-[#ff6b75]">Hidden after reports. Only you can see this post.</p>
+                    )}
+                    <div className="text-[16px] leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
+                      <RichTextRenderer content={post.content} />
+                    </div>
+                </div>
+                
+                {/* Compact, Optimized Post Image Attachment (Twitter standard) */}
+                {post.image_url && (
+                  <div className="mt-2 md:mt-3 mb-0.5 w-fit max-w-full sm:max-w-[504px] md:max-w-full">
+                    <div 
+                      className="rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] bg-black/[0.02] dark:bg-white/[0.02] cursor-pointer hover:opacity-95 transition-all shadow-2xs group/img inline-block w-fit max-w-full" 
+                      onClick={() => acts.preview(post.image_url!)}
+                    >
+                      <img 
+                        src={smallImage(post.image_url, 1080)}
+                        alt="Post attachment" 
+                        className="block w-auto max-w-full h-auto max-h-[260px] sm:max-h-[320px] md:max-h-[440px] object-contain rounded-2xl transition-transform duration-150 group-hover/img:scale-[1.005]" 
+                        loading="lazy" 
+                        decoding="async" 
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Embedded Quoted Post Card (if Quote Post) */}
+                {(post.quoted_post || post.quoted_post_id) && (
+                  <EmbeddedQuoteCard 
+                    quotedPost={post.quoted_post} 
+                    quotedPostId={post.quoted_post_id} 
+                    onImageClick={acts.preview}
+                    besidePicture={!!post.image_url}
+                    hidden={!!post.quoted_post && hiddenUserIds.includes(post.quoted_post.user_id)}
+                  />
+                )}
+                  
+                <FirstPostNote post={post} uid={currentUserId} />
+
+                {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
+                <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2 md:mt-2 md:mb-0 md:max-w-none md:-mr-2 md:grid md:grid-cols-[1fr_1fr_1fr_auto_auto] md:justify-items-start md:gap-x-1">
+                  {/* Comment */}
+                  <button 
+                    onClick={() => openComments(post)} 
+                    aria-label={`Comments, ${(post as any).comments_count || 0}`}
+                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
+                  >
+                    <ActionTooltip label="Comment">
+                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
+                        <MessageCircle className="w-[19px] h-[19px]" />
+                      </div>
+                    </ActionTooltip>
+                    <span className={`text-[14px] font-medium leading-none ${(post as any).comments_count ? "" : "md:invisible"}`}>{(post as any).comments_count || 0}</span>
+                  </button>
+
+                  {/* Twitter/X Style Repost & Quote Button */}
+                  <RepostButton post={post} currentUserId={currentUserId} />
+
+                  {/* Like */}
+                  <LikeButton
+                    isLiked={Boolean(post.user_has_liked)}
+                    likesCount={(post as any).likes_count || 0}
+                    onToggle={() => acts.like(post)}
+                  />
+
+                  {/* Bookmark / Save */}
+                  <button 
+                    onClick={() => acts.save(post)} 
+                    aria-label={post.user_has_bookmarked ? 'Remove bookmark' : 'Bookmark'}
+                    aria-pressed={!!post.user_has_bookmarked}
+                    className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${
+                      post.user_has_bookmarked ? 'text-violet-600 dark:text-violet-400' : ''
+                    }`}
+                  >
+                    <ActionTooltip label={post.user_has_bookmarked ? 'Saved' : 'Save'}>
+                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
+                        <Bookmark className={`w-[19px] h-[19px] ${post.user_has_bookmarked ? 'fill-current' : ''}`} />
+                      </div>
+                    </ActionTooltip>
+                  </button>
+
+                  {/* Share */}
+                  <button 
+                    onClick={() => acts.share(post)}
+                    aria-label="Share post" 
+                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
+                  >
+                    <ActionTooltip label="Share">
+                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
+                        <Share2 className="w-[19px] h-[19px]" />
+                      </div>
+                    </ActionTooltip>
+                  </button>
+
+                </div>
+
+            </div>
+          </div>
+        </article>
+        </div>
+            )
+})
 
 export function Feed({ 
   userIdFilter,
@@ -544,6 +786,22 @@ export function Feed({
     ]
   }
 
+  // The same functions for as long as the list lives, so a post is only drawn again when it changed
+  const now = useRef({ toggleLike, toggleBookmark, handleSharePost })
+  useEffect(() => { now.current = { toggleLike, toggleBookmark, handleSharePost } })
+  const acts = useMemo<RowActs>(() => ({
+    like: post => now.current.toggleLike(post),
+    save: post => now.current.toggleBookmark(post),
+    share: post => void now.current.handleSharePost(post),
+    menu: (post, button) => {
+      setMenuUp(opensUp(button, 6))
+      setMenuButton(button)
+      setMenuPost(post)
+      setOpenMenuId(open => (open === post.id ? null : post.id))
+    },
+    preview: setPreviewImageUrl,
+  }), [])
+
   const showNewPosts = () => {
     setNewPostsCount(0)
     visibleScroller()?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -583,225 +841,25 @@ export function Feed({
           .filter(p => !p.removing && !(p.hidden_at && p.user_id !== currentUserId) && !hiddenUserIds.includes(p.user_id) && !(p.is_repost && p.reposters?.every(r => hiddenUserIds.includes(r.id))))
           .filter(onlyOnce())
           .slice(0, drawAll ? undefined : 6)
-          .map((post, index) => {
-            const postDate = new Date(post.created_at)
-            const dateDisplay = postDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-            const itemKey = post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || index}` : `${post.id}-${index}`)
-
-            return (
-              <div key={itemKey} data-keep={lineOf(post)} className={isJourneyMode ? "relative pl-[90px] md:pl-[120px]" : ""}>
-                {/* Timeline UI for Journey Mode */}
-                {isJourneyMode && (
-                  <>
-                    {/* Vertical Line */}
-                    {index !== posts.length - 1 && (
-                      <div className="absolute left-[7px] top-[40px] bottom-[-40px] w-px bg-gray-200 dark:bg-[#2D2B3B] z-0"></div>
-                    )}
-                    
-                    {/* Date & Dot */}
-                    <div className="absolute left-0 top-6 flex items-center gap-4 z-10">
-                      <div className={`w-4 h-4 rounded-full border-[3px] border-white dark:border-[#0B0A10] shadow-sm shrink-0 ${index === 0 ? 'bg-emerald-400' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
-                      <span className="text-[14px] font-bold text-gray-900 dark:text-white whitespace-nowrap">{dateDisplay}</span>
-                    </div>
-                  </>
-                )}
-
-                <article 
-                  className={`${openMenuId === post.id || (first && index < 6) ? '' : 'feed-item '}px-3 sm:px-4 md:px-[18px] pt-3 md:pt-3.5 pb-1 md:pb-2 hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors border-b border-(--post-line) flex flex-col text-left w-full group/card ${isJourneyMode ? 'relative z-10' : ''}`}
-                >
-              {/* Repost Header Banner: Display "Username reposted" if pure repost */}
-              {post.is_repost && !!post.reposters?.length && (
-                <div className="flex items-center gap-2 text-[13px] font-bold leading-4 text-[#536471] dark:text-[#71767b] mb-1 ml-5 sm:ml-6 md:ml-7 md:gap-2.5 md:text-[14px]">
-                  <Repeat2 className="w-4 h-4 stroke-[2.4] shrink-0" />
-                  <Link 
-                    href={`/profile/${post.reposters[0].id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="hover:underline hover:text-gray-900 dark:hover:text-white transition-colors truncate"
-                  >
-                    {repostLine(post.reposters.filter(r => !hiddenUserIds.includes(r.id)), currentUserId)}
-                  </Link>
-                </div>
-              )}
-
-              <div className="flex gap-2.5 sm:gap-3 md:gap-2.5 text-left w-full">
-                {/* Left Column: Author Avatar */}
-                <Link href={`/profile/${post.user_id}`} className="shrink-0 group">
-                  <img 
-                    src={(stillAvatars ? stillAvatar(post.profiles?.avatar_url) : smallImage(post.profiles?.avatar_url, 128)) || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.profiles?.full_name || 'User')}&background=7C3AED&color=fff&size=80`} 
-                    className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full object-cover group-hover:opacity-90 transition-opacity" 
-                    alt={post.profiles?.full_name || "Author"} 
-                    width={40} 
-                    height={40} 
-                    loading="lazy" 
-                    decoding="async" 
-                  />
-                </Link>
-
-                {/* Right Column: Post Body, Header, Media, Actions */}
-                <div className="flex-1 min-w-0">
-                {/* Twitter-style Header Line: Name · @Handle · Time · Category */}
-                <div className="flex items-center justify-between gap-1 w-full min-w-0 h-5 md:h-[22px] mb-0.5">
-                  <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden flex-nowrap">
-                    <Link 
-                      href={`/profile/${post.user_id}`} 
-                      className="text-[15px] md:text-[16px] leading-5 font-bold text-[#0f1419] dark:text-[#e7e9ea] hover:underline transition-colors truncate shrink min-w-0 max-w-[130px] sm:max-w-none"
-                    >
-                      {post.profiles?.full_name || 'Anonymous User'}
-                    </Link>
-                    <span className="shrink-0 flex items-center">
-                      <VerifiedBadge level={getBadgeLevel(post.profiles?.consistency_score, post.profiles)} nameOrHandle={post.profiles} size="sm" />
-                    </span>
-                    <span className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal truncate shrink min-w-[20px] max-w-full">
-                      {getUserHandle(post.profiles)}
-                    </span>
-                    <span className="text-[#536471] dark:text-[#71767b] text-[13px] sm:text-[14px] md:text-[16px] font-normal shrink-0 select-none">·</span>
-                    <Link 
-                      href={`/post/${post.id}`}
-                      className="text-[13px] sm:text-[14px] md:text-[16px] text-[#536471] dark:text-[#71767b] font-normal hover:underline shrink-0 whitespace-nowrap"
-                      title={drawAll ? formatFullDateTime(post.created_at) : undefined}
-                      suppressHydrationWarning
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {formatTimeCompact(post.created_at)}
-                    </Link>
-
-                    {post.time_spent && (
-                      <span className="hidden sm:inline-flex text-[11px] font-semibold text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-[#1A1A24] px-1.5 py-0.5 rounded-md items-center gap-1 shrink-0">
-                        ⏱️ {Math.floor(post.time_spent/60)}h {post.time_spent%60}m
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Header Right: Streak & More Options */}
-                  <div className="flex items-center gap-0.5 sm:gap-1 text-gray-400 dark:text-gray-500 shrink-0 ml-auto pl-1">
-                    {liveStreak(post.profiles) > 0 && (
-                      <StreakBadge days={liveStreak(post.profiles)} className="mr-1 text-[12px]" />
-                    )}
-                    
-                    {onProfile && isPinned(post) && !post.is_repost && (
-                      <span className="text-[11px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-1.5 py-0.5 rounded-md flex items-center gap-1 shrink-0">
-                        <Pin className="w-3 h-3 fill-current" /> Pinned
-                      </span>
-                    )}
-                    
-                    <div className="relative post-menu-container shrink-0">
-                      <button 
-                        onClick={e => { setMenuUp(opensUp(e.currentTarget, 6)); setMenuButton(e.currentTarget); setMenuPost(post); setOpenMenuId(openMenuId === post.id ? null : post.id) }}
-                        aria-expanded={openMenuId === post.id}
-                        className="w-9 h-9 -my-2 -mr-2.5 rounded-full flex items-center justify-center text-[#536471] dark:text-[#71767b] hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/40 dark:hover:text-violet-400 aria-expanded:text-violet-600 aria-expanded:bg-violet-600/12 dark:aria-expanded:text-violet-400 transition-colors cursor-pointer"
-                        aria-label="More options"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-                      
-                      {openMenuId === post.id && !phone && <PostMenu open up={menuUp} onClose={() => setOpenMenuId(null)} items={menuItems(post)} />}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Content Section - 15-16px Typography */}
-                <div>
-                    {post.hidden_at && (
-                      <p className="mb-1 text-[14px] leading-5 font-semibold text-[#c81e2b] dark:text-[#ff6b75]">Hidden after reports. Only you can see this post.</p>
-                    )}
-                    <div className="text-[16px] leading-[22px] text-[#0f1419] dark:text-[#e7e9ea] whitespace-pre-wrap font-normal max-w-2xl">
-                      <RichTextRenderer content={post.content} />
-                    </div>
-                </div>
-                
-                {/* Compact, Optimized Post Image Attachment (Twitter standard) */}
-                {post.image_url && (
-                  <div className="mt-2 md:mt-3 mb-0.5 w-fit max-w-full sm:max-w-[504px] md:max-w-full">
-                    <div 
-                      className="rounded-2xl overflow-hidden border border-[#eff3f4] dark:border-[#2f3336] bg-black/[0.02] dark:bg-white/[0.02] cursor-pointer hover:opacity-95 transition-all shadow-2xs group/img inline-block w-fit max-w-full" 
-                      onClick={() => setPreviewImageUrl(post.image_url!)}
-                    >
-                      <img 
-                        src={smallImage(post.image_url, 1080)}
-                        alt="Post attachment" 
-                        className="block w-auto max-w-full h-auto max-h-[260px] sm:max-h-[320px] md:max-h-[440px] object-contain rounded-2xl transition-transform duration-150 group-hover/img:scale-[1.005]" 
-                        loading="lazy" 
-                        decoding="async" 
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Embedded Quoted Post Card (if Quote Post) */}
-                {(post.quoted_post || post.quoted_post_id) && (
-                  <EmbeddedQuoteCard 
-                    quotedPost={post.quoted_post} 
-                    quotedPostId={post.quoted_post_id} 
-                    onImageClick={setPreviewImageUrl}
-                    besidePicture={!!post.image_url}
-                    hidden={!!post.quoted_post && hiddenUserIds.includes(post.quoted_post.user_id)}
-                  />
-                )}
-                  
-                <FirstPostNote post={post} uid={currentUserId} />
-
-                {/* Twitter Action Bar: Comment, Repost, Like, Bookmark, Share */}
-                <div className="flex items-center justify-between -mb-0.5 text-[#536471] dark:text-[#71767b] max-w-md -ml-2 md:mt-2 md:mb-0 md:max-w-none md:-mr-2 md:grid md:grid-cols-[1fr_1fr_1fr_auto_auto] md:justify-items-start md:gap-x-1">
-                  {/* Comment */}
-                  <button 
-                    onClick={() => openComments(post)} 
-                    aria-label={`Comments, ${(post as any).comments_count || 0}`}
-                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
-                  >
-                    <ActionTooltip label="Comment">
-                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
-                        <MessageCircle className="w-[19px] h-[19px]" />
-                      </div>
-                    </ActionTooltip>
-                    <span className={`text-[14px] font-medium leading-none ${(post as any).comments_count ? "" : "md:invisible"}`}>{(post as any).comments_count || 0}</span>
-                  </button>
-
-                  {/* Twitter/X Style Repost & Quote Button */}
-                  <RepostButton post={post} currentUserId={currentUserId} />
-
-                  {/* Like */}
-                  <LikeButton
-                    isLiked={Boolean(post.user_has_liked)}
-                    likesCount={(post as any).likes_count || 0}
-                    onToggle={() => toggleLike(post)}
-                  />
-
-                  {/* Bookmark / Save */}
-                  <button 
-                    onClick={() => toggleBookmark(post)} 
-                    aria-label={post.user_has_bookmarked ? 'Remove bookmark' : 'Bookmark'}
-                    aria-pressed={!!post.user_has_bookmarked}
-                    className={`flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer ${
-                      post.user_has_bookmarked ? 'text-violet-600 dark:text-violet-400' : ''
-                    }`}
-                  >
-                    <ActionTooltip label={post.user_has_bookmarked ? 'Saved' : 'Save'}>
-                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
-                        <Bookmark className={`w-[19px] h-[19px] ${post.user_has_bookmarked ? 'fill-current' : ''}`} />
-                      </div>
-                    </ActionTooltip>
-                  </button>
-
-                  {/* Share */}
-                  <button 
-                    onClick={() => handleSharePost(post)}
-                    aria-label="Share post" 
-                    className="flex items-center gap-1.5 md:gap-0 text-[14px] font-medium hover:text-violet-600 dark:hover:text-violet-400 group/btn transition-colors cursor-pointer"
-                  >
-                    <ActionTooltip label="Share">
-                      <div className="p-2 rounded-full group-hover/btn:bg-violet-50 dark:group-hover/btn:bg-violet-950/40 transition-colors">
-                        <Share2 className="w-[19px] h-[19px]" />
-                      </div>
-                    </ActionTooltip>
-                  </button>
-
-                </div>
-
-            </div>
-          </div>
-        </article>
-        </div>
-      )})}
+          .map((post, index, all) => (
+            <Row
+              key={post.feed_item_id || (post.is_repost ? `repost-${post.id}-${post.reposted_by?.id || index}` : `${post.id}-${index}`)}
+              post={post}
+              when={formatTimeCompact(post.created_at)}
+              top={index === 0}
+              last={index === all.length - 1}
+              eager={!!first && index < 6}
+              drawAll={drawAll}
+              isJourneyMode={isJourneyMode}
+              onProfile={onProfile}
+              stillAvatars={stillAvatars}
+              currentUserId={currentUserId}
+              hiddenUserIds={hiddenUserIds}
+              acts={acts}
+              menuOpen={openMenuId === post.id}
+              menu={openMenuId === post.id && !phone ? <PostMenu open up={menuUp} onClose={() => setOpenMenuId(null)} items={menuItems(post)} /> : null}
+            />
+          ))}
 
       {phone && menuPost && <PostMenu open={!!openMenuId} anchor={menuButton} onClose={() => setOpenMenuId(null)} items={menuItems(posts.find(p => p.id === menuPost.id) || menuPost)} />}
       <ConfirmSheet

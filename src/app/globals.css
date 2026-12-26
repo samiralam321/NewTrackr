@@ -297,6 +297,9 @@ body {
   animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
 
+/* In a tab that is not open nobody sees them, and each one would keep the phone drawing */
+[role="tabpanel"]:not([data-open-panel]) .skeleton-shimmer { animation: none; }
+
 /* Editorial Serif for Landing Page Hero */
 .font-editorial {
   font-family: var(--font-playfair), 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
@@ -774,7 +777,24 @@ html.dim .dark\:text-\[\#71767b\]{color:#8b98a5}
 .bn-still *{animation:none!important}
 html[data-editing-profile] main .bn-root *{animation-play-state:paused!important}
 /* Also while it is scrolled off the screen, and while the tabs below it move */
-.bn-root[data-away] *,.bn-root[data-hold] *{animation-play-state:paused!important}
+.bn-root[data-away] *,.bn-root[data-hold] *,.bn-root[data-calm] *{animation-play-state:paused!important}
+/* The Arena berry (challenges/arena-mascot.tsx): moved by the browser, not by code on every frame */
+.am-float { animation: am-float 3.2s ease-in-out infinite; }
+.am-sag { animation: am-sag 3s ease-in-out infinite; }
+.am-shiver { animation: am-shiver 1.9s ease-in-out infinite; }
+.am-cheer { animation: am-cheer 1.7s ease-out infinite; }
+.am-hop { animation: am-hop 0.45s ease-out; }
+.am-leaf { transform-box: fill-box; transform-origin: 50% 50%; animation: am-leaf 4s ease-in-out infinite; }
+.am-leaf-worried { transform-box: fill-box; transform-origin: 50% 50%; animation: am-leaf-worried 0.6s ease-in-out infinite; }
+.am[data-calm], .am[data-calm] :is(.am-leaf, .am-leaf-worried) { animation-play-state: paused; }
+@keyframes am-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes am-sag { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes am-shiver { 0%, 26.3%, 100% { transform: translateX(0); } 6.6% { transform: translateX(-1.5px); } 13.2% { transform: translateX(1.5px); } 19.7% { transform: translateX(-1px); } }
+@keyframes am-cheer { 0%, 64.7%, 100% { transform: translateY(0) rotate(0deg); } 16.2% { transform: translateY(-14px) rotate(-4deg); } 32.4% { transform: translateY(0) rotate(4deg); } 48.5% { transform: translateY(-8px) rotate(-2deg); } }
+@keyframes am-hop { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-7px) scaleY(1.04); } }
+@keyframes am-leaf { 0%, 100% { transform: rotate(0deg); } 33.3% { transform: rotate(4deg); } 66.7% { transform: rotate(-3deg); } }
+@keyframes am-leaf-worried { 0%, 100% { transform: rotate(0deg); } 33.3% { transform: rotate(-6deg); } 66.7% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .am, .am-leaf, .am-leaf-worried { animation: none; } }
 .ep-backdrop{transition:opacity 260ms ease-out}
 .ep-backdrop[data-starting-style],.ep-backdrop[data-ending-style]{opacity:0}
 .ep-popup{transition:transform 340ms cubic-bezier(0.22,0.9,0.3,1),opacity 200ms ease-out;will-change:transform}

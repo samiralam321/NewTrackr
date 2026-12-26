@@ -14,14 +14,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom"
 import { useBackToClose } from "@/lib/overlay-history"
 import { pageZoom } from "@/lib/layout-width"
+import { holdStill } from "@/lib/calm"
 
 const noop = () => () => {}
 function useIsClient() {
   return useSyncExternalStore(noop, () => true, () => false)
 }
 
-/** Mounted from the first open (or warm-up) on; `shown` turns on a frame after mount so the slide is animated. */
-function usePanelState(open: boolean) {
+/** Mounted from the first open (or `warm`) on; `shown` turns on a frame after mount so the slide is animated. */
+function usePanelState(open: boolean, warm = false) {
   const [everOpened, setEverOpened] = useState(open)
   const [painted, setPainted] = useState(false)
   if (open && !everOpened) setEverOpened(true)
@@ -33,7 +34,9 @@ function usePanelState(open: boolean) {
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2) }
   }, [open])
 
-  return { mounted: everOpened, shown: open && painted }
+  useEffect(() => (open ? holdStill() : undefined), [open])
+
+  return { mounted: everOpened || warm, shown: open && painted }
 }
 
 type Axis = "y" | "x-left"
@@ -132,6 +135,7 @@ export function BottomSheet({
   children,
   className = "",
   zIndex = 200,
+  warm = false,
 }: {
   open: boolean
   onClose: () => void
@@ -139,9 +143,11 @@ export function BottomSheet({
   children: React.ReactNode
   className?: string
   zIndex?: number
+  /** Made ready while closed, so that the first tap only has to slide it */
+  warm?: boolean
 }) {
   const isClient = useIsClient()
-  const { mounted, shown } = usePanelState(open)
+  const { mounted, shown } = usePanelState(open, warm)
   const { panelRef, handlers } = useDragToClose("y", onClose)
   usePullFromList(panelRef, isClient && mounted)
   useEscape(open, onClose)
