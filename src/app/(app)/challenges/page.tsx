@@ -6,6 +6,7 @@ import { ARENA_DONE } from "@/lib/arena-finish"
 import { ResultScreen } from "@/components/challenges/result-screen"
 import { ArenaMascot } from "@/components/challenges/arena-mascot"
 import { arenaDay } from "@/lib/arena-today"
+import { arenaSolution } from "@/lib/arena-solutions"
 import { ArenaTopBar } from "@/components/challenges/arena-top-bar"
 import { redirect } from "next/navigation"
 
@@ -112,7 +113,7 @@ export default async function ChallengesPage() {
           .in('id', dailyChallenge.question_ids)
         answerMap = new Map((legacy || []).map((r: { id: string; correct_answer: string }) => [r.id, r.correct_answer]))
       }
-      questions = questions.map(q => ({ ...q, correct_answer: answerMap.get(q.id) ?? null }))
+      questions = questions.map(q => ({ ...q, correct_answer: answerMap.get(q.id) ?? null, solution: arenaSolution(q.question) }))
     }
   }
 

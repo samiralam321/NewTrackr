@@ -12,7 +12,7 @@ import { StageBackdrop } from "./quiz-screen"
 
 type AttemptAnswer = { question_id: string; selected_option: string | null; is_correct: boolean }
 type Attempt = { score: number; accuracy: number; time_taken: number; answers: AttemptAnswer[]; challenge_date?: string }
-type ReviewQuestion = { id: string; question: string; options: string[]; correct_answer?: string; topic?: string }
+type ReviewQuestion = { id: string; question: string; options: string[]; correct_answer?: string; topic?: string; solution?: string | null }
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const
 
@@ -348,7 +348,7 @@ export function ResultScreen({
       {questions.length > 0 && (
         <section aria-labelledby="review-title" className="rounded-[24px] border border-[#ECE6FA] bg-white p-3 sm:p-4 dark:border-[#2D2B3B] dark:bg-[#0B0A10]">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pb-3 pt-2">
-            <h2 id="review-title" className="text-[18px] font-bold text-[#17152F] dark:text-white">Review your answers</h2>
+            <h2 id="review-title" className="text-[18px] font-bold text-[#17152F] dark:text-white">Answers and solutions</h2>
             <p className="text-[13px] text-[#6B6584] dark:text-gray-400 tabular-nums">
               {correctCount} right · {wrongCount} wrong · {skippedCount} skipped
             </p>
@@ -385,13 +385,22 @@ export function ResultScreen({
                       </span>
                       {!open && (
                         <span className="mt-1 block text-[13px] text-[#6B6584] dark:text-gray-400">
-                          {state === "skip" ? "Skipped" : state === "right" ? `You answered ${selected}` : `You answered ${selected}`}
+                          {state === "skip" ? "Skipped" : `Your answer: ${selected}`}
                           {state !== "right" && q.correct_answer ? ` · Correct: ${q.correct_answer}` : ""}
                         </span>
                       )}
                     </span>
                     <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-[#8B84A8] transition-transform ${open ? "rotate-180" : ""}`} />
                   </button>
+
+                  {q.solution && (
+                    <div className="px-4 pb-4 sm:pl-14">
+                      <p className="text-[13px] font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">Solution</p>
+                      {q.solution.split("\n").map(step => (
+                        <p key={step} className="mt-0.5 max-w-[68ch] text-[14.5px] leading-relaxed text-[#3B3656] [overflow-wrap:anywhere] dark:text-gray-300">{step}</p>
+                      ))}
+                    </div>
+                  )}
 
                   <AnimatePresence initial={false}>
                     {open && (
