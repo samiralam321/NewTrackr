@@ -6,7 +6,7 @@ import { getCommunityStats, formatStat } from "@/lib/stats/community-stats"
 import { LandingSections } from "@/components/landing/landing-sections"
 import { PaperPlane } from "@/components/landing/paper-plane"
 import { FilmButton } from "@/components/landing/film"
-import { Flame, Code2, Trophy, Users, UsersRound, BookOpen, Zap, TrendingUp, ArrowRight, Play } from "lucide-react"
+import { Users, UsersRound, Zap, TrendingUp, ArrowRight, Play } from "lucide-react"
 
 // Only this page uses it, so no other page has to load it
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], display: "swap", style: ["normal", "italic"] })
@@ -23,20 +23,20 @@ export default async function LandingPage() {
 
   const statTiles = showCounts
     ? [
-        { value: formatStat(stats.students), label: 'Students', color: 'text-violet-600' },
-        { value: formatStat(stats.posts), label: 'Progress Logs Shared', color: 'text-emerald-600' },
-        { value: formatStat(stats.colleges), label: 'Colleges', color: 'text-blue-600' },
-        { value: formatStat(stats.activeStreaks), label: 'Active Streaks Today', color: 'text-orange-500' },
+        { value: formatStat(stats.students), label: 'Students' },
+        { value: formatStat(stats.posts), label: 'Progress Logs Shared' },
+        { value: formatStat(stats.colleges), label: 'Colleges' },
+        { value: formatStat(stats.activeStreaks), label: 'Active Streaks Today' },
       ]
     : [
-        { value: 'Free', label: 'For every student', color: 'text-violet-600' },
-        { value: '1 min', label: 'To log your progress', color: 'text-emerald-600' },
-        { value: 'Daily', label: 'Coding arena', color: 'text-blue-600' },
-        { value: '0', label: 'Algorithmic noise', color: 'text-orange-500' },
+        { value: 'Free', label: 'For every student' },
+        { value: '1 min', label: 'To log your progress' },
+        { value: 'Daily', label: 'Coding arena' },
+        { value: '0', label: 'Algorithmic noise' },
       ]
 
   return (
-    <div className={`${playfair.variable} flex flex-col min-h-screen bg-white text-gray-900 overflow-x-hidden selection:bg-violet-100 selection:text-violet-900`}>
+    <div className={`${playfair.variable} flex flex-col min-h-screen bg-white text-gray-900 overflow-x-clip selection:bg-violet-100 selection:text-violet-900`}>
       <main className="flex-1">
         {/* ================= HERO CONTAINER (Navbar + Hero Integrated on 4K Landscape Asset) ================= */}
         <div 
@@ -150,159 +150,6 @@ export default async function LandingPage() {
             </div>
           </section>
         </div>
-
-        {/* ================= HOW IT WORKS SECTION ================= */}
-        <section
-          id="how-it-works"
-          className="scroll-mt-0 bg-[#FAF9FE] relative overflow-hidden border-b border-violet-100/60"
-        >
-          {/* ── Main two-column layout: Left = Character | Right = Content ── */}
-          <div className="relative z-10 max-w-[1360px] mx-auto flex flex-col lg:flex-row lg:items-stretch min-h-[520px] lg:min-h-[580px]">
-
-            {/* ═══ LEFT COLUMN: the film (35% on desktop) ═══ */}
-            <div className="relative flex-shrink-0 w-full lg:w-[35%] xl:w-[34%] flex items-center justify-center pt-12 pb-2 lg:pt-14 lg:pb-32">
-              <FilmButton className="film-card" label="Watch how Trackr works, 41 seconds">
-                <img src="/film/v2/card.webp" alt="" width={540} height={840} loading="lazy" decoding="async" />
-                <span><Play className="w-4 h-4 fill-current" aria-hidden="true" /> Watch one day on Trackr</span>
-              </FilmButton>
-            </div>
-
-            {/* ═══ RIGHT COLUMN — Heading + Subtitle + 4 Steps (65% on desktop) ═══ */}
-            <div className="flex-1 min-w-0 flex flex-col justify-center px-5 sm:px-8 lg:px-8 xl:px-10 pt-8 sm:pt-10 lg:pt-14 pb-28 sm:pb-32 lg:pb-36 xl:pb-40">
-
-              {/* Section label */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-violet-100/90 text-violet-700 text-xs font-semibold uppercase tracking-wider mb-4 shadow-2xs self-start">
-                Simple Daily Rhythm
-              </div>
-
-              {/* Main heading */}
-              <h2 className="text-3xl sm:text-4xl lg:text-[38px] xl:text-[44px] font-bold text-[#1E1738] mb-3 tracking-tight leading-[1.15]">
-                How Trackr Works
-              </h2>
-
-              {/* Subtitle */}
-              <p className="text-[#524B6B] text-base sm:text-[17px] leading-relaxed font-normal mb-10 lg:mb-12 max-w-[520px]">
-                A frictionless daily loop designed to turn small daily efforts into exponential career outcomes.
-              </p>
-
-              {/* ── Four-Step Timeline ── */}
-              <div className="relative w-full">
-                {/* Dashed connecting line through icon centers */}
-                <div
-                  className="hidden md:block absolute top-7 left-[12.5%] right-[12.5%] h-0.5 border-t-2 border-dashed border-violet-200/80 z-0"
-                  aria-hidden="true"
-                />
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-y-8 gap-x-2 md:gap-x-3 xl:gap-x-4 relative z-10">
-
-                  {/* Step 1: Learn */}
-                  <div className="flex flex-col items-center text-center group">
-                    <div className="w-14 h-14 bg-[#ECE8FD] rounded-2xl flex items-center justify-center mb-3.5 shadow-sm group-hover:scale-110 transition-transform duration-300 shrink-0">
-                      <BookOpen className="w-6 h-6 text-violet-600" />
-                    </div>
-                    <h3 className="font-bold text-[#1E1738] text-[13.5px] lg:text-[13.5px] xl:text-[14.5px] mb-1.5 tracking-tight whitespace-nowrap">
-                      1. Learn
-                    </h3>
-                    <p className="text-[11px] lg:text-[11.5px] xl:text-[12.5px] text-[#524B6B] leading-[1.6]">
-                      <span className="lg:block">Spend 30+ minutes daily</span>{" "}
-                      <span className="lg:block">learning DSA, Web Dev, AI,</span>{" "}
-                      <span className="lg:block">or Core CS concepts.</span>
-                    </p>
-                  </div>
-
-                  {/* Step 2: Log Progress */}
-                  <div className="flex flex-col items-center text-center group">
-                    <div className="w-14 h-14 bg-[#E0F2FE] rounded-2xl flex items-center justify-center mb-3.5 shadow-sm group-hover:scale-110 transition-transform duration-300 shrink-0">
-                      <Code2 className="w-6 h-6 text-[#0284C7]" />
-                    </div>
-                    <h3 className="font-bold text-[#1E1738] text-[13.5px] lg:text-[13.5px] xl:text-[14.5px] mb-1.5 tracking-tight whitespace-nowrap">
-                      2. Log Progress
-                    </h3>
-                    <p className="text-[11px] lg:text-[11.5px] xl:text-[12.5px] text-[#524B6B] leading-[1.6]">
-                      <span className="lg:block">Post what you built,</span>{" "}
-                      <span className="lg:block">problems solved, and paste</span>{" "}
-                      <span className="lg:block">syntax-highlighted code.</span>
-                    </p>
-                  </div>
-
-                  {/* Step 3: Keep The Streak */}
-                  <div className="flex flex-col items-center text-center group">
-                    <div className="w-14 h-14 bg-[#DCFCE7] rounded-2xl flex items-center justify-center mb-3.5 shadow-sm group-hover:scale-110 transition-transform duration-300 shrink-0">
-                      <Flame className="w-6 h-6 text-[#F97316] fill-[#F97316]/20" />
-                    </div>
-                    <h3 className="font-bold text-[#1E1738] text-[13.5px] lg:text-[13.5px] xl:text-[14.5px] mb-1.5 tracking-tight whitespace-nowrap">
-                      3. Keep The Streak
-                    </h3>
-                    <p className="text-[11px] lg:text-[11.5px] xl:text-[12.5px] text-[#524B6B] leading-[1.6]">
-                      <span className="lg:block">Earn streak flames, unlock</span>{" "}
-                      <span className="lg:block">milestone badges, and climb</span>{" "}
-                      <span className="lg:block">campus leaderboards.</span>
-                    </p>
-                  </div>
-
-                  {/* Step 4: Unlock Opportunities */}
-                  <div className="flex flex-col items-center text-center group">
-                    <div className="w-14 h-14 bg-[#FCE7F3] rounded-2xl flex items-center justify-center mb-3.5 shadow-sm group-hover:scale-110 transition-transform duration-300 shrink-0">
-                      <Trophy className="w-6 h-6 text-[#DB2777]" />
-                    </div>
-                    <h3 className="font-bold text-[#1E1738] text-[13.5px] lg:text-[13.5px] xl:text-[14.5px] mb-1.5 tracking-tight whitespace-nowrap">
-                      4. Unlock Opportunities
-                    </h3>
-                    <p className="text-[11px] lg:text-[11.5px] xl:text-[12.5px] text-[#524B6B] leading-[1.6]">
-                      <span className="lg:block">Discover curated hackathons,</span>{" "}
-                      <span className="lg:block">placement opportunities, and</span>{" "}
-                      <span className="lg:block">partner teams.</span>
-                    </p>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Bottom Flowing Water-Flow Waves — strictly below all text content */}
-          <div className="absolute inset-x-0 bottom-0 pointer-events-none select-none z-0 overflow-hidden leading-none" aria-hidden="true">
-            <svg
-              className="w-full h-16 sm:h-20 md:h-24 lg:h-[96px] xl:h-[104px] block"
-              viewBox="0 0 1440 120"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <linearGradient id="trackrWaveBack" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#ECE3FC" stopOpacity="0.55" />
-                  <stop offset="50%" stopColor="#E4D7FB" stopOpacity="0.7" />
-                  <stop offset="100%" stopColor="#ECE3FC" stopOpacity="0.6" />
-                </linearGradient>
-                <linearGradient id="trackrWaveMid" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#E9DDFB" stopOpacity="0.75" />
-                  <stop offset="45%" stopColor="#DFCEFA" stopOpacity="0.85" />
-                  <stop offset="100%" stopColor="#EDE4FC" stopOpacity="0.8" />
-                </linearGradient>
-                <linearGradient id="trackrWaveFront" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#F5F0FE" stopOpacity="0.95" />
-                  <stop offset="50%" stopColor="#EFE7FC" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#F7F3FE" stopOpacity="0.98" />
-                </linearGradient>
-              </defs>
-              {/* Layer 1: Soft back wave */}
-              <path
-                fill="url(#trackrWaveBack)"
-                d="M0,48 C220,18 440,78 720,46 C1000,14 1240,68 1440,34 L1440,120 L0,120 Z"
-              />
-              {/* Layer 2: Mid flowing curve */}
-              <path
-                fill="url(#trackrWaveMid)"
-                d="M0,64 C260,92 520,28 820,58 C1080,84 1280,42 1440,56 L1440,120 L0,120 Z"
-              />
-              {/* Layer 3: Smooth foreground pastel wave */}
-              <path
-                fill="url(#trackrWaveFront)"
-                d="M0,84 C300,52 600,98 920,72 C1160,52 1320,82 1440,68 L1440,120 L0,120 Z"
-              />
-            </svg>
-          </div>
-        </section>
 
         <LandingSections collegesLabel={collegesLabel} statTiles={statTiles} />
       </main>
