@@ -174,10 +174,10 @@ export const TOPICS: Topic[] = [
     next: ["opportunities", "opp-apply"],
   },
   {
-    id: "events", q: "What's in the Events tab?",
-    ask: ["event", "events", "events tab", "upcoming event"],
-    a: "Posts from students about hackathons, meetups and other events. It's the last tab in Home.\nLooking for something to join? That's in Opportunities.",
-    go: [{ label: "Open Events", href: "/dashboard?feed=events" }],
+    id: "ai-today", q: "What is AI Today?",
+    ask: ["ai today", "ai news", "news", "tech news", "latest ai", "ai update", "ai word", "word of the day", "event", "events", "events tab"],
+    a: "The most surprising AI news of the day, new every morning at 6. Tap a story to read it in easy words, with why it matters to you. There's also one AI word a day. It's the last tab in Home.\nThey are written by AI from the linked articles, so open the full story before you rely on it.\nHackathons and contests are in Opportunities.",
+    go: [{ label: "Open AI Today", href: "/dashboard?feed=ai" }],
     next: ["opportunities", "arena"],
   },
   {

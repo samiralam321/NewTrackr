@@ -25,7 +25,7 @@ const BASE = ["about", "streak", "ticks", "opportunities", "arena", "message"]
 const MAP = `WHERE THINGS ARE
 On a phone: the bar at the bottom has Home, Arena, Notifications, Messages and your own picture (Profile). The pencil writes a post. Your photo at the top left of Home opens the menu: Profile, Explore, Leaderboard, Saved, Notifications, Ask Tracky, Display & theme, Contact, Log out.
 On a computer: the menu on the left has Home, Explore, Daily Arena, Leaderboard, Saved, Messages, Notifications, Profile, Contact, Display and the Post button.
-Home has the tabs For You, Following, College, Opportunities and Events.
+Home has the tabs For You, Following, College, Opportunities and AI Today.
 There is no Settings page: colours are in Display, name and photo in Edit profile, phone alerts in Notifications.
 Trackr does not have these, so say plainly that it can't: search in old messages, groups, calls, stories, videos, scheduled posts, polls, payments, earning money, an app store version.`
 

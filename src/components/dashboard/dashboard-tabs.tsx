@@ -2,6 +2,7 @@
 
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
+import { AiToday } from "@/components/dashboard/ai-today"
 import { Feed } from "@/components/dashboard/feed"
 import { InlinePostComposer } from "@/components/dashboard/inline-post-composer"
 import { FeedListSkeleton } from "@/components/dashboard/dashboard-skeleton"
@@ -27,7 +28,7 @@ const TABS = [
   { id: "following", label: "Following" },
   { id: "college", label: "College" },
   { id: "opportunities", label: "Opportunities" },
-  { id: "events", label: "Events" },
+  { id: "ai", label: "AI Today" },
 ] as const
 type TabType = (typeof TABS)[number]["id"]
 const isTab = (id: unknown): id is TabType => TABS.some(t => t.id === id)
@@ -36,6 +37,7 @@ const isTab = (id: unknown): id is TabType => TABS.some(t => t.id === id)
 const Panel = memo(function Panel({ id, currentUserId, user, profile, first }: { id: TabType } & DashboardTabsProps) {
   const phone = useIsPhone()
   if (id === "opportunities") return <OpportunitiesFeed currentUserId={currentUserId} />
+  if (id === "ai") return <AiToday />
   return (
     <>
       {/* Phones post from the floating button, like X; the inline box is for wide screens */}
@@ -50,7 +52,6 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile, first }: {
         first={id === "for-you" ? first : null}
         followingOnlyFilter={id === "following"}
         collegeOnlyFilter={id === "college"}
-        eventsOnlyFilter={id === "events"}
         sortBy="new"
       />
     </>
@@ -60,7 +61,8 @@ const Panel = memo(function Panel({ id, currentUserId, user, profile, first }: {
 export function DashboardTabs({ currentUserId, user, profile, first }: DashboardTabsProps) {
   const [came] = useState(first)
   const searchParams = useSearchParams()
-  const initialTab = searchParams.get('feed') || searchParams.get('tab')
+  const asked = searchParams.get('feed') || searchParams.get('tab')
+  const initialTab = asked === 'events' ? 'ai' : asked // the tab that was here before
   const [activeTab, setActiveTab] = useState<TabType>(isTab(initialTab) ? initialTab : 'for-you')
   const active = useRef(activeTab)
   const index = TABS.findIndex(t => t.id === activeTab)
@@ -101,6 +103,13 @@ export function DashboardTabs({ currentUserId, user, profile, first }: Dashboard
   }, [activeTab])
 
   useLayoutEffect(() => noteMainFeed(activeTab === 'for-you'), [activeTab])
+
+  // AI Today is for reading: no pencil and no Tracky over it on phones. They are back on every other tab and page.
+  useLayoutEffect(() => {
+    if (activeTab !== 'ai') return
+    document.documentElement.setAttribute('data-reading', '')
+    return () => document.documentElement.removeAttribute('data-reading')
+  }, [activeTab])
 
   // The Home button always leads to For You
   useLayoutEffect(() => onOpenMainFeed(returning => {

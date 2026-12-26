@@ -60,7 +60,8 @@ Studying alone is easy to quit. Trackr makes daily progress visible: you post wh
 - Post text, photos, code snippets, emoji and @mentions
 - Like, save, repost (with undo) and quote
 - Comments with replies, likes and photos
-- Tabs for everyone, people you follow, your college, opportunities and events
+- Tabs for everyone, people you follow, your college and opportunities
+- AI Today: the most surprising AI news every morning, from news sites, in easy words, with why it matters to a student. Made automatically once a day, nothing stored in the database
 
 **Getting started**
 - A short setup for your photo, banner, bio and college
@@ -172,6 +173,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_APP_URL` | For your own deployment | The address your site runs on |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Admin jobs. Keep it on the server only |
 | `ADMIN_SECRET_KEY`, `CRON_SECRET` | Optional | Protect the admin and sync endpoints |
+| `NEWS_SOURCES` | Optional | Extra public channels for AI Today, comma separated. Server only |
 | `FEED_SOURCES` | Optional | Extra public feeds for Opportunities, comma separated. Keep it on the server only |
 | `GROQ_API_KEY` | Optional | Turns on writing help and AI answers. A free key from console.groq.com. Keep it on the server only |
 | `PUSH_SECRET` | Optional | Turns on phone notifications. Any random text of 24 characters or more. Keep it on the server only |

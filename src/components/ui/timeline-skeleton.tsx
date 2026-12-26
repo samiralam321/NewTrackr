@@ -116,7 +116,7 @@ export function HomeSkeleton() {
         <Image src="/logo-160.webp" alt="" width={30} height={30} className="justify-self-center" priority />
         <span />
       </div>
-      <TabsSkeleton tall tabs={["For You", "Following", "College", "Opportunities", "Events"]} />
+      <TabsSkeleton tall tabs={["For You", "Following", "College", "Opportunities", "AI Today"]} />
       <div className="hidden md:flex px-[18px] pt-3.5 pb-3 border-b border-[#eff3f4] dark:border-[#2f3336] gap-2.5">
         <Bone className="w-11 h-11 shrink-0" />
         <div className="flex-1 min-w-0">

@@ -56,7 +56,7 @@ export function withoutTracking(link: string): string {
   }
 }
 
-function decode(s: string): string {
+export function decode(s: string): string {
   return s
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
@@ -98,7 +98,7 @@ function parseDay(text: string, posted: Date): Date | null {
 
 type Post = { id: string; posted: Date; lines: string[]; links: string[] }
 
-function parsePage(html: string, handle: string): Post[] {
+export function parsePage(html: string, handle: string): Post[] {
   const posts: Post[] = []
   for (const block of html.split("tgme_widget_message_wrap").slice(1)) {
     const id = block.match(/data-post="([^"]+)"/)?.[1]

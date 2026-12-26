@@ -106,6 +106,7 @@ export const TrackyPerch = memo(function TrackyPerch({ phone, place, back, front
           type="button"
           onClick={open}
           data-offline-ok
+          data-phone={phone || undefined}
           className={`jm-bubble fixed z-[60] w-[214px] cursor-pointer rounded-[20px] bg-[#0f1419] dark:bg-[#e7e9ea] px-4 py-3 text-left text-white dark:text-[#0f1419] shadow-[0_10px_28px_rgba(15,20,25,0.28)] ${phone ? "origin-bottom-right rounded-br-[5px]" : "origin-bottom-left rounded-bl-[5px]"}`}
           style={phone ? { left: bubble.left - 208, top: bubble.top - 40 } : { left: bubble.left + 4, top: bubble.top - 44 }}
         >

@@ -37,7 +37,7 @@ function wait(text: string | null): number {
 }
 
 /** The answer in plain text, and whether it was cut off for want of room. Throws AiBusy when no model can answer right now. */
-export async function askModel(messages: Message[], { maxTokens = 500, temperature = 0.6 } = {}): Promise<{ text: string; cut: boolean }> {
+export async function askModel(messages: Message[], { maxTokens = 500, temperature = 0.6, json = false } = {}): Promise<{ text: string; cut: boolean }> {
   const until = Date.now() + TOTAL_MS
   for (const { id, extra } of MODELS) {
     if ((restUntil.get(id) ?? 0) > Date.now()) continue
@@ -49,7 +49,7 @@ export async function askModel(messages: Message[], { maxTokens = 500, temperatu
         cache: "no-store",
         headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, "Content-Type": "application/json" },
         // The limit includes what the model thinks before it writes
-        body: JSON.stringify({ model: id, messages, temperature, max_completion_tokens: maxTokens + 400, ...extra }),
+        body: JSON.stringify({ model: id, messages, temperature, max_completion_tokens: maxTokens + 400, ...(json && { response_format: { type: "json_object" } }), ...extra }),
         signal: AbortSignal.timeout(Math.min(left, 12_000)),
       })
       if (!res.ok) {

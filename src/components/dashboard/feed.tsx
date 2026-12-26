@@ -305,7 +305,6 @@ export function Feed({
   followingOnlyFilter,
   collegeOnlyFilter,
   opportunitiesOnlyFilter,
-  eventsOnlyFilter,
   isJourneyMode,
   highlightsOnlyFilter,
   currentUserIdProp,
@@ -319,7 +318,6 @@ export function Feed({
   followingOnlyFilter?: boolean,
   collegeOnlyFilter?: boolean,
   opportunitiesOnlyFilter?: boolean,
-  eventsOnlyFilter?: boolean,
   isJourneyMode?: boolean,
   highlightsOnlyFilter?: boolean,
   currentUserIdProp?: string,
@@ -327,7 +325,7 @@ export function Feed({
   first?: FirstPosts | null,
   sortBy?: 'popular' | 'new' | 'relevant'
 }) {
-  const currentFeedKey = `feed_${userIdFilter || 'all'}_sv${Boolean(savedOnlyFilter)}_lk${likedByFilter || 'none'}_cm${commentedByFilter || 'none'}_hl${Boolean(highlightsOnlyFilter)}_f${Boolean(followingOnlyFilter)}_c${Boolean(collegeOnlyFilter)}_o${Boolean(opportunitiesOnlyFilter)}_e${Boolean(eventsOnlyFilter)}_s${sortBy}_u${currentUserIdProp || 'anon'}`
+  const currentFeedKey = `feed_${userIdFilter || 'all'}_sv${Boolean(savedOnlyFilter)}_lk${likedByFilter || 'none'}_cm${commentedByFilter || 'none'}_hl${Boolean(highlightsOnlyFilter)}_f${Boolean(followingOnlyFilter)}_c${Boolean(collegeOnlyFilter)}_o${Boolean(opportunitiesOnlyFilter)}_s${sortBy}_u${currentUserIdProp || 'anon'}`
 
   // Synchronously initialize from client cache if available (0ms render on tab switch)
   const [posts, setPosts] = useState<Post[]>(() => {
@@ -400,7 +398,7 @@ export function Feed({
     if (came && away < 60_000 && !back) setCacheEntry(currentFeedKey, came.posts, currentUserIdProp)
     // Check client cache on mount or filter switch
     const entry = getCacheEntry<Post[]>(currentFeedKey, 30_000, currentUserIdProp || currentUserId)
-    const isMainTimeline = !userIdFilter && !savedOnlyFilter && !likedByFilter && !commentedByFilter && !followingOnlyFilter && !collegeOnlyFilter && !opportunitiesOnlyFilter && !eventsOnlyFilter
+    const isMainTimeline = !userIdFilter && !savedOnlyFilter && !likedByFilter && !commentedByFilter && !followingOnlyFilter && !collegeOnlyFilter && !opportunitiesOnlyFilter
     if (entry && entry.data && entry.data.length > 0) {
       setPosts(entry.data)
       setIsLoading(false)
@@ -480,7 +478,7 @@ export function Feed({
       offOpened()
       offLive()
     }
-  }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, eventsOnlyFilter, sortBy, currentUserIdProp])
+  }, [currentFeedKey, userIdFilter, savedOnlyFilter, likedByFilter, commentedByFilter, followingOnlyFilter, collegeOnlyFilter, opportunitiesOnlyFilter, sortBy, currentUserIdProp])
 
   // Other people's comments: while this list is on screen and someone looks at it, its comment numbers are read again every 30 to 40 seconds
   const shownIds = useRef<string[]>([])
@@ -647,17 +645,6 @@ export function Feed({
           p.type === 'Built' ||
           tags.some((t: string) => t.includes('placement') || t.includes('hackathon') || t.includes('internship') || t.includes('dsa') || t.includes('opportunity')) ||
           content.includes('hackathon') || content.includes('internship') || content.includes('placement') || content.includes('offer') || content.includes('opportunity')
-        )
-      })
-    }
-
-    if (eventsOnlyFilter) {
-      formattedPosts = formattedPosts.filter(p => {
-        const content = (p.content || '').toLowerCase()
-        const tags = (p.tags || []).map((t: string) => t.toLowerCase())
-        return (
-          tags.some((t: string) => t.includes('event') || t.includes('hackathon') || t.includes('workshop') || t.startsWith('sih') || t.includes('meetup')) ||
-          content.includes('hackathon') || content.includes('event') || content.includes('workshop') || content.includes('registrations')
         )
       })
     }
@@ -830,7 +817,6 @@ export function Feed({
           kind={
             followingOnlyFilter ? 'following'
             : collegeOnlyFilter ? 'college'
-            : eventsOnlyFilter ? 'events'
             : opportunitiesOnlyFilter ? 'opportunities'
             : savedOnlyFilter ? 'saved'
             : userIdFilter ? 'profile'
@@ -901,7 +887,6 @@ export function Feed({
 const EMPTY_COPY: Record<string, { title: string; body: string; href?: string; cta?: string }> = {
   following: { title: 'Your Following feed is empty', body: 'Follow a few students and their progress will show up here.', href: '/explore', cta: 'Find students' },
   college: { title: 'Nothing from your college yet', body: 'Posts from students at your college appear here. Make sure your college is set on your profile.', href: '/profile', cta: 'Edit profile' },
-  events: { title: 'No event posts yet', body: 'Posts about hackathons, workshops and meetups show up here.' },
   opportunities: { title: 'No opportunity posts yet', body: 'Posts about internships, placements and hackathons show up here.' },
   saved: { title: 'Nothing saved yet', body: 'Tap the bookmark on any post to keep it here.' },
   profile: { title: 'No posts yet', body: 'Progress shared here will show on this profile.' },

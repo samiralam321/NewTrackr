@@ -878,6 +878,13 @@ html.phone-desktop-mode .chat-view{animation:chat-enter .26s cubic-bezier(.22,1,
 
 /* Rows far outside the screen are not laid out until they come near, so opening a long list is instant.
    The browser remembers each row's real height ("auto"), so the scroll position holds. */
+/* AI Today: nothing floats over the stories */
+html[data-reading] :is([data-compose-fab], .jm-perch.fixed, .jm-bubble[data-phone]) { display: none !important; }
+/* AI Today: the next story comes in from the side it is on */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-story { animation: ai-story 260ms cubic-bezier(.2,.8,.2,1); }
+  @keyframes ai-story { from { opacity: 0; transform: translate3d(28px,0,0) } }
+}
 .feed-item { content-visibility: auto; contain-intrinsic-size: auto 160px; }
 /* The main pages lie on top of each other; a tap on the bottom bar glides from one to the next (tab-keeper.tsx).
    No inherited property may change here: that would restyle the whole page in the first frame of the glide. */
