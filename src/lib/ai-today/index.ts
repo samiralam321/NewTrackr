@@ -23,7 +23,7 @@ class NotMade extends Error {}
 
 /** The edition of a day from the cache. With `make` it is written if it isn't there; without, that is an error (never cached). */
 const edition = (day: string, make: (() => Promise<Edition>) | null) =>
-  unstable_cache(async () => { if (!make) throw new NotMade(); return make() }, ["ai-today-2", day], { revalidate: KEEP_SECONDS })()
+  unstable_cache(async () => { if (!make) throw new NotMade(); return make() }, ["ai-today-3", day], { revalidate: KEEP_SECONDS })()
 
 const look = (day: string) => edition(day, null).catch(() => null)
 
